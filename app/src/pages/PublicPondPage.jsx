@@ -53,7 +53,7 @@ export function PublicPondPage() {
 
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <div className="min-w-0 space-y-3">
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+          <div className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
             <WetlandMap sites={siteList} reports={reports} selectedSite={site} selectedReportId={selected?.id} onSelectSite={() => {}} onSelectReport={setReportId} simple className="h-[420px]" />
             <p className="border-t border-slate-100 px-4 py-2.5 text-xs leading-5 text-slate-500">{site.reviewNote}</p>
           </div>
@@ -61,7 +61,7 @@ export function PublicPondPage() {
         </div>
 
         <div className="min-w-0 space-y-3">
-          <section aria-labelledby="pond-reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+          <section aria-labelledby="pond-reports" className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 id="pond-reports" className="text-[13px] font-semibold text-slate-900">Community reports</h2><span className="text-[12px] text-slate-400">{reports.length}</span></div>
             {reports.length ? (
               <div className="max-h-[360px] divide-y divide-slate-100 overflow-y-auto">{reports.map((report) => <ReportCard key={report.id} report={report} siteName={site.name} active={report.id === reportId} onSelect={setReportId} />)}</div>
@@ -70,7 +70,7 @@ export function PublicPondPage() {
             )}
             {selected && <div className="border-t border-slate-100 p-4"><ReportDetail report={selected} siteName={site.name} ownReport={isUser && selected.reporter.email === role.user.email} /></div>}
           </section>
-          <section aria-labelledby="pond-about" className="rounded-xl border border-slate-200 bg-white shadow-card">
+          <section aria-labelledby="pond-about" className="rounded-md border border-slate-200 bg-white shadow-card">
             <h2 id="pond-about" className="border-b border-slate-100 px-4 py-3 text-[13px] font-semibold text-slate-900">About this record</h2>
             <dl className="divide-y divide-slate-100 px-4 text-xs">
               <div className="flex justify-between gap-4 py-2.5"><dt className="text-slate-400">Status</dt><dd className="text-right font-medium text-slate-700">{status.label}</dd></div>

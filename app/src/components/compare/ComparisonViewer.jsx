@@ -94,7 +94,7 @@ export function ComparisonViewer({ site, earlier, later, onUseSuggestion, wasteR
   )
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card" aria-label="Satellite comparison">
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card" aria-label="Satellite comparison">
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div><h2 className="text-sm font-semibold text-slate-900">Same water body, two dates</h2><p className="mt-0.5 text-xs text-slate-400">Both images cover the same extent and are drawn from real Sentinel-2 scenes.</p></div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

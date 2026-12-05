@@ -7,7 +7,7 @@ import { formatBdt } from '../../utils/currency'
 /** One line per lake: status, open reports, active tasks and, when `budgetRows` is given, budget used. */
 export function SiteOverview({ sites, tasks, budgetRows = null, title = 'Water bodies at a glance', showRegister = true, limit = sites.length }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {showRegister && <Link to="/sites" className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900">Sites register <ArrowRight size={14} className="text-slate-500" /></Link>}

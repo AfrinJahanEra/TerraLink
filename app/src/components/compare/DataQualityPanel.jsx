@@ -28,7 +28,7 @@ export function DataQualityPanel({ site, earlier, later, result }) {
   ]
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card" aria-label="Data quality">
+    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card" aria-label="Data quality">
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Info size={17} /></span>
         <div><h2 className="text-sm font-semibold text-slate-900">Data quality and method</h2><p className="mt-1 text-xs leading-5 text-slate-500">Use this measurement to decide where to look closer, not as proof of encroachment, damage or permanent loss.</p></div>

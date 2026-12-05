@@ -7,7 +7,7 @@ const dots = { open: 'bg-slate-400', in_progress: 'bg-brand-600', blocked: 'bg-a
 
 export function TaskList({ tasks, title = 'Open tasks', subtitle = 'Priority work across all sites' }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white shadow-card">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <div><h2 className="text-sm font-semibold text-slate-900">{title}</h2><p className="mt-0.5 text-xs text-slate-400">{subtitle}</p></div>
         <Link to="/tasks" className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900">View all <ArrowRight size={14} className="text-slate-500" /></Link>

@@ -31,7 +31,7 @@ export function UpcomingSchedule({ meetings, tasks = [], maxItems = 6, subtitle 
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white shadow-card">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><CalendarDays size={17} /></span>

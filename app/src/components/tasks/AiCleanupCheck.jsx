@@ -98,7 +98,7 @@ export function AiCleanupCheck({ report, submission, onResult }) {
   const wasteFor = (id) => (id === beforeId ? (run.before?.[0] ?? decision?.before)?.waste : (run.after ?? decision?.after)?.find((item) => item.id === id)?.waste)
 
   return (
-    <section className="mt-4 overflow-hidden rounded-xl border border-slate-200" aria-label="AI cleanup check">
+    <section className="mt-4 overflow-hidden rounded-md border border-slate-200" aria-label="AI cleanup check">
       <div className="flex items-center gap-2.5 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-4 py-3 text-white">
         <BrainCircuit size={17} className="text-green-300" />
         <div className="min-w-0 flex-1"><p className="text-xs font-semibold">AI cleanup check</p><p className="truncate text-[12px] text-brand-100">CLIP vision model by OpenAI · runs on this device, photos never leave it</p></div>

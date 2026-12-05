@@ -22,7 +22,7 @@ export function AreaChangeSummary({ earlier, later, result }) {
   const unreliable = result.verdict === 'not_reliable'
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card" aria-label="Measured change">
+    <section className="rounded-md border border-slate-200 bg-white shadow-card" aria-label="Measured change">
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ScanLine size={17} /></span>

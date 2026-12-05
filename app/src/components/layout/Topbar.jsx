@@ -46,7 +46,7 @@ export function Topbar({ title, onOpenMenu }) {
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-12 w-64 animate-fade-in rounded-xl border border-slate-200 bg-white p-2 shadow-pop">
+            <div className="absolute right-0 top-12 w-64 animate-fade-in rounded-md border border-slate-200 bg-white p-2 shadow-pop">
               <div className="px-3 pb-2 pt-2">
                 <p className="truncate text-sm font-semibold text-slate-900">{role.user.name}</p>
                 <p className="mt-0.5 truncate text-xs text-slate-500">{role.user.email}</p>

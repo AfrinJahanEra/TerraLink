@@ -141,7 +141,7 @@ function OrbitFeatureVisual({ activeFeature, activeIndex, metric }) {
         </div>
       </div>
 
-      <div key={activeFeature.id} className="feature-telemetry-card absolute bottom-8 right-5 z-10 w-52 overflow-hidden rounded-2xl border border-white/15 bg-brand-950/80 p-4 text-white shadow-2xl shadow-black/20 backdrop-blur-xl sm:w-64">
+      <div key={activeFeature.id} className="feature-telemetry-card absolute bottom-8 right-5 z-10 w-52 overflow-hidden rounded-lg border border-white/15 bg-brand-950/80 p-4 text-white shadow-2xl shadow-black/20 backdrop-blur-xl sm:w-64">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-brand-200">{activeFeature.eyebrow}</p>
           <span className="text-[12px] font-bold text-white/35">{String(activeIndex + 1).padStart(2, '0')} / {String(FEATURES.length).padStart(2, '0')}</span>
@@ -230,7 +230,7 @@ export function FeatureShowcase() {
                 Real workspace modules rotate here while the live Earth layer keeps the complete observation-to-action workflow in view.
               </p>
 
-              <div className="mt-6 grid max-w-xl grid-cols-3 overflow-hidden rounded-2xl border border-white/10 bg-black/10 backdrop-blur-sm">
+              <div className="mt-6 grid max-w-xl grid-cols-3 overflow-hidden rounded-lg border border-white/10 bg-black/10 backdrop-blur-sm">
                 {[
                   [sites.length, 'Monitored sites'],
                   [tasks.length, 'Field tasks'],
@@ -248,7 +248,7 @@ export function FeatureShowcase() {
               <div
                 key={activeFeature.id}
                 className={cn(
-                  'feature-card-enter feature-landscape-card relative overflow-hidden rounded-3xl border border-white/15 bg-[linear-gradient(135deg,rgba(255,255,255,0.105),rgba(255,255,255,0.035))] p-5 shadow-2xl shadow-black/20 backdrop-blur-xl sm:p-7',
+                  'feature-card-enter feature-landscape-card relative overflow-hidden rounded-lg border border-white/15 bg-[linear-gradient(135deg,rgba(255,255,255,0.105),rgba(255,255,255,0.035))] p-5 shadow-2xl shadow-black/20 backdrop-blur-xl sm:p-7',
                   direction < 0 && 'feature-card-enter-reverse',
                 )}
               >
@@ -258,7 +258,7 @@ export function FeatureShowcase() {
 
                 <div className="relative flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <span className="feature-icon-glow grid size-11 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white text-brand-950 shadow-lg shadow-cyan-950/30">
+                    <span className="feature-icon-glow grid size-11 shrink-0 place-items-center rounded-lg border border-white/15 bg-white text-brand-950 shadow-lg shadow-cyan-950/30">
                       <ActiveIcon size={19} />
                     </span>
                     <div>
@@ -273,12 +273,12 @@ export function FeatureShowcase() {
                   <div>
                     <h3 className="max-w-md text-xl font-bold leading-tight tracking-[-0.025em] text-white sm:text-[1.65rem]">{activeFeature.title}</h3>
                     <p className="mt-3 max-w-lg text-sm leading-6 text-brand-100/65">{activeFeature.description}</p>
-                    <Link to="/register" className="group mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white px-4 text-xs font-bold text-brand-950 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-brand-50">
+                    <Link to="/register" className="group mt-5 inline-flex h-10 items-center gap-2 rounded-md border border-white/15 bg-white px-4 text-xs font-bold text-brand-950 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-brand-50">
                       Access the workspace <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
                     </Link>
                   </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
+                  <div className="rounded-lg border border-white/10 bg-black/10 p-4">
                     <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-brand-300">Core capabilities</p>
                     <ul className="mt-3 space-y-3">
                       {activeFeature.capabilities.map((capability, index) => (

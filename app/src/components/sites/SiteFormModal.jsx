@@ -179,9 +179,9 @@ export function SiteFormModal({ onClose, onCreated }) {
   return (
     <div className="fixed inset-0 z-[1100] grid place-items-center overflow-hidden bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="site-form-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
-      <form onSubmit={submit} noValidate className="animate-fade-in relative z-10 flex h-full max-h-[820px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
+      <form onSubmit={submit} noValidate className="animate-fade-in relative z-10 flex h-full max-h-[820px] w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-white shadow-pop">
         <header className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-5 py-3.5 text-white">
-          <span className="grid size-9 place-items-center rounded-xl bg-white/10 text-cyan-200"><MapPinned size={18} /></span>
+          <span className="grid size-9 place-items-center rounded-md bg-white/10 text-cyan-200"><MapPinned size={18} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="site-form-title" className="text-[15px] font-semibold">Add a water body</h2>
             <p className="truncate text-[12px] text-brand-100">Trace the outline on the aerial map, then fill in the details.</p>
@@ -202,7 +202,7 @@ export function SiteFormModal({ onClose, onCreated }) {
             </div>
             {search.message && <p className="text-[12px] text-amber-700">{search.message}</p>}
 
-            <div className={cn('relative min-h-0 flex-1 overflow-hidden rounded-xl ring-1', errors.outline ? 'ring-2 ring-rose-300' : 'ring-slate-200')}>
+            <div className={cn('relative min-h-0 flex-1 overflow-hidden rounded-md ring-1', errors.outline ? 'ring-2 ring-rose-300' : 'ring-slate-200')}>
               <OutlineDrawer points={points} onChange={changePoints} sites={sites} target={target} className="absolute inset-0" />
 
               <span className="pointer-events-none absolute left-1/2 top-3 z-[1000] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-950/80 px-3 py-1.5 text-[12px] font-semibold text-white shadow-lg backdrop-blur-sm">

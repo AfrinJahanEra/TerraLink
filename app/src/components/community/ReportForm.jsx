@@ -18,7 +18,7 @@ const PROBLEM_TARGETS = { photos: 'evidence-heading', category: 'details-heading
 
 function Card({ number, id, title, hint, className, children }) {
   return (
-    <section aria-labelledby={id} className={cn('flex flex-col rounded-xl border border-slate-200 bg-white shadow-card', className)}>
+    <section aria-labelledby={id} className={cn('flex flex-col rounded-md border border-slate-200 bg-white shadow-card', className)}>
       <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-2.5">
         <span className="grid size-5 place-items-center rounded-full bg-brand-700 text-[12px] font-bold text-white">{number}</span>
         <h2 id={id} className="text-[13px] font-semibold text-slate-900">{title}</h2>
@@ -299,7 +299,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </div>
       )}
 
-      <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
+      <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
           <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[12px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>

@@ -97,7 +97,7 @@ function ReportsTab({ reports, sites, selectedReportId, mineEmail, onSelectRepor
 
 function ReportPanel({ report, siteName, publicView, mine, canOpenQueue, onClose }) {
   return (
-    <article className="max-h-full overflow-y-auto rounded-xl border border-white/80 bg-white/95 p-4 shadow-pop backdrop-blur">
+    <article className="max-h-full overflow-y-auto rounded-md border border-white/80 bg-white/95 p-4 shadow-pop backdrop-blur">
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500">Community report</p>
         <button type="button" onClick={onClose} aria-label="Close report" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"><X size={16} /></button>
@@ -164,10 +164,10 @@ export function MonitoringExplorer({
   const tabs = [['sites', 'Water bodies', sites.length], ['reports', 'Reports', liveReports.length]]
 
   return (
-    <section className={cn('grid overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card lg:grid-cols-[340px_minmax(0,1fr)]', heightClass)}>
+    <section className={cn('grid overflow-hidden rounded-md border border-slate-200 bg-white shadow-card lg:grid-cols-[340px_minmax(0,1fr)]', heightClass)}>
       <div className="relative order-1 min-w-0 lg:order-2">
         <WetlandMap sites={visibleSites} reports={mapReports} selectedSite={selectedSite} selectedReportId={selectedReport?.id} onSelectSite={selectSite} onSelectReport={selectReport} simple={publicView} className="h-[400px] lg:h-full" />
-        {panel && <div className="absolute right-14 top-4 z-[500] hidden max-h-[calc(100%-2rem)] w-[310px] overflow-y-auto rounded-xl shadow-pop lg:block">{panel}</div>}
+        {panel && <div className="absolute right-14 top-4 z-[500] hidden max-h-[calc(100%-2rem)] w-[310px] overflow-y-auto rounded-md shadow-pop lg:block">{panel}</div>}
         {!panel && visibleSites.length > 0 && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-[500] hidden -translate-x-1/2 rounded-lg border border-white/80 bg-white/95 px-3 py-1.5 text-center text-[12px] font-medium text-slate-600 shadow-card backdrop-blur sm:block">
             Select a water body or a diamond marker to see its record

@@ -64,7 +64,7 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
   return (
     <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="send-report-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" />
-      <section className="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-pop">
+      <section className="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-pop">
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-start gap-3"><span className="grid size-9 place-items-center rounded-lg bg-slate-100 text-slate-600"><Mail size={18} /></span><div><h2 id="send-report-title" className="text-sm font-semibold text-slate-900">Send report</h2><p className="mt-0.5 text-xs text-slate-500">{title}</p></div></div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={17} /></button>

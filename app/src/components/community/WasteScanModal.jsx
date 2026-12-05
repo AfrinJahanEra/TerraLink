@@ -77,7 +77,7 @@ export function WasteScanModal({ items, onResult, onRemove, onClose }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="waste-scan-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm">
-      <div className="animate-fade-in w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-pop">
+      <div className="animate-fade-in w-full max-w-4xl overflow-hidden rounded-lg bg-white shadow-pop">
         <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
           <span className="grid size-8 place-items-center rounded-lg bg-green-50 text-green-600"><ScanSearch size={17} /></span>
           <div className="min-w-0 flex-1">

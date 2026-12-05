@@ -6,9 +6,9 @@ export function PageSkeleton() {
         <div className="mt-3 h-8 w-64 rounded bg-slate-200" />
         <div className="mt-3 h-4 w-full max-w-xl rounded bg-slate-200" />
         <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 rounded-xl border border-slate-200 bg-white shadow-card" />)}
+          {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 rounded-md border border-slate-200 bg-white shadow-card" />)}
         </div>
-        <div className="mt-6 h-80 rounded-xl border border-slate-200 bg-white shadow-card" />
+        <div className="mt-6 h-80 rounded-md border border-slate-200 bg-white shadow-card" />
       </div>
       <span className="sr-only">Loading workspace...</span>
     </div>

@@ -39,7 +39,7 @@ export function TaskFormModal({ open, sites, members, initialSiteId, report = nu
   return (
     <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="create-task-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close task form" />
-      <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-pop">
+      <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-md border border-slate-200 bg-white shadow-pop">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-slate-100 bg-white px-5 py-4">
           <div className="flex items-start gap-3"><span className="grid size-9 place-items-center rounded-lg bg-slate-100 text-slate-600"><ClipboardPlus size={18} /></span><div><h2 id="create-task-title" className="text-sm font-semibold text-slate-900">Create task</h2><p className="mt-0.5 text-xs text-slate-500">Link responsibility, deadline, cost, and reminder preferences.</p></div></div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={17} /></button>

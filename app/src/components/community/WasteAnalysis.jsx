@@ -23,7 +23,7 @@ export function WasteAnalysis({ report, siteName, onOpenPhoto }) {
   }
 
   return (
-    <section aria-label="AI waste detection" className="mt-4 rounded-xl border border-green-200 bg-green-50/50 p-3.5">
+    <section aria-label="AI waste detection" className="mt-4 rounded-md border border-green-200 bg-green-50/50 p-3.5">
       <div className="flex items-center gap-2">
         <ScanSearch size={15} className="text-green-600" />
         <h4 className="text-xs font-semibold text-slate-900">AI waste detection</h4>

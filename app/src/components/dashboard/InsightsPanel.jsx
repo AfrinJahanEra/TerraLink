@@ -11,7 +11,7 @@ export function BudgetCard({ budget, title = 'Budget overview', subtitle = 'Curr
   const overBudget = remaining < 0
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
       <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold text-slate-900">{title}</h2><p className="mt-0.5 text-xs text-slate-400">{subtitle}</p></div><Link to="/budget" aria-label="Open budget" className="rounded-lg p-2 text-slate-500 hover:bg-slate-50 hover:text-slate-800"><ArrowRight size={16} /></Link></div>
       <div className="mt-4 flex items-center gap-4">
         <div className="relative size-28 shrink-0">
