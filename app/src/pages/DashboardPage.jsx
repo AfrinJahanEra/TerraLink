@@ -101,14 +101,14 @@ function buildPriorities(roleId, { scope, siteName }) {
 
   return [
     ...scope.communityReports.filter((report) => report.status === 'pending').slice(0, 3).map((report) => ({ id: report.id, title: `${REPORT_CATEGORIES[report.category].label} reported`, detail: `${siteName(report.siteId) ?? 'Other location'} · waiting for verification`, to: `/community?report=${report.id}`, icon: Camera, reportId: report.id })),
-    ...scope.tasks.filter((task) => task.status === 'awaiting_verification').slice(0, 2).map((task) => taskItem(task, `${task.title} is awaiting verification`, ShieldCheck)),
+    ...scope.tasks.filter((task) => task.status === 'awaiting_verification').slice(0, 2).map((task) => ({ ...taskItem(task, `${task.title} is awaiting verification`, ShieldCheck), taskId: task.id })),
     ...scope.tasks.filter(isTaskOverdue).slice(0, 2).map((task) => taskItem(task, `${task.title} is overdue`, TriangleAlert)),
     ...scope.sites.filter((site) => site.status === 'needs_review').slice(0, 2).map((site) => ({ id: site.id, title: `${site.name} needs a review decision`, detail: 'Compare satellite imagery and record a decision', to: `/sites/${site.id}`, icon: CircleAlert })),
   ].slice(0, 5)
 }
 
 export function DashboardPage() {
-  const { role, can, scope, budgetSummary, siteBudgets, reviewReport } = useApp()
+  const { role, can, scope, budgetSummary, siteBudgets, reviewReport, reviewCompletion } = useApp()
   const navigate = useNavigate()
   const view = VIEWS[role.id]
 
@@ -139,6 +139,8 @@ export function DashboardPage() {
         siteName={(id) => scope.sites.find((site) => site.id === id)?.name}
         canReview={can('community.review')}
         onReview={reviewReport}
+        tasks={scope.tasks}
+        onReviewCompletion={can('tasks.review') ? reviewCompletion : null}
       />
 
       <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
