@@ -62,11 +62,11 @@ export function PublicPondPage() {
 
         <div className="min-w-0 space-y-3">
           <section aria-labelledby="pond-reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 id="pond-reports" className="text-[13px] font-semibold text-slate-900">Community reports</h2><span className="text-[11px] text-slate-400">{reports.length}</span></div>
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 id="pond-reports" className="text-[13px] font-semibold text-slate-900">Community reports</h2><span className="text-[12px] text-slate-400">{reports.length}</span></div>
             {reports.length ? (
               <div className="max-h-[360px] divide-y divide-slate-100 overflow-y-auto">{reports.map((report) => <ReportCard key={report.id} report={report} siteName={site.name} active={report.id === reportId} onSelect={setReportId} />)}</div>
             ) : (
-              <div className="px-5 py-10 text-center"><p className="text-xs font-semibold text-slate-700">No reports for this water body yet</p><p className="mt-1 text-[11px] text-slate-400">If you see a problem here, report it.</p></div>
+              <div className="px-5 py-10 text-center"><p className="text-xs font-semibold text-slate-700">No reports for this water body yet</p><p className="mt-1 text-[12px] text-slate-400">If you see a problem here, report it.</p></div>
             )}
             {selected && <div className="border-t border-slate-100 p-4"><ReportDetail report={selected} siteName={site.name} ownReport={isUser && selected.reporter.email === role.user.email} /></div>}
           </section>
@@ -78,7 +78,7 @@ export function PublicPondPage() {
               <div className="flex justify-between gap-4 py-2.5"><dt className="text-slate-400">Boundary</dt><dd className="text-right font-medium text-slate-700">OpenStreetMap, not surveyed</dd></div>
               <div className="flex justify-between gap-4 py-2.5"><dt className="text-slate-400">Imagery</dt><dd className="text-right font-medium text-slate-700">Esri World Imagery, Sentinel-2</dd></div>
             </dl>
-            <p className="border-t border-slate-100 px-4 py-3 text-[11px] leading-5 text-slate-500">A report is evidence for a reviewer to check. It is not a finding about the whole water body, and a satellite comparison shows where to look, not what caused a change.</p>
+            <p className="border-t border-slate-100 px-4 py-3 text-[12px] leading-5 text-slate-500">A report is evidence for a reviewer to check. It is not a finding about the whole water body, and a satellite comparison shows where to look, not what caused a change.</p>
           </section>
         </div>
       </div>

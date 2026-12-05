@@ -20,9 +20,9 @@ function Card({ number, id, title, hint, className, children }) {
   return (
     <section aria-labelledby={id} className={cn('flex flex-col rounded-xl border border-slate-200 bg-white shadow-card', className)}>
       <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-2.5">
-        <span className="grid size-5 place-items-center rounded-full bg-brand-700 text-[10px] font-bold text-white">{number}</span>
+        <span className="grid size-5 place-items-center rounded-full bg-brand-700 text-[12px] font-bold text-white">{number}</span>
         <h2 id={id} className="text-[13px] font-semibold text-slate-900">{title}</h2>
-        {hint && <span className="ml-auto hidden text-[11px] text-slate-400 sm:block">{hint}</span>}
+        {hint && <span className="ml-auto hidden text-[12px] text-slate-400 sm:block">{hint}</span>}
       </div>
       <div className="flex flex-1 flex-col p-4">{children}</div>
     </section>
@@ -33,9 +33,9 @@ function Field({ label, hint, error, children }) {
   return (
     <label className="block">
       <span className="text-xs font-semibold text-slate-700">{label}</span>
-      {hint && <span className="ml-2 text-[11px] font-normal text-slate-400">{hint}</span>}
+      {hint && <span className="ml-2 text-[12px] font-normal text-slate-400">{hint}</span>}
       {children}
-      {error && <span role="alert" className="mt-1.5 block text-[11px] font-medium text-rose-600">{error}</span>}
+      {error && <span role="alert" className="mt-1.5 block text-[12px] font-medium text-rose-600">{error}</span>}
     </label>
   )
 }
@@ -212,7 +212,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
               <button type="button" onClick={() => setScanUrls([photo.url])} aria-label={`Open AI result for photo ${index + 1}`} className="block size-full">
                 <img src={photo.annotatedUrl || photo.url} alt={`Selected photo ${index + 1}`} className="size-full object-cover" />
               </button>
-              <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold shadow-card', photo.analysis?.hasWaste ? 'bg-green-500 text-white' : 'bg-white/95 text-slate-600')}>
+              <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold shadow-card', photo.analysis?.hasWaste ? 'bg-green-500 text-white' : 'bg-white/95 text-slate-600')}>
                 {photo.analysis?.hasWaste ? <><CircleCheck size={11} />Waste {Math.round(photo.analysis.confidence * 100)}%</> : photo.analysis ? 'No waste' : <><ScanSearch size={11} />Scanning</>}
               </span>
               <button type="button" onClick={() => removePhoto(photo.url)} aria-label={`Remove photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-md bg-white/95 text-slate-700 shadow-card hover:text-rose-600"><X size={14} /></button>
@@ -222,12 +222,12 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
             <label className={cn('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-slate-50 text-center text-slate-500 transition hover:border-brand-400 hover:bg-white', errors.photos ? 'border-rose-300' : 'border-slate-300', photos.length === 0 ? 'col-span-3 min-h-40' : 'aspect-[4/3]')}>
               <Camera size={20} />
               <span className="px-2 text-xs font-semibold text-slate-700">{photos.length === 0 ? 'Take or choose a photo of the problem' : 'Add another'}</span>
-              {photos.length === 0 && <span className="px-2 text-[11px] text-slate-400">JPG, PNG or WebP, up to 10 MB. Include a wide shot if you can.</span>}
+              {photos.length === 0 && <span className="px-2 text-[12px] text-slate-400">JPG, PNG or WebP, up to 10 MB. Include a wide shot if you can.</span>}
               <input ref={fileInput} type="file" accept={PHOTO_RULES.types.join(',')} multiple className="sr-only" onChange={(event) => addFiles(event.target.files)} />
             </label>
           )}
         </div>
-        {errors.photos && <p role="alert" className="mt-2 text-[11px] font-medium text-rose-600">{errors.photos}</p>}
+        {errors.photos && <p role="alert" className="mt-2 text-[12px] font-medium text-rose-600">{errors.photos}</p>}
       </Card>
 
       <Card number="2" id="details-heading" title="What happened" hint="Facts only: what, where, how large">
@@ -246,7 +246,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
           <Field label="Description" error={errors.description}>
             <textarea value={description} onChange={(event) => { setDescription(event.target.value); setErrors((current) => ({ ...current, description: '' })) }} rows={3} maxLength={600} placeholder="Plastic bags and household waste piled along the north bank, about 10 metres long." className={cn(inputClass, 'py-2 text-[13px] leading-5')} />
           </Field>
-          <p className="mt-1 text-right text-[10px] text-slate-400">{description.length}/600</p>
+          <p className="mt-1 text-right text-[12px] text-slate-400">{description.length}/600</p>
         </div>
       </Card>
 
@@ -268,13 +268,13 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
               {location ? (
                 <>
                   <p className="font-semibold">Pin placed</p>
-                  <p className="font-mono text-[11px]">{location[0].toFixed(5)}, {location[1].toFixed(5)}</p>
+                  <p className="font-mono text-[12px]">{location[0].toFixed(5)}, {location[1].toFixed(5)}</p>
                   <p className="mt-1">{siteId === 'other' ? 'Outside the five monitored water bodies, so it is saved as a location report.' : `Linked to ${siteName ?? 'the selected water body'}.`}</p>
                 </>
               ) : 'No pin yet. Choose a water body, tap the map, or use your location.'}
             </div>
-            {errors.location && <p role="alert" className="text-[11px] font-medium text-rose-600">{errors.location}</p>}
-            <ul className="mt-auto space-y-1.5 border-t border-slate-100 pt-3 text-[11px] leading-4 text-slate-500">
+            {errors.location && <p role="alert" className="text-[12px] font-medium text-rose-600">{errors.location}</p>}
+            <ul className="mt-auto space-y-1.5 border-t border-slate-100 pt-3 text-[12px] leading-4 text-slate-500">
               <li>Zoom in and tap the exact spot, such as the stretch of bank with the waste.</li>
               <li>A pin on or within about 60 m of an outline is linked to that water body automatically.</li>
               <li>Outlines are community-mapped and may be a few metres off.</li>
@@ -302,7 +302,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
-          <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[11px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>
+          <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[12px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>
         </div>
         <label className="flex items-center gap-2 lg:ml-4">
           <span className="shrink-0 text-xs font-semibold text-slate-700">Phone <span className="font-normal text-slate-400">(optional)</span></span>
@@ -310,7 +310,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </label>
         <div className="flex flex-col gap-1.5 lg:ml-auto lg:flex-row lg:items-center lg:gap-3">
           {!wasteFound && (
-            <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <p className="flex items-center gap-1.5 text-[12px] text-slate-500">
               <LockKeyhole size={13} className="shrink-0" />{photos.length && !allScanned ? 'Waiting for the AI scan to finish' : 'Submit unlocks when AI detects waste in a photo'}
             </p>
           )}

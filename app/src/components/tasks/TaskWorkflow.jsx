@@ -21,7 +21,7 @@ function ReasonForm({ label, placeholder, confirmLabel, onConfirm, onCancel, dan
   return (
     <form onSubmit={submit} className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
       <label className="block"><span className="text-xs font-semibold text-slate-700">{label}</span><textarea value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} rows={2} placeholder={placeholder} className="mt-1.5 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-brand-400" /></label>
-      {error && <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-[12px] font-medium text-rose-600">{error}</p>}
       <div className="mt-2 flex gap-2"><Button type="submit" className={cn('min-h-9 px-3 text-xs', danger && 'bg-rose-600 hover:bg-rose-700')}>{confirmLabel}</Button><Button type="button" variant="ghost" className="min-h-9 px-3 text-xs" onClick={onCancel}>Cancel</Button></div>
     </form>
   )
@@ -100,19 +100,19 @@ function CompletionForm({ onSubmit, onCancel }) {
     <form onSubmit={submit} noValidate className="mt-4 space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
       <div><span className="text-xs font-semibold text-slate-700">After-photos</span><div className="mt-2"><PhotoPicker photos={photos} onChange={changePhotos} error={errors.photos} hint="Show the result of the work, from the same spot as the report photo if you can" /><AfterPhotoCheck photos={photos} checks={checks} download={download} /></div></div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block"><span className="text-xs font-semibold text-slate-700">Work finished on</span><input type="date" value={completedOn} max={todayInDhaka()} onChange={(event) => setCompletedOn(event.target.value)} className={cn(fieldClass, 'h-10')} />{errors.completedOn && <span role="alert" className="mt-1 block text-[11px] font-medium text-rose-600">{errors.completedOn}</span>}</label>
+        <label className="block"><span className="text-xs font-semibold text-slate-700">Work finished on</span><input type="date" value={completedOn} max={todayInDhaka()} onChange={(event) => setCompletedOn(event.target.value)} className={cn(fieldClass, 'h-10')} />{errors.completedOn && <span role="alert" className="mt-1 block text-[12px] font-medium text-rose-600">{errors.completedOn}</span>}</label>
         <label className="block"><span className="text-xs font-semibold text-slate-700">Expenses</span><select value={expensesStatus} onChange={(event) => setExpensesStatus(event.target.value)} className={cn(fieldClass, 'h-10')}><option value="recorded">All expenses are recorded</option><option value="pending_more">More expenses will be submitted</option></select></label>
       </div>
-      <label className="block"><span className="text-xs font-semibold text-slate-700">What was done</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} rows={3} placeholder="Work carried out, materials removed or checked, anything the reviewer should know" className={cn(fieldClass, 'resize-none py-2.5 leading-5')} />{errors.summary && <span role="alert" className="mt-1 block text-[11px] font-medium text-rose-600">{errors.summary}</span>}</label>
+      <label className="block"><span className="text-xs font-semibold text-slate-700">What was done</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} rows={3} placeholder="Work carried out, materials removed or checked, anything the reviewer should know" className={cn(fieldClass, 'resize-none py-2.5 leading-5')} />{errors.summary && <span role="alert" className="mt-1 block text-[12px] font-medium text-rose-600">{errors.summary}</span>}</label>
       <label className="block"><span className="text-xs font-semibold text-slate-700">Remaining issue or follow-up <span className="font-normal text-slate-400">(optional)</span></span><textarea value={followUp} onChange={(event) => setFollowUp(event.target.value)} rows={2} className={cn(fieldClass, 'resize-none py-2.5 leading-5')} /></label>
       {failure && <p role="alert" className="text-xs font-medium text-rose-600">{failure}</p>}
       {photos.length > 0 && locked && (
-        <p className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-[11px] font-medium text-slate-600">
+        <p className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-[12px] font-medium text-slate-600">
           <LockKeyhole size={13} className="shrink-0" />{checking ? 'Submit unlocks when the AI has checked every photo.' : `Submit is locked: the AI still sees waste in ${dirty === 1 ? 'one photo' : `${dirty} photos`}.`}
         </p>
       )}
       <div className="flex gap-2"><Button type="submit" disabled={saving || (photos.length > 0 && locked)} className="min-h-9 px-3 text-xs">{saving ? <LoaderCircle size={14} className="animate-spin" /> : <Send size={14} />}Submit for verification</Button><Button type="button" variant="ghost" className="min-h-9 px-3 text-xs" onClick={onCancel}>Cancel</Button></div>
-      <p className="text-[10px] leading-4 text-slate-400">Submitting does not close the task. The project manager reviews the evidence and either completes it or sends it back.</p>
+      <p className="text-[12px] leading-4 text-slate-400">Submitting does not close the task. The project manager reviews the evidence and either completes it or sends it back.</p>
     </form>
   )
 }

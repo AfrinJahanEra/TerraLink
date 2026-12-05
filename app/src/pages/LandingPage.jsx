@@ -160,10 +160,10 @@ export function LandingPage() {
               </div>
               <img src={HERO_SATELLITE} alt="Satellite view of Hatirjheel Lake in Dhaka" className="absolute inset-[7px] size-[calc(100%-14px)] rounded-full object-cover" onError={(event) => { event.currentTarget.src = pondAfter }} />
               <div className="absolute -bottom-8 -right-4 z-10 w-48 rounded-xl border border-slate-200 bg-white p-3.5 shadow-pop md:-right-8">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700">
                   <span className="size-1.5 animate-pulse rounded-full bg-amber-500" /> Flagged for human review
                 </p>
-                <p className="mt-1 text-[10px] text-slate-400">A signal to investigate, not proof</p>
+                <p className="mt-1 text-[12px] text-slate-400">A signal to investigate, not proof</p>
               </div>
             </div>
           </Reveal>

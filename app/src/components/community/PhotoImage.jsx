@@ -14,7 +14,7 @@ export function PhotoImage({ photoId, alt, className, onClick }) {
   }
   return (
     <div className={cn('grid size-full place-items-center bg-slate-100 text-slate-400', state === 'loading' && 'animate-pulse', className)}>
-      {state === 'missing' && <span className="flex flex-col items-center gap-1 text-[10px]"><ImageOff size={16} />Photo unavailable</span>}
+      {state === 'missing' && <span className="flex flex-col items-center gap-1 text-[12px]"><ImageOff size={16} />Photo unavailable</span>}
     </div>
   )
 }

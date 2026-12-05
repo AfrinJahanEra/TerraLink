@@ -19,12 +19,12 @@ function Row({ label, earlier, later }) {
 export function DataQualityPanel({ site, earlier, later, result }) {
   const rows = [
     ['Acquired', (o) => `${formatAcquired(o.acquiredAt).date}, ${formatAcquired(o.acquiredAt).time}`],
-    ['Scene', (o) => <span className="break-all font-mono text-[10px]">{o.sceneId}</span>],
+    ['Scene', (o) => <span className="break-all font-mono text-[12px]">{o.sceneId}</span>],
     ['Requested date', (o) => `${o.requestedDate} (± ${o.windowDays} days)`],
     ['Scene cloud cover', (o) => (o.cloudCover === null ? 'Unknown' : `${o.cloudCover.toFixed(1)}%`)],
     ['Usable pixels in study area', (o) => `${o.validPercent}% of ${o.studyPixels.toLocaleString('en-US')}`],
     ['ESA classification water', (o) => `${formatHa(o.sclWaterAreaM2)} (agreement ${Math.round(o.agreement * 100)}%)`],
-    ['Image quality', (o) => <Badge tone={qualityTone[o.quality]} className="px-2 py-0.5 text-[10px]">{QUALITY[o.quality].label}</Badge>],
+    ['Image quality', (o) => <Badge tone={qualityTone[o.quality]} className="px-2 py-0.5 text-[12px]">{QUALITY[o.quality].label}</Badge>],
   ]
 
   return (
@@ -42,7 +42,7 @@ export function DataQualityPanel({ site, earlier, later, result }) {
 
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[420px] border-t border-slate-100">
-          <thead><tr><th className="sr-only">Measure</th><th className="pb-1 pt-3 pr-4 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Earlier</th><th className="pb-1 pt-3 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Later</th></tr></thead>
+          <thead><tr><th className="sr-only">Measure</th><th className="pb-1 pt-3 pr-4 text-left text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Earlier</th><th className="pb-1 pt-3 text-left text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Later</th></tr></thead>
           <tbody className="divide-y divide-slate-100">{rows.map(([label, render]) => <Row key={label} label={label} earlier={render(earlier)} later={render(later)} />)}</tbody>
         </table>
       </div>

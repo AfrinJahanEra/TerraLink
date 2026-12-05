@@ -46,7 +46,7 @@ export function Sidebar({ collapsed, mobileOpen, onCollapse, onClose }) {
               {collapsed
                 ? <span aria-hidden="true" className="mx-auto mb-2 hidden h-px w-6 bg-white/10 lg:block" />
                 : null}
-              <p className={cn('mb-1.5 px-3 text-[10px] font-semibold uppercase leading-[13px] tracking-[0.14em] text-white/35', collapsed && 'lg:sr-only')}>
+              <p className={cn('mb-1.5 px-3 text-[12px] font-semibold uppercase leading-[13px] tracking-[0.14em] text-white/35', collapsed && 'lg:sr-only')}>
                 {group.label}
               </p>
               <div className="sidebar-items">

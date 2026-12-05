@@ -116,11 +116,11 @@ function OrbitFeatureVisual({ activeFeature, activeIndex, metric }) {
         <SpaceScene variant="feature" />
       </Suspense>
 
-      <div className="absolute left-5 top-5 z-10 flex items-center gap-2 rounded-full border border-white/15 bg-brand-950/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white/75 backdrop-blur-md">
+      <div className="absolute left-5 top-5 z-10 flex items-center gap-2 rounded-full border border-white/15 bg-brand-950/70 px-3 py-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-white/75 backdrop-blur-md">
         <span className="feature-status-dot size-1.5 rounded-full bg-cyan-200" />
         Connected workspace
       </div>
-      <div className="absolute right-5 top-5 z-10 hidden items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-100/55 sm:flex">
+      <div className="absolute right-5 top-5 z-10 hidden items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-brand-100/55 sm:flex">
         <Activity size={13} className="text-cyan-200" /> Live orbital context
       </div>
 
@@ -136,21 +136,21 @@ function OrbitFeatureVisual({ activeFeature, activeIndex, metric }) {
         <div aria-hidden="true" className="absolute inset-1 overflow-hidden rounded-full">
           <div className="absolute inset-0 animate-[spin-slow_8s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,rgba(165,243,252,0.4)_55deg,transparent_105deg)]" />
         </div>
-        <div className="absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-brand-950/90 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-brand-100/75 backdrop-blur-md">
+        <div className="absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-brand-950/90 px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-brand-100/75 backdrop-blur-md">
           <ScanLine size={10} /> Site feed
         </div>
       </div>
 
       <div key={activeFeature.id} className="feature-telemetry-card absolute bottom-8 right-5 z-10 w-52 overflow-hidden rounded-2xl border border-white/15 bg-brand-950/80 p-4 text-white shadow-2xl shadow-black/20 backdrop-blur-xl sm:w-64">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-200">{activeFeature.eyebrow}</p>
-          <span className="text-[9px] font-bold text-white/35">{String(activeIndex + 1).padStart(2, '0')} / {String(FEATURES.length).padStart(2, '0')}</span>
+          <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-brand-200">{activeFeature.eyebrow}</p>
+          <span className="text-[12px] font-bold text-white/35">{String(activeIndex + 1).padStart(2, '0')} / {String(FEATURES.length).padStart(2, '0')}</span>
         </div>
         <div className="mt-3 flex items-start gap-3">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/8 text-cyan-100"><Database size={14} /></span>
           <div>
             <p className="text-sm font-semibold leading-5">{metric}</p>
-            <p className="mt-1 text-[11px] leading-4 text-white/50">Synchronized with the TerraLink workspace</p>
+            <p className="mt-1 text-[12px] leading-4 text-white/50">Synchronized with the TerraLink workspace</p>
           </div>
         </div>
       </div>
@@ -220,8 +220,8 @@ export function FeatureShowcase() {
             <Reveal className="max-w-2xl">
               <div className="flex items-center gap-3">
                 <span className="h-px w-8 bg-brand-300/70" />
-                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">The TerraLink workspace</p>
-                <span className="flex items-center gap-1.5 rounded-full border border-cyan-100/15 bg-cyan-100/5 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-cyan-100/70">
+                <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-brand-300">The TerraLink workspace</p>
+                <span className="flex items-center gap-1.5 rounded-full border border-cyan-100/15 bg-cyan-100/5 px-2 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-cyan-100/70">
                   <span className="feature-status-dot size-1.5 rounded-full bg-cyan-200" /> Live
                 </span>
               </div>
@@ -238,7 +238,7 @@ export function FeatureShowcase() {
                 ].map(([value, label], index) => (
                   <div key={label} className={cn('px-3 py-3.5 sm:px-4', index > 0 && 'border-l border-white/10')}>
                     <span className="block text-lg font-bold tracking-tight text-white">{value}</span>
-                    <span className="mt-0.5 block text-[9px] font-bold uppercase tracking-[0.13em] text-brand-100/45">{label}</span>
+                    <span className="mt-0.5 block text-[12px] font-bold uppercase tracking-[0.13em] text-brand-100/45">{label}</span>
                   </div>
                 ))}
               </div>
@@ -262,11 +262,11 @@ export function FeatureShowcase() {
                       <ActiveIcon size={19} />
                     </span>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-300">Module {String(activeIndex + 1).padStart(2, '0')}</p>
+                      <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-brand-300">Module {String(activeIndex + 1).padStart(2, '0')}</p>
                       <p className="mt-0.5 text-xs font-semibold text-white/70">{activeFeature.eyebrow}</p>
                     </div>
                   </div>
-                  <span className="hidden rounded-full border border-white/10 bg-black/10 px-3 py-1.5 text-[10px] font-semibold text-brand-100/70 sm:inline-flex">{activeMetric}</span>
+                  <span className="hidden rounded-full border border-white/10 bg-black/10 px-3 py-1.5 text-[12px] font-semibold text-brand-100/70 sm:inline-flex">{activeMetric}</span>
                 </div>
 
                 <div className="relative mt-6 grid gap-6 sm:grid-cols-[minmax(0,1fr)_210px] sm:gap-7">
@@ -279,7 +279,7 @@ export function FeatureShowcase() {
                   </div>
 
                   <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-brand-300">Core capabilities</p>
+                    <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-brand-300">Core capabilities</p>
                     <ul className="mt-3 space-y-3">
                       {activeFeature.capabilities.map((capability, index) => (
                         <li key={capability} className="feature-capability flex items-start gap-2.5 text-xs leading-5 text-brand-100/65" style={{ animationDelay: `${index * 80}ms` }}>
@@ -307,7 +307,7 @@ export function FeatureShowcase() {
               </div>
 
               <div className="flex items-center gap-3">
-                <span className="text-[10px] font-bold tabular-nums tracking-[0.12em] text-white/45">{String(activeIndex + 1).padStart(2, '0')} / {String(FEATURES.length).padStart(2, '0')}</span>
+                <span className="text-[12px] font-bold tabular-nums tracking-[0.12em] text-white/45">{String(activeIndex + 1).padStart(2, '0')} / {String(FEATURES.length).padStart(2, '0')}</span>
                 <div className="flex items-center gap-1.5" role="tablist" aria-label="Choose a TerraLink feature">
                   {FEATURES.map((feature, index) => (
                     <button key={feature.id} type="button" role="tab" aria-selected={index === activeIndex} aria-label={`Show feature ${index + 1}: ${feature.title}`} onClick={() => showFeature(index, index >= activeIndex ? 1 : -1)} className={cn('h-1.5 rounded-full transition-all duration-300', index === activeIndex ? 'w-8 bg-cyan-100 shadow-[0_0_12px_rgba(165,243,252,0.45)]' : 'w-2 bg-white/20 hover:bg-white/45')} />

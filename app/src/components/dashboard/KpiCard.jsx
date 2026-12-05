@@ -6,7 +6,7 @@ export function KpiCard({ icon: Icon, label, value, detail, to }) {
       <div>
         <p className="text-xs font-medium text-slate-500">{label}</p>
         <p className="mt-2 text-[28px] font-bold tracking-[-0.04em] text-slate-950">{value}</p>
-        <p className="mt-1 text-[11px] text-slate-400">{detail}</p>
+        <p className="mt-1 text-[12px] text-slate-400">{detail}</p>
       </div>
       <span className="grid size-10 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={19} strokeWidth={1.8} /></span>
     </div>

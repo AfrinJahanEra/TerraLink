@@ -20,7 +20,7 @@ export function ExplorePage() {
     <div className="animate-fade-in space-y-3">
       <header className="flex flex-col gap-3 xl:flex-row xl:items-center">
         <div className="min-w-0 xl:w-[340px] xl:shrink-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-700">Dhaka water bodies</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-brand-700">Dhaka water bodies</p>
           <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950">Monitoring map</h1>
           <p className="mt-1 text-xs leading-5 text-slate-500">Mapped shorelines on satellite imagery. Diamond markers are reports from users.</p>
         </div>

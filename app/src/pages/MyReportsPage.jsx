@@ -52,7 +52,7 @@ export function MyReportsPage() {
     <div className="animate-fade-in space-y-3">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-700">Signed in as {role.user.name}</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-brand-700">Signed in as {role.user.name}</p>
           <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950">My reports</h1>
           <p className="mt-1 text-xs leading-5 text-slate-500">Follow each report from submission to a reviewer’s decision and any action taken.</p>
         </div>
@@ -72,7 +72,7 @@ export function MyReportsPage() {
           <section aria-label="My reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
             <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-3 py-2.5">
               {FILTERS.map(([id, label]) => (
-                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition', filter === id ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}>{label}<span className="opacity-65">{count(id)}</span></button>
+                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition', filter === id ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}>{label}<span className="opacity-65">{count(id)}</span></button>
               ))}
             </div>
             <div className="divide-y divide-slate-100">
@@ -87,12 +87,12 @@ export function MyReportsPage() {
                 {updates.map((entry) => (
                   <li key={entry.id} className="flex items-start gap-3 px-4 py-2.5">
                     <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ backgroundColor: REPORT_STATUS[entry.status].color }} />
-                    <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-slate-800">{entry.reportId} moved to {REPORT_STATUS[entry.status].label.toLowerCase()}</p>{entry.note && <p className="mt-0.5 text-[11px] leading-4 text-slate-500">{entry.note}</p>}</div>
-                    <span className="shrink-0 text-[10px] text-slate-400">{entry.by} · {formatDateTime(entry.at)}</span>
+                    <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-slate-800">{entry.reportId} moved to {REPORT_STATUS[entry.status].label.toLowerCase()}</p>{entry.note && <p className="mt-0.5 text-[12px] leading-4 text-slate-500">{entry.note}</p>}</div>
+                    <span className="shrink-0 text-[12px] text-slate-400">{entry.by} · {formatDateTime(entry.at)}</span>
                   </li>
                 ))}
               </ul>
-            ) : <p className="px-4 py-5 text-center text-[11px] text-slate-400">Nothing has changed yet. A reviewer will update you here.</p>}
+            ) : <p className="px-4 py-5 text-center text-[12px] text-slate-400">Nothing has changed yet. A reviewer will update you here.</p>}
           </section>
         </div>
           <section aria-label="Report detail" className="rounded-xl border border-slate-200 bg-white p-4 shadow-card lg:sticky lg:top-[4.5rem]">

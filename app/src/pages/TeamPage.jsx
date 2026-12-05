@@ -66,9 +66,9 @@ export function TeamPage() {
       </header>
 
       <section className="grid gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-3">
-        <div><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Team members</p><p className="mt-1 text-xl font-semibold text-slate-900">{teamMembers.length}</p></div>
-        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Available now</p><p className="mt-1 text-xl font-semibold text-slate-900">{availableCount}</p></div>
-        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">With open tasks</p><p className="mt-1 text-xl font-semibold text-slate-900">{assignedCount}</p></div>
+        <div><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Team members</p><p className="mt-1 text-xl font-semibold text-slate-900">{teamMembers.length}</p></div>
+        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Available now</p><p className="mt-1 text-xl font-semibold text-slate-900">{availableCount}</p></div>
+        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">With open tasks</p><p className="mt-1 text-xl font-semibold text-slate-900">{assignedCount}</p></div>
       </section>
 
       <div className="flex flex-col gap-3 sm:flex-row">

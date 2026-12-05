@@ -29,8 +29,8 @@ function Aside({ mine }) {
         <ol className="space-y-3 p-4">
           {STEPS.map(([title, text], index) => (
             <li key={title} className="flex gap-3">
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-800">{index + 1}</span>
-              <div><p className="text-xs font-semibold text-slate-800">{title}</p><p className="mt-0.5 text-[11px] leading-4 text-slate-500">{text}</p></div>
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-100 text-[12px] font-bold text-brand-800">{index + 1}</span>
+              <div><p className="text-xs font-semibold text-slate-800">{title}</p><p className="mt-0.5 text-[12px] leading-4 text-slate-500">{text}</p></div>
             </li>
           ))}
         </ol>
@@ -45,19 +45,19 @@ function Aside({ mine }) {
 
       {mine && (
         <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><h2 className="text-[13px] font-semibold text-slate-900">Your recent reports</h2><Link to="/my-reports" className="text-[11px] font-semibold text-brand-700 hover:text-brand-900">View all</Link></div>
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><h2 className="text-[13px] font-semibold text-slate-900">Your recent reports</h2><Link to="/my-reports" className="text-[12px] font-semibold text-brand-700 hover:text-brand-900">View all</Link></div>
           {mine.length ? (
             <ul className="divide-y divide-slate-100">
               {mine.slice(0, 3).map((report) => (
                 <li key={report.id}>
                   <Link to="/my-reports" className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-slate-50">
-                    <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-800">{report.id} · {formatShortDate(report.observedAt)}</p><p className="truncate text-[11px] text-slate-500">{report.description}</p></div>
-                    <Badge tone={REPORT_STATUS[report.status].tone} className="px-2 py-0.5 text-[10px]">{REPORT_STATUS[report.status].label}</Badge>
+                    <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-800">{report.id} · {formatShortDate(report.observedAt)}</p><p className="truncate text-[12px] text-slate-500">{report.description}</p></div>
+                    <Badge tone={REPORT_STATUS[report.status].tone} className="px-2 py-0.5 text-[12px]">{REPORT_STATUS[report.status].label}</Badge>
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : <p className="px-4 py-5 text-center text-[11px] text-slate-400">You have not sent a report yet.</p>}
+          ) : <p className="px-4 py-5 text-center text-[12px] text-slate-400">You have not sent a report yet.</p>}
         </section>
       )}
     </aside>
@@ -75,9 +75,9 @@ function Confirmation({ report, siteName, onAnother }) {
         </div>
       </div>
       <dl className="mt-5 grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 text-xs sm:grid-cols-3">
-        <div className="bg-white px-4 py-3"><dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Report ID</dt><dd className="mt-1 text-base font-bold text-slate-900">{report.id}</dd></div>
-        <div className="bg-white px-4 py-3"><dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Status</dt><dd className="mt-1"><Badge tone="neutral">Pending review</Badge></dd></div>
-        <div className="bg-white px-4 py-3"><dt className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Photos</dt><dd className="mt-1 text-base font-bold text-slate-900">{report.photos.length}</dd></div>
+        <div className="bg-white px-4 py-3"><dt className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">Report ID</dt><dd className="mt-1 text-base font-bold text-slate-900">{report.id}</dd></div>
+        <div className="bg-white px-4 py-3"><dt className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">Status</dt><dd className="mt-1"><Badge tone="neutral">Pending review</Badge></dd></div>
+        <div className="bg-white px-4 py-3"><dt className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">Photos</dt><dd className="mt-1 text-base font-bold text-slate-900">{report.photos.length}</dd></div>
       </dl>
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
         <Button as={Link} to="/my-reports">Track this report</Button>
@@ -134,11 +134,11 @@ export function ReportIssuePage() {
     <div className="animate-fade-in space-y-3">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-700">Community reporting</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-brand-700">Community reporting</p>
           <h1 className="mt-0.5 text-xl font-bold tracking-tight text-slate-950">Report a problem at a water body</h1>
           <p className="mt-1 text-xs leading-5 text-slate-500">Waste dumping, pollution, filling or a shrinking shoreline. Add a photo, mark the spot, describe what you saw.</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600 shadow-card"><Clock3 size={13} />About a minute</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-600 shadow-card"><Clock3 size={13} />About a minute</span>
       </header>
 
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">

@@ -11,7 +11,7 @@ export function Logo({ compact = false, inverse = false, size = 'md' }) {
       {!compact && (
         <div className="leading-none">
           <div className={cn('font-bold tracking-tight', large ? 'text-[21px]' : 'text-[17px]', inverse ? 'text-white' : 'text-slate-900')}>TerraLink</div>
-          <div className={cn('mt-1 text-[10px] font-semibold uppercase tracking-[0.16em]', inverse ? 'text-brand-100' : 'text-slate-400')}>Wetland workspace</div>
+          <div className={cn('mt-1 text-[12px] font-semibold uppercase tracking-[0.16em]', inverse ? 'text-brand-100' : 'text-slate-400')}>Wetland workspace</div>
         </div>
       )}
     </div>

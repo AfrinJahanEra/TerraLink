@@ -42,8 +42,8 @@ export function PublicLayout() {
               <>
                 {role.staff && <Link to="/dashboard" className="inline-flex h-9 items-center rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Workspace</Link>}
                 <span className="hidden items-center gap-2.5 pl-1 md:flex">
-                  <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">{initialsOf(role.user.name)}</span>
-                  <span className="text-left leading-tight"><span className="block text-xs font-semibold text-white">{role.user.name}</span><span className="block text-[10px] text-brand-100/85">{role.label}</span></span>
+                  <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-[12px] font-bold text-brand-900">{initialsOf(role.user.name)}</span>
+                  <span className="text-left leading-tight"><span className="block text-xs font-semibold text-white">{role.user.name}</span><span className="block text-[12px] text-brand-100/85">{role.label}</span></span>
                 </span>
                 <button type="button" onClick={handleSignOut} aria-label="Sign out" title="Sign out" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/20 px-2.5 text-[13px] font-semibold text-white transition hover:bg-white/10 sm:px-3"><LogOut size={15} /><span className="hidden sm:inline">Sign out</span></button>
               </>
@@ -62,7 +62,7 @@ export function PublicLayout() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
-        <p className="mx-auto max-w-[1480px] px-3 py-3 text-[11px] leading-5 text-slate-500 sm:px-5">
+        <p className="mx-auto max-w-[1480px] px-3 py-3 text-[12px] leading-5 text-slate-500 sm:px-5">
           Prototype. Reports are saved to the local TerraLink workspace and are evidence for a reviewer to check, not a finding about a water body. Outlines © OpenStreetMap contributors. Satellite tiles © Esri and its data partners.
         </p>
       </footer>

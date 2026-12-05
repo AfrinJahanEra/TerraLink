@@ -83,7 +83,7 @@ export function ExpenseFormModal({ open, tasks, initialTaskId, lockTask = false,
           {selected && (
             <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 text-center">
               {[['Budget given', formatBdt(budget)], ['Spent', formatBdt(spent)], [available < 0 ? 'Over by' : 'Remaining', formatBdt(Math.abs(available))]].map(([label, value]) => (
-                <div key={label} className="px-3 py-2"><dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{value}</dd></div>
+                <div key={label} className="px-3 py-2"><dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{value}</dd></div>
               ))}
             </dl>
           )}
