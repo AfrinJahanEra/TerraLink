@@ -10,7 +10,7 @@ import { ReportDetail } from '../community/ReportDetail'
  * Reports can be verified or rejected right here; every other item opens its own page with one
  * clear primary action. A resolved report leaves the queue and an Undo line stays on screen.
  */
-export function DecisionQueue({ view, items, reports, siteName, canReview, onReview }) {
+export function DecisionQueue({ view, items, reports, siteName, canReview, onReview, tasks = [], onReviewCompletion = null }) {
   const [selectedId, setSelectedId] = useState(null)
   const [last, setLast] = useState(null)
   const [reason, setReason] = useState('')
@@ -19,10 +19,12 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
 
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
   const report = selected?.reportId ? reports.find((entry) => entry.id === selected.reportId) : null
+  const task = selected?.taskId ? tasks.find((entry) => entry.id === selected.taskId) : null
+  const submission = task?.submissions?.at(-1)
 
   function resolve(status, note, label) {
     onReview(report.id, status, note)
-    setLast({ id: report.id, label })
+    setLast({ id: report.id, label, undoable: true })
     setSelectedId(null)
     setRejecting(false)
     setReason('')
@@ -37,6 +39,24 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
     resolve('rejected', reason.trim(), `Rejected ${report.id}`)
   }
 
+  function reviewTask(decision) {
+    if (decision === 'returned' && reason.trim().length < 5) {
+      setError('Say what still needs doing so the team can act on it.')
+      return
+    }
+    try {
+      onReviewCompletion(task.id, { decision, outcome: 'resolved', note: reason.trim() || 'Work accepted', aiCheck: null })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The review could not be saved.')
+      return
+    }
+    setLast({ id: task.id, label: decision === 'approved' ? `Approved ${task.id}` : `Returned ${task.id} for more work`, undoable: false })
+    setSelectedId(null)
+    setRejecting(false)
+    setReason('')
+    setError('')
+  }
+
   function undo() {
     onReview(last.id, 'pending', 'Returned to the queue by the reviewer')
     setSelectedId(last.id)
@@ -48,7 +68,9 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
       {last && (
         <p role="status" className="mb-3 flex items-center justify-between gap-3 border border-brand-200 bg-brand-50 px-4 py-2.5 text-[14px] text-slate-800">
           <span>{last.label}.</span>
-          <button type="button" onClick={undo} className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:text-brand-900"><Undo2 size={14} />Undo</button>
+          {last.undoable
+            ? <button type="button" onClick={undo} className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:text-brand-900"><Undo2 size={14} />Undo</button>
+            : <button type="button" onClick={() => setLast(null)} className="font-semibold text-slate-600 hover:text-slate-900">Dismiss</button>}
         </p>
       )}
 
@@ -62,7 +84,7 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
                 <li key={item.id} className="border-b border-slate-200">
                   <button
                     type="button"
-                    onClick={() => { setSelectedId(item.id); setRejecting(false); setError('') }}
+                    onClick={() => { setSelectedId(item.id); setRejecting(false); setReason(''); setError('') }}
                     aria-current={active ? 'true' : undefined}
                     className={cn('flex w-full items-center gap-4 px-2 py-3.5 text-left transition', active ? 'bg-brand-100' : 'hover:bg-slate-100')}
                   >
@@ -104,6 +126,23 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
                   </div>
                 ) : null}
               </ReportDetail>
+            ) : task && submission && onReviewCompletion ? (
+              <div>
+                <h3 className="font-serif text-[24px] font-medium leading-tight text-slate-900">{task.title}</h3>
+                <p className="mt-1 text-[13px] text-slate-600">{selected.detail}</p>
+                <p className="mt-4 text-[12px] font-semibold text-slate-500">What was done</p>
+                <p className="mt-1 text-[14px] leading-6 text-slate-800">{submission.summary}</p>
+                {submission.followUp && <p className="mt-2 text-[13px] text-slate-600"><strong className="font-semibold">Still to do:</strong> {submission.followUp}</p>}
+                <label className="mt-4 block text-[13px] font-semibold text-slate-800">Note <span className="font-normal text-slate-500">(required to return)</span>
+                  <textarea value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} rows={2} className="mt-1.5 w-full border border-slate-300 bg-white px-3 py-2 text-[14px] outline-none focus:border-brand-600" />
+                </label>
+                {error && <p role="alert" className="mt-1.5 text-[13px] font-medium text-rose-700">{error}</p>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" onClick={() => reviewTask('approved')}>Approve and complete</Button>
+                  <Button type="button" variant="secondary" onClick={() => reviewTask('returned')}>Return for more work</Button>
+                  <Button as={Link} to={selected.to} variant="ghost">Open task</Button>
+                </div>
+              </div>
             ) : (
               <div>
                 <h3 className="font-serif text-[24px] font-medium leading-tight text-slate-900">{selected.title}</h3>
