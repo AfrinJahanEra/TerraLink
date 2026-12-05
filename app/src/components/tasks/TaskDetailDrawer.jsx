@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { cn } from '../../utils/cn'
 import { can } from '../../constants/access'
 import { useMeeting } from '../../hooks/useMeeting'
 import { canAccessPath } from '../../constants/navigation'
@@ -44,7 +45,7 @@ function ActionButton({ icon: Icon, children, onClick, disabled }) {
 export function TaskDetailDrawer({
   task, report, expenses, role, members, logs = [],
   onClose, onUpdate, onAddComment, onSetStatus, onSubmitCompletion, onReviewCompletion, onAddExpense, onReviewExpense,
-  onEmailReminder, onAddBudget,
+  onEmailReminder, onAddBudget, docked = false,
 }) {
   const [assignee, setAssignee] = useState(task.assignee)
   const [dueDate, setDueDate] = useState(task.dueDate)
@@ -107,9 +108,9 @@ export function TaskDetailDrawer({
 
   const status = TASK_STATUS[task.status]
   return (
-    <div className="fixed inset-0 z-[1000] bg-slate-950/35 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="task-drawer-title">
-      <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close task details" />
-      <aside className="absolute inset-y-0 right-0 z-10 flex w-full max-w-2xl flex-col overflow-hidden border-l border-slate-200 bg-white shadow-pop">
+    <div className={cn('fixed inset-0 z-[1000] bg-slate-950/35', docked && 'lg:pointer-events-none lg:z-30 lg:bg-transparent')} role="dialog" aria-modal="true" aria-labelledby="task-drawer-title">
+      <button type="button" className={cn('absolute inset-0 cursor-default', docked && 'lg:hidden')} onClick={onClose} aria-label="Close task details" />
+      <aside className={cn('absolute inset-y-0 right-0 z-10 flex w-full max-w-2xl flex-col overflow-hidden border-l border-slate-200 bg-white shadow-pop', docked && 'lg:pointer-events-auto lg:inset-y-auto lg:bottom-6 lg:right-6 lg:top-[4.5rem] lg:w-[min(560px,42vw)] lg:max-w-none lg:border lg:shadow-none')}>
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
             <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">{task.id}</p>
@@ -135,6 +136,7 @@ export function TaskDetailDrawer({
           </div>
 
           <TaskStepper status={task.status} className="mt-5 border-t border-slate-100 pt-5" />
+          <h3 className="mt-5 font-serif text-[20px] font-medium text-slate-900">Next step</h3>
           <TaskWorkflow task={task} role={role} onSetStatus={onSetStatus} onSubmitCompletion={onSubmitCompletion} />
           <TaskEvidence task={task} report={report} detailed={!fieldView} />
           <CompletionReview task={task} report={report} isManager={isManager} onReview={onReviewCompletion} />

@@ -164,8 +164,11 @@ export function TasksPage() {
     showNotice('Inspection note added.')
   }
 
+  // On wide screens a task opens beside the list, not over it; the list keeps room on the right.
+  const docked = Boolean(selectedTask) && view === 'list'
+
   return (
-    <div className="animate-fade-in space-y-4 pb-8">
+    <div className={cn('animate-fade-in space-y-4 pb-8', docked && 'lg:pr-[min(584px,44vw)]')}>
       <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-slate-900">{role.id === 'coordinator' ? 'My tasks' : 'Tasks'}</h2>
@@ -211,6 +214,7 @@ export function TasksPage() {
       {selectedTask && (
         <TaskDetailDrawer
           key={selectedTask.id}
+          docked={docked}
           task={selectedTask}
           report={beforeReportFor(selectedTask, scope.evidenceReports)}
           expenses={scope.expenses}
