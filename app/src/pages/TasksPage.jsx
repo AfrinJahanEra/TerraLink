@@ -37,7 +37,7 @@ export function TasksPage() {
     emailTaskReminder, addTaskBudget,
   } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [view, setView] = useLocalStorage('terralink.tasks.view', 'board')
+  const [view, setView] = useLocalStorage('terralink.tasks.view.v2', 'list')
   const [sort, setSort] = useLocalStorage('terralink.tasks.sort.v2', 'recent')
   const [filters, setFilters] = useState(() => ({ ...emptyFilters, site: !searchParams.get('new') && searchParams.get('site') ? searchParams.get('site') : 'all' }))
   const [notice, showNotice] = useNotice(3500)
@@ -92,7 +92,7 @@ export function TasksPage() {
   const activeTasks = roleTasks.filter((task) => ['open', 'in_progress', 'blocked'].includes(task.status))
   const overdueTasks = roleTasks.filter(isTaskOverdue)
   const viewButton = (id, Icon, label) => (
-    <button type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors', view === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}><Icon size={14} />{label}</button>
+    <button type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors', view === id ? 'bg-brand-100 text-brand-800' : 'text-slate-600 hover:text-slate-900')}><Icon size={14} />{label}</button>
   )
 
   function openTask(taskId) {
@@ -177,14 +177,14 @@ export function TasksPage() {
         </div>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Task view" className="flex rounded-lg border border-slate-200 bg-white p-0.5">
-            {viewButton('board', LayoutGrid, 'Board')}
             {viewButton('list', List, 'List')}
+            {viewButton('board', LayoutGrid, 'Board')}
           </div>
-          {canCreate && <button type="button" onClick={openTaskForm} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"><Plus size={15} />New task</button>}
+          {canCreate && <button type="button" onClick={openTaskForm} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-700"><Plus size={15} />New task</button>}
         </div>
       </header>
 
-      <TaskPipeline tasks={pipelineTasks} activeStatus={filters.status} reviewCount={needsReviewFromYou} onSelect={(status) => setFilters((current) => ({ ...current, status }))} />
+      {view === 'board' && <TaskPipeline tasks={pipelineTasks} activeStatus={filters.status} reviewCount={needsReviewFromYou} onSelect={(status) => setFilters((current) => ({ ...current, status }))} />}
 
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-4 pt-3">
         <TaskFilters filters={filters} sites={scope.sites} members={filterMembers} showAssignee={role.id !== 'coordinator'} sort={sort} onSortChange={setSort} onChange={setFilters} onReset={() => setFilters(emptyFilters)} />
