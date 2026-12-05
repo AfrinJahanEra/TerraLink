@@ -1,5 +1,5 @@
 import { ArrowRight, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
@@ -16,11 +16,18 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
   const [reason, setReason] = useState('')
   const [rejecting, setRejecting] = useState(false)
   const [error, setError] = useState('')
+  const paneRef = useRef(null)
 
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
   const report = selected?.reportId ? reports.find((entry) => entry.id === selected.reportId) : null
   const task = selected?.taskId ? tasks.find((entry) => entry.id === selected.taskId) : null
   const submission = task?.submissions?.at(-1)
+
+  // On a phone the pane sits below the list, so bring it into view after a tap.
+  function focusPane() {
+    if (window.matchMedia('(min-width: 1024px)').matches) return
+    requestAnimationFrame(() => paneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 
   function resolve(status, note, label) {
     onReview(report.id, status, note)
@@ -84,7 +91,7 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
                 <li key={item.id} className="border-b border-slate-200">
                   <button
                     type="button"
-                    onClick={() => { setSelectedId(item.id); setRejecting(false); setReason(''); setError('') }}
+                    onClick={() => { setSelectedId(item.id); setRejecting(false); setReason(''); setError(''); focusPane() }}
                     aria-current={active ? 'true' : undefined}
                     className={cn('flex w-full items-center gap-4 px-2 py-3.5 text-left transition', active ? 'bg-brand-100' : 'hover:bg-slate-100')}
                   >
@@ -100,7 +107,7 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
             })}
           </ol>
 
-          <div className="border-t border-slate-900 pt-4 lg:min-h-[320px]">
+          <div ref={paneRef} className="scroll-mt-20 border-t border-slate-900 pt-4 lg:min-h-[320px]">
             {report ? (
               <ReportDetail report={report} siteName={siteName(report.siteId)} showPrivate>
                 {canReview ? (
