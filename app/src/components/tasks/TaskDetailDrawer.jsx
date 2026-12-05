@@ -114,7 +114,7 @@ export function TaskDetailDrawer({
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
             <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">{task.id}</p>
-            <h2 id="task-drawer-title" className="mt-1 text-lg font-semibold leading-6 text-slate-900">{task.title}</h2>
+            <h2 id="task-drawer-title" className="mt-1 font-serif text-[26px] font-medium leading-tight text-slate-900">{task.title}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge tone={status.tone}>{status.label}</Badge>
               {overdue && <Badge tone="amber">Overdue</Badge>}
@@ -138,7 +138,10 @@ export function TaskDetailDrawer({
           <TaskStepper status={task.status} className="mt-5 border-t border-slate-100 pt-5" />
           <h3 className="mt-5 font-serif text-[20px] font-medium text-slate-900">Next step</h3>
           <TaskWorkflow task={task} role={role} onSetStatus={onSetStatus} onSubmitCompletion={onSubmitCompletion} />
-          <TaskEvidence task={task} report={report} detailed={!fieldView} />
+          <details open={task.status === 'awaiting_verification'} className="group mt-5 border-t border-slate-200 pt-4">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-[14px] font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">Evidence<ChevronDown size={15} className="text-slate-500 transition group-open:rotate-180" /></summary>
+            <TaskEvidence task={task} report={report} detailed={!fieldView} bare />
+          </details>
           <CompletionReview task={task} report={report} isManager={isManager} onReview={onReviewCompletion} />
           <TaskExpenses task={task} expenses={expenses} simple={fieldView} canAdd={canAddExpense} canReview={permitted('expenses.approve')} onAdd={onAddExpense} onReview={onReviewExpense} canAddBudget={canAssign && !closed} onAddBudget={onAddBudget} />
 

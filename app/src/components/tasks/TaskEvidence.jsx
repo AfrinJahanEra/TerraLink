@@ -19,19 +19,19 @@ function Gallery({ photos, alt, onOpen, emptyText }) {
  * Before anything is submitted it shows only the problem photo, which is what the field team needs.
  * `detailed` adds earlier submissions for the manager.
  */
-export function TaskEvidence({ task, report, detailed = false }) {
+export function TaskEvidence({ task, report, detailed = false, bare = false }) {
   const [lightbox, setLightbox] = useState('')
   const submissions = task.submissions ?? []
   const latest = submissions[submissions.length - 1] ?? null
   const reportPhotos = report?.photos ?? []
-  if (!latest && !reportPhotos.length) return null
+  if (!latest && !reportPhotos.length) return bare ? <p className="mt-2 text-[13px] text-slate-600">No photos have been attached to this task yet.</p> : null
   const shown = detailed ? submissions.slice().reverse() : latest ? [latest] : []
   // A task from a site review has no report of its own; the lake's latest report photo stands in as the "before".
   const borrowed = report && report.id !== task.reportId
   const reportCaption = report && `${report.id} · ${REPORT_CATEGORIES[report.category]?.label ?? 'Report'} · seen ${formatShortDate(report.observedAt)}${borrowed ? ' · latest report on this lake' : ''}`
 
   return (
-    <section className="mt-5 border-t border-slate-100 pt-5" aria-label="Evidence">
+    <section className={bare ? 'mt-2' : 'mt-5 border-t border-slate-100 pt-5'} aria-label="Evidence">
       <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-800"><Camera size={15} className="text-slate-500" />{latest ? 'Before and after' : 'Problem photo'}</h3>
       {latest ? (
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
