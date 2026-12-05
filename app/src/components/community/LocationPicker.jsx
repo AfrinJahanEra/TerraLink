@@ -45,7 +45,7 @@ export function LocationPicker({ sites, value, focusSite, onChange, className = 
         ))}
         {value && <CircleMarker center={value} radius={9} pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#0f172a', fillOpacity: 1 }} />}
       </MapContainer>
-      <p className="pointer-events-none absolute left-3 top-3 z-[500] rounded-md bg-white/95 px-2.5 py-1.5 text-[10px] font-medium text-slate-600 shadow-card">
+      <p className="pointer-events-none absolute left-3 top-3 z-[500] rounded-md bg-white/95 px-2.5 py-1.5 text-[12px] font-medium text-slate-600 shadow-card">
         {value ? 'Tap the map to move the pin' : 'Tap the map to mark where you saw the problem'}
       </p>
     </div>

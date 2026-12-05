@@ -16,10 +16,10 @@ export function SatelliteWasteLayer({ site, reports, onSelect }) {
     <div className="absolute inset-0 z-[5]">
       <div className="waste-sat-sweep pointer-events-none absolute inset-0" style={{ animationDelay: `${SCAN_MS - 200}ms` }} />
 
-      <span className="waste-fade-out pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-green-300 backdrop-blur-sm" style={{ animationDelay: `${SCAN_MS}ms` }}>
+      <span className="waste-fade-out pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[12px] font-semibold text-green-300 backdrop-blur-sm" style={{ animationDelay: `${SCAN_MS}ms` }}>
         <LoaderCircle size={12} className="animate-spin" />AI scanning for waste
       </span>
-      <span className="waste-pop pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm" style={{ animationDelay: `${SCAN_MS}ms` }}>
+      <span className="waste-pop pointer-events-none absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm" style={{ animationDelay: `${SCAN_MS}ms` }}>
         <span className={spots.length ? 'size-2 rounded-full bg-green-400' : 'size-2 rounded-full bg-slate-400'} />
         {spots.length ? `${spots.length} waste ${spots.length === 1 ? 'hotspot' : 'hotspots'} · click to zoom` : 'No waste reported at this lake'}
       </span>
@@ -37,7 +37,7 @@ export function SatelliteWasteLayer({ site, reports, onSelect }) {
             <span className="relative size-10 rounded-md border-2 border-green-400 bg-green-400/25 shadow-[0_0_18px_rgba(74,222,128,0.85)] transition group-hover:scale-110">
               <span className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
             </span>
-            <span className="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-green-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-lg">
+            <span className="absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-green-500 px-2 py-0.5 text-[12px] font-bold text-white shadow-lg">
               Waste {confidence(report)} · {report.id}
             </span>
           </button>

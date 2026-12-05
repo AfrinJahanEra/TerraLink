@@ -189,10 +189,10 @@ export function TasksPage() {
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-4 pt-3">
         <TaskFilters filters={filters} sites={scope.sites} members={filterMembers} showAssignee={role.id !== 'coordinator'} sort={sort} onSortChange={setSort} onChange={setFilters} onReset={() => setFilters(emptyFilters)} />
         <TaskQuickViews value={filters.quick} counts={quickCounts} onChange={(quick) => setFilters((current) => ({ ...current, quick }))}>
-          {filtersActive && <span className="text-[11px] text-slate-500"><strong className="font-semibold text-slate-900">{filteredTasks.length}</strong> {filteredTasks.length === 1 ? 'task' : 'tasks'} shown</span>}
-          {TASK_NOTES[role.id] && <span className="text-[11px] text-slate-400">{TASK_NOTES[role.id]}</span>}
+          {filtersActive && <span className="text-[12px] text-slate-500"><strong className="font-semibold text-slate-900">{filteredTasks.length}</strong> {filteredTasks.length === 1 ? 'task' : 'tasks'} shown</span>}
+          {TASK_NOTES[role.id] && <span className="text-[12px] text-slate-400">{TASK_NOTES[role.id]}</span>}
           {reviewCount > 0 && (
-            <Link to="/sites?status=needs_review" className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 transition-colors hover:text-slate-900">
+            <Link to="/sites?status=needs_review" className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 transition-colors hover:text-slate-900">
               <ScanSearch size={12} className="text-slate-400" />{reviewCount} {reviewCount === 1 ? 'site' : 'sites'} to review<ArrowRight size={12} />
             </Link>
           )}

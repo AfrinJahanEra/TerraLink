@@ -12,7 +12,7 @@ function Frame({ observation, label }) {
   return (
     <figure className="relative aspect-[3/2] overflow-hidden rounded-lg bg-slate-100">
       <PhotoImage photoId={observation.imageKeys.rgb} alt={`${label} satellite image from ${formatAcquired(observation.acquiredAt).date}`} />
-      <figcaption className="absolute bottom-2 left-2 rounded-md bg-slate-950/75 px-2 py-1 text-[10px] font-semibold text-white">{label} · {formatAcquired(observation.acquiredAt).date}</figcaption>
+      <figcaption className="absolute bottom-2 left-2 rounded-md bg-slate-950/75 px-2 py-1 text-[12px] font-semibold text-white">{label} · {formatAcquired(observation.acquiredAt).date}</figcaption>
     </figure>
   )
 }

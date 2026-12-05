@@ -20,7 +20,7 @@ function AnswerPhoto({ photo, onOpen }) {
           ? <button type="button" onClick={() => onOpen(photo.url)} className="block size-full" aria-label={`Open ${photo.caption}`}><img src={photo.url} alt={photo.caption} className="size-full object-cover" /></button>
           : <PhotoImage photoId={photo.photoId} alt={photo.caption} onClick={onOpen} />}
       </div>
-      <figcaption className="mt-1 truncate text-[10.5px] text-slate-500">{photo.caption}</figcaption>
+      <figcaption className="mt-1 truncate text-[12px] text-slate-500">{photo.caption}</figcaption>
     </figure>
   )
 }
@@ -43,7 +43,7 @@ function AssistantMessage({ answer, last, busy, onAsk, onOpenPhoto }) {
             {answer.photos.map((photo) => <AnswerPhoto key={photo.photoId ?? photo.url} photo={photo} onOpen={onOpenPhoto} />)}
           </div>
         )}
-        <p className={cn('mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]', answer.access === 'denied' ? 'text-slate-700' : 'text-slate-400')}>
+        <p className={cn('mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]', answer.access === 'denied' ? 'text-slate-700' : 'text-slate-400')}>
           <span className="inline-flex items-center gap-1 font-medium"><Icon size={12} />{ACCESS[answer.access]?.label}</span>
           {answer.sources.length > 0 && <><span aria-hidden="true">·</span><span>{answer.sources.join(', ')}</span></>}
         </p>
@@ -155,7 +155,7 @@ export function AssistantPage() {
           </div>
           <div className="mx-auto w-full max-w-3xl pt-3">
             {composer}
-            <p className="mt-2 text-center text-[11px] text-slate-400">Copilot answers from live workspace data. Check important figures before acting on them.</p>
+            <p className="mt-2 text-center text-[12px] text-slate-400">Copilot answers from live workspace data. Check important figures before acting on them.</p>
           </div>
         </>
       )}

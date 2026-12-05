@@ -13,7 +13,7 @@ export function SummaryStrip({ items, note }) {
       {items.map((item) => (
         <span key={item.label}><strong className={cn('font-semibold', valueTones[item.tone ?? 'default'])}>{item.value}</strong> {item.label}</span>
       ))}
-      {note && <span className="ml-auto text-[10px] text-slate-400">{note}</span>}
+      {note && <span className="ml-auto text-[12px] text-slate-400">{note}</span>}
     </div>
   )
 }

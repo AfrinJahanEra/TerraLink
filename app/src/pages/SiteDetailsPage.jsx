@@ -31,7 +31,7 @@ function ReadOnlyReview({ role, decision, siteId, onScheduleVisit }) {
         <div><h2 className="text-sm font-semibold text-slate-900">Review decision</h2><p className="mt-1 text-xs leading-5 text-slate-500">Your {role.label.toLowerCase()} access is read-only for manager decisions.</p></div>
       </div>
       {decision ? (
-        <div className="mt-4 border-t border-slate-100 pt-4"><Badge tone={SITE_STATUS[decision.status].tone}>{SITE_STATUS[decision.status].label}</Badge><p className="mt-3 text-xs leading-5 text-slate-600">{decision.note}</p><p className="mt-3 text-[10px] text-slate-400">Saved by {decision.decidedBy} on {decision.displayDate}</p></div>
+        <div className="mt-4 border-t border-slate-100 pt-4"><Badge tone={SITE_STATUS[decision.status].tone}>{SITE_STATUS[decision.status].label}</Badge><p className="mt-3 text-xs leading-5 text-slate-600">{decision.note}</p><p className="mt-3 text-[12px] text-slate-400">Saved by {decision.decidedBy} on {decision.displayDate}</p></div>
       ) : (
         <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">No manager decision has been recorded for this site.</p>
       )}
@@ -48,7 +48,7 @@ function SourcePanel({ site }) {
       <dl className="mt-4 divide-y divide-slate-100 border-y border-slate-100 text-xs">
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Imagery</dt><dd className="text-right font-medium text-slate-700">{METHOD.source}</dd></div>
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Method</dt><dd className="text-right font-medium text-slate-700">NDWI above {METHOD.threshold}, 10 m pixels</dd></div>
-        <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Boundary</dt><dd className="text-right font-medium text-slate-700">{site.boundarySource}<span className="block text-[10px] font-normal text-slate-400">Community-mapped, not verified</span></dd></div>
+        <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Boundary</dt><dd className="text-right font-medium text-slate-700">{site.boundarySource}<span className="block text-[12px] font-normal text-slate-400">Community-mapped, not verified</span></dd></div>
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Water-area change</dt><dd className="text-right font-medium text-slate-700">{site.measured ? 'Measured, see above' : 'Not yet measured'}</dd></div>
       </dl>
       <p className="mt-4 text-xs leading-5 text-slate-500">{site.reviewNote}</p>

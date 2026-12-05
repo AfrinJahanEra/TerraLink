@@ -143,7 +143,7 @@ export function ComparePage() {
           <Button type="submit" className="h-10"><Play size={15} />Compare</Button>
         </div>
         {formError && <p role="alert" className="mt-3 text-xs font-medium text-rose-600">{formError}</p>}
-        <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500">TerraLink picks the clearest Sentinel-2 scene near each date that fully covers the outline, and shows the real acquisition date. Compare the same time of year, because water level follows the monsoon. Both dates are searched in the public Sentinel-2 archive, so the first run for a pair downloads imagery and later runs reuse it from this browser.</p>
+        <p className="mt-4 border-t border-slate-100 pt-3 text-[12px] leading-5 text-slate-500">TerraLink picks the clearest Sentinel-2 scene near each date that fully covers the outline, and shows the real acquisition date. Compare the same time of year, because water level follows the monsoon. Both dates are searched in the public Sentinel-2 archive, so the first run for a pair downloads imagery and later runs reuse it from this browser.</p>
       </form>
 
       <ComparisonViewer site={site} earlier={earlier} later={later} onUseSuggestion={applySuggestion} wasteReports={siteReport.wasteReports} onSelectHotspot={setHotspotId} />
@@ -159,7 +159,7 @@ export function ComparePage() {
             <div className="flex flex-wrap items-center gap-2">
               {canSave
                 ? <Button type="button" onClick={save} disabled={savedAlready}>{savedAlready ? <><Check size={15} />Saved</> : <><Satellite size={15} />Save to site record</>}</Button>
-                : <p className="max-w-[240px] text-[11px] leading-5 text-slate-400">Only the project manager can save a measurement.</p>}
+                : <p className="max-w-[240px] text-[12px] leading-5 text-slate-400">Only the project manager can save a measurement.</p>}
               <Button as={Link} to={`/sites/${site.id}`} variant="secondary">Open site review</Button>
             </div>
           </section>

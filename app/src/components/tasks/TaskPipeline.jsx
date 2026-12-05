@@ -32,7 +32,7 @@ export function TaskPipeline({ tasks, activeStatus, reviewCount = 0, onSelect })
               <span className={cn('block truncate text-[9.5px] font-semibold uppercase tracking-[0.08em]', active ? 'text-slate-900' : 'text-slate-400')}>{TASK_STATUS[statusId].label}</span>
               <span className="mt-0.5 flex items-baseline gap-1.5">
                 <span className="text-[15px] font-semibold leading-tight tabular-nums text-slate-900">{stageTasks.length}</span>
-                <span className="truncate text-[10px] tabular-nums text-slate-400">
+                <span className="truncate text-[12px] tabular-nums text-slate-400">
                   {overdue > 0 ? <span className="font-medium text-rose-600">{overdue} overdue</span>
                     : needsReview ? <span className="font-medium text-slate-700">{reviewCount} for you</span>
                       : formatBdt(stageTotal(stageTasks))}
@@ -45,10 +45,10 @@ export function TaskPipeline({ tasks, activeStatus, reviewCount = 0, onSelect })
       <div className="flex shrink-0 items-center gap-3 border-l border-slate-100 px-3.5 py-2">
         <div>
           <span className="block text-[9.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">Signed off</span>
-          <span className="mt-0.5 block text-[15px] font-semibold leading-tight tabular-nums text-slate-900">{percent}%<span className="ml-1.5 text-[10px] font-normal text-slate-400">of {total}</span></span>
+          <span className="mt-0.5 block text-[15px] font-semibold leading-tight tabular-nums text-slate-900">{percent}%<span className="ml-1.5 text-[12px] font-normal text-slate-400">of {total}</span></span>
         </div>
         {activeStatus !== 'all' && (
-          <button type="button" onClick={() => onSelect('all')} className="inline-flex h-6 items-center gap-1 rounded border border-slate-200 px-1.5 text-[10px] font-medium text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-900" title="Show all stages">
+          <button type="button" onClick={() => onSelect('all')} className="inline-flex h-6 items-center gap-1 rounded border border-slate-200 px-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:border-slate-300 hover:text-slate-900" title="Show all stages">
             <X size={11} />Clear
           </button>
         )}

@@ -20,14 +20,14 @@ function Field({ id, label, icon: Icon, error, hint, action, children }) {
     <div>
       <div className="flex items-center justify-between">
         <label htmlFor={id} className="text-xs font-semibold text-slate-700">{label}</label>
-        {hint && <span className="text-[11px] text-slate-400">{hint}</span>}
+        {hint && <span className="text-[12px] text-slate-400">{hint}</span>}
       </div>
       <div className="relative mt-1.5">
         {Icon && <Icon size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />}
         {children}
         {action}
       </div>
-      {error && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[12px] font-medium text-rose-600">{error}</p>}
     </div>
   )
 }
@@ -112,7 +112,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
                     return (
                       <button key={item.id} type="button" onClick={() => chooseRole(item.id)} aria-pressed={active} className={cn('flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition last:odd:col-span-2', active ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50')}>
                         <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500')}><Icon size={16} /></span>
-                        <span className="min-w-0"><span className="block text-[13px] font-semibold leading-4 text-slate-900">{item.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-slate-500">{TAGLINES[item.id]}</span></span>
+                        <span className="min-w-0"><span className="block text-[13px] font-semibold leading-4 text-slate-900">{item.label}</span><span className="mt-0.5 block text-[12px] leading-4 text-slate-500">{TAGLINES[item.id]}</span></span>
                       </button>
                     )
                   })}

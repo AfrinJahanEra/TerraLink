@@ -40,7 +40,7 @@ export function Topbar({ title, onOpenMenu }) {
             <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials}</span>
             <span className="hidden text-left sm:block">
               <span className="block max-w-28 truncate text-xs font-semibold text-slate-800">{role.user.name}</span>
-              <span className="block text-[10px] text-slate-500">{role.label}</span>
+              <span className="block text-[12px] text-slate-500">{role.label}</span>
             </span>
             <ChevronDown size={15} className="hidden text-slate-400 sm:block" />
           </button>
@@ -50,7 +50,7 @@ export function Topbar({ title, onOpenMenu }) {
               <div className="px-3 pb-2 pt-2">
                 <p className="truncate text-sm font-semibold text-slate-900">{role.user.name}</p>
                 <p className="mt-0.5 truncate text-xs text-slate-500">{role.user.email}</p>
-                <p className="mt-2 inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">{role.label}</p>
+                <p className="mt-2 inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-slate-600">{role.label}</p>
               </div>
               {can('workspace.reset') && (confirmReset ? (
                 <div className="mx-1 my-1 rounded-lg bg-slate-50 px-3 py-2.5">

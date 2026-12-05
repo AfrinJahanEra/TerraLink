@@ -20,9 +20,9 @@ export function SiteSnapshot({ sites, title = 'Water bodies', registerLink = '/s
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-sm font-semibold text-slate-800">{site.name}</h3>
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-400"><MapPin size={11} /> {site.location} · {site.area}{site.openReports ? ` · ${site.openReports} open report${site.openReports > 1 ? 's' : ''}` : ''}</p>
+                <p className="mt-1 flex items-center gap-1 text-[12px] text-slate-400"><MapPin size={11} /> {site.location} · {site.area}{site.openReports ? ` · ${site.openReports} open report${site.openReports > 1 ? 's' : ''}` : ''}</p>
               </div>
-              <span className="hidden items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 sm:inline-flex"><span className="size-1.5 rounded-sm" style={{ backgroundColor: status.color }} />{status.label}</span>
+              <span className="hidden items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 sm:inline-flex"><span className="size-1.5 rounded-sm" style={{ backgroundColor: status.color }} />{status.label}</span>
               <ArrowRight size={15} className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-slate-700" />
             </Link>
           )
