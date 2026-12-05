@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../hooks/useApp'
 import { useClickOutside } from '../../hooks/useClickOutside'
+import { CommandSearch } from './CommandSearch'
 
 export function Topbar({ title, onOpenMenu }) {
   const { role, signOut, can, resetDemo } = useApp()
@@ -35,6 +36,7 @@ export function Topbar({ title, onOpenMenu }) {
       <h1 className="truncate font-serif text-[22px] font-medium tracking-tight text-slate-900">{title}</h1>
 
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <CommandSearch />
         <div className="relative" ref={menuRef}>
           <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} className="flex h-10 items-center gap-2 rounded-lg px-1.5 transition hover:bg-slate-50 sm:pr-2">
             <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials}</span>
