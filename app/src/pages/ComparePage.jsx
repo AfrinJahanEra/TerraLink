@@ -135,6 +135,8 @@ export function ComparePage() {
         </div>
       </header>
 
+      <ComparisonViewer site={site} earlier={earlier} later={later} onUseSuggestion={applySuggestion} wasteReports={siteReport.wasteReports} onSelectHotspot={setHotspotId} />
+
       <form onSubmit={submit} className="rounded-md border border-slate-200 bg-white p-5 shadow-card" aria-label="Choose dates">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
           <label className="block"><span className="text-xs font-semibold text-slate-700">Earlier date</span><input type="date" value={form.from} min="2017-01-01" max={todayInDhaka()} onChange={(event) => setForm({ ...form, from: event.target.value })} className={inputClass} /></label>
@@ -145,8 +147,6 @@ export function ComparePage() {
         {formError && <p role="alert" className="mt-3 text-xs font-medium text-rose-600">{formError}</p>}
         <p className="mt-4 border-t border-slate-100 pt-3 text-[12px] leading-5 text-slate-500">TerraLink picks the clearest Sentinel-2 scene near each date that fully covers the outline, and shows the real acquisition date. Compare the same time of year, because water level follows the monsoon. Both dates are searched in the public Sentinel-2 archive, so the first run for a pair downloads imagery and later runs reuse it from this browser.</p>
       </form>
-
-      <ComparisonViewer site={site} earlier={earlier} later={later} onUseSuggestion={applySuggestion} wasteReports={siteReport.wasteReports} onSelectHotspot={setHotspotId} />
 
       {result ? (
         <>
