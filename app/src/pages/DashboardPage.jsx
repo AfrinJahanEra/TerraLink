@@ -103,12 +103,12 @@ function buildPriorities(roleId, { scope, siteName }) {
     ...scope.communityReports.filter((report) => report.status === 'pending').slice(0, 3).map((report) => ({ id: report.id, title: `${REPORT_CATEGORIES[report.category].label} reported`, detail: `${siteName(report.siteId) ?? 'Other location'} · waiting for verification`, to: `/community?report=${report.id}`, icon: Camera, reportId: report.id })),
     ...scope.tasks.filter((task) => task.status === 'awaiting_verification').slice(0, 2).map((task) => ({ ...taskItem(task, `${task.title} is awaiting verification`, ShieldCheck), taskId: task.id })),
     ...scope.tasks.filter(isTaskOverdue).slice(0, 2).map((task) => taskItem(task, `${task.title} is overdue`, TriangleAlert)),
-    ...scope.sites.filter((site) => site.status === 'needs_review').slice(0, 2).map((site) => ({ id: site.id, title: `${site.name} needs a review decision`, detail: 'Compare satellite imagery and record a decision', to: `/sites/${site.id}`, icon: CircleAlert })),
+    ...scope.sites.filter((site) => site.status === 'needs_review').slice(0, 2).map((site) => ({ id: site.id, title: `${site.name} needs a review decision`, detail: 'Compare satellite imagery and record a decision', to: `/sites/${site.id}`, icon: CircleAlert, siteId: site.id })),
   ].slice(0, 5)
 }
 
 export function DashboardPage() {
-  const { role, can, scope, budgetSummary, siteBudgets, reviewReport, reviewCompletion } = useApp()
+  const { role, can, scope, budgetSummary, siteBudgets, reviewReport, reviewCompletion, decisions, recordDecision } = useApp()
   const navigate = useNavigate()
   const view = VIEWS[role.id]
 
@@ -140,6 +140,9 @@ export function DashboardPage() {
         canReview={can('community.review')}
         onReview={reviewReport}
         tasks={scope.tasks}
+        sites={scope.sites}
+        decisions={decisions}
+        onDecideSite={can('sites.decide') ? (decision) => recordDecision({ ...decision, decidedBy: role.user.name }) : null}
         onReviewCompletion={can('tasks.review') ? reviewCompletion : null}
       />
 
