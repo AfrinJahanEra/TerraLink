@@ -20,7 +20,7 @@ export function SiteDetailsPanel({ site, onClose, compact = false, publicView = 
   const status = SITE_STATUS[site.status]
 
   return (
-    <article className={compact ? 'border-t border-slate-200 bg-white' : 'overflow-hidden rounded-xl border border-white/80 bg-white/95 shadow-pop backdrop-blur'}>
+    <article className={compact ? 'border-t border-slate-200 bg-white' : 'overflow-hidden rounded-md border border-white/80 bg-white/95 shadow-pop backdrop-blur'}>
       <div className="relative h-32 overflow-hidden bg-slate-100">
         <img src={site.image} alt={`Satellite view of ${site.name}`} className="size-full object-cover" />
         <span className="absolute bottom-2 left-2 rounded-md bg-slate-950/75 px-2 py-1 text-[12px] font-semibold uppercase tracking-wide text-white">Esri World Imagery</span>

@@ -79,9 +79,9 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
   return (
     <div className="fixed inset-0 z-[1100] grid place-items-center overflow-hidden bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="meeting-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
-      <div className="animate-fade-in relative z-10 flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
+      <div className="animate-fade-in relative z-10 flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-lg bg-white shadow-pop">
         <header className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-5 py-4">
-          <span className="grid size-10 place-items-center rounded-xl bg-[#1a73e8]/10 text-[#1a73e8]"><Video size={19} /></span>
+          <span className="grid size-10 place-items-center rounded-md bg-[#1a73e8]/10 text-[#1a73e8]"><Video size={19} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="meeting-title" className="text-sm font-semibold text-slate-900">Create meeting</h2>
             <p className="truncate text-[12px] text-slate-500">{task ? `${task.id} · ${task.site}` : site ? site.name : 'Google Calendar'} · Google Meet link from your account</p>
@@ -91,7 +91,7 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
 
         {state.status === 'done' ? (
           <div className="thin-scroll space-y-4 overflow-y-auto p-5">
-            <div className="rounded-xl bg-green-50 p-4 text-center">
+            <div className="rounded-md bg-green-50 p-4 text-center">
               <span className="mx-auto grid size-11 place-items-center rounded-full bg-green-600 text-white"><Check size={22} /></span>
               <p className="mt-3 text-sm font-semibold text-slate-900">Meeting saved to Google Calendar</p>
               <p className="mt-1 text-xs text-slate-600">{formatLongDate(form.date)} · {formatTimeRange(form.date, form.startTime, form.durationMinutes)}</p>

@@ -25,7 +25,7 @@ import { assignableMembers, createActivity, formatTaskDate } from '../utils/task
 
 function ReadOnlyReview({ role, decision, siteId, onScheduleVisit }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ShieldCheck size={18} /></span>
         <div><h2 className="text-sm font-semibold text-slate-900">Review decision</h2><p className="mt-1 text-xs leading-5 text-slate-500">Your {role.label.toLowerCase()} access is read-only for manager decisions.</p></div>
@@ -43,7 +43,7 @@ function ReadOnlyReview({ role, decision, siteId, onScheduleVisit }) {
 
 function SourcePanel({ site }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
       <div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Database size={17} /></span><div><h2 className="text-sm font-semibold text-slate-900">Observation record</h2><p className="mt-1 text-xs text-slate-500">Source, method, and interpretation context.</p></div></div>
       <dl className="mt-4 divide-y divide-slate-100 border-y border-slate-100 text-xs">
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Imagery</dt><dd className="text-right font-medium text-slate-700">{METHOD.source}</dd></div>
@@ -58,7 +58,7 @@ function SourcePanel({ site }) {
 
 function SiteReports({ site, reports, onOpen }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white shadow-card">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div><h2 className="text-sm font-semibold text-slate-900">Community reports</h2><p className="mt-0.5 text-xs text-slate-400">Photo evidence submitted for {site.name}</p></div>
         <Link to={`/community?site=${site.id}`} className="text-xs font-semibold text-brand-700 hover:text-brand-900">Open community reports</Link>

@@ -80,7 +80,7 @@ export function SitesRegisterPage() {
       />
 
       {added && (
-        <div className="animate-fade-in flex flex-col gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 sm:flex-row sm:items-center">
+        <div className="animate-fade-in flex flex-col gap-3 rounded-md border border-green-200 bg-green-50 px-4 py-3 sm:flex-row sm:items-center">
           <CircleCheck size={18} className="shrink-0 text-green-600" />
           <p className="flex-1 text-xs text-green-900"><strong className="font-semibold">{added.name}</strong> was added to the register ({added.area}). Run its first satellite comparison to measure the water area.</p>
           <div className="flex shrink-0 items-center gap-2">
@@ -113,7 +113,7 @@ export function SitesRegisterPage() {
         <p className="ml-auto text-xs text-slate-500"><strong className="font-semibold text-slate-800">{filtered.length}</strong> of {sites.length} sites</p>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+      <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-xs">
             <thead className="border-b border-slate-100 bg-slate-50/70 text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">

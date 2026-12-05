@@ -4,7 +4,7 @@ import { SITE_STATUS } from '../../constants/status'
 
 export function SiteSnapshot({ sites, title = 'Water bodies', registerLink = '/sites' }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <div><h2 className="text-sm font-semibold text-slate-900">{title}</h2><p className="mt-0.5 text-xs text-slate-400">Status, mapped area and open reports</p></div>
         {registerLink && <Link to={registerLink} className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900">Open register <ArrowRight size={14} className="text-slate-500" /></Link>}

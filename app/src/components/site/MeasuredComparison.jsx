@@ -24,7 +24,7 @@ export function MeasuredComparison({ site, showActions = true }) {
   if (!saved && !showActions) return null
   if (!saved) {
     return (
-      <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-4 rounded-md border border-slate-200 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ScanLine size={17} /></span>
           <div><h2 className="text-sm font-semibold text-slate-900">Water-area change: not yet measured</h2><p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">Compare two dated Sentinel-2 images of this water body. TerraLink measures the water inside the mapped outline on each date and reports the difference with its uncertainty.</p></div>
@@ -37,7 +37,7 @@ export function MeasuredComparison({ site, showActions = true }) {
   const { earlier, later, result } = saved
   const unreliable = result.verdict === 'not_reliable'
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card" aria-label="Measured comparison">
+    <section className="rounded-md border border-slate-200 bg-white shadow-card" aria-label="Measured comparison">
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div><h2 className="text-sm font-semibold text-slate-900">Measured water area</h2><p className="mt-0.5 text-xs text-slate-400">Saved by {saved.savedBy} · Sentinel-2, NDWI inside the mapped outline</p></div>
         <Badge tone={verdictTone[result.verdict]} className="self-start sm:self-auto">{VERDICT[result.verdict].label}</Badge>

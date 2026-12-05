@@ -27,7 +27,7 @@ const ledgerInput = 'h-9 rounded-lg border border-slate-200 bg-white px-3 text-x
 /** Lakes whose work was assigned after a verified community report or a manager's site review. */
 function VerifiedWork({ rows }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 px-5 py-3.5">
         <BadgeCheck size={16} className="text-brand-700" />
         <h2 className="text-sm font-semibold text-slate-900">Verified work by lake</h2>
@@ -68,7 +68,7 @@ function VerifiedWork({ rows }) {
 
 function BudgetRows({ rows, groupBy, canPlan, onEdit }) {
   return (
-    <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-card">
+    <section className="overflow-x-auto rounded-md border border-slate-200 bg-white shadow-card">
       <div className="grid min-w-[480px] grid-cols-[minmax(0,1fr)_84px_84px_84px_32px] gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400"><span>{groupBy === 'site' ? 'Site' : 'Task'}</span><span className="text-right">Planned</span><span className="text-right">Actual</span><span className="text-right">Remaining</span><span /></div>
       <div className="divide-y divide-slate-100">
         {rows.map((row) => (
@@ -179,14 +179,14 @@ export function BudgetPage() {
       />
 
       {overBudgetRows.length > 0 && (
-        <div role="alert" className="flex flex-col gap-3 rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white px-4 py-3 text-xs text-slate-800 shadow-card sm:flex-row sm:items-center">
+        <div role="alert" className="flex flex-col gap-3 rounded-md border border-slate-200 border-l-4 border-l-amber-500 bg-white px-4 py-3 text-xs text-slate-800 shadow-card sm:flex-row sm:items-center">
           <AlertTriangle size={17} className="shrink-0 text-slate-600" />
           <div className="min-w-0 flex-1"><p className="font-semibold">Budget attention required</p><p className="mt-1 text-slate-600">{overBudgetRows.length} {overBudgetRows.length === 1 ? 'site is' : 'sites are'} over the planned allocation: {overBudgetRows.map((row) => row.name).join(', ')}. Review the variance before approving more costs.</p></div>
           {canSchedule && <button type="button" onClick={budgetReview} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"><CalendarPlus size={14} className="text-slate-500" />Schedule budget review</button>}
         </div>
       )}
 
-      <section className="grid gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-4">
+      <section className="grid gap-4 rounded-md border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-4">
         <div><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Planned budget</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.total)}</p></div>
         <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Actual costs</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.spent)}</p><a href="#ledger" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:text-brand-900">{visibleExpenses.length} expense records <ArrowRight size={11} className="text-slate-500" /></a></div>
         <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Remaining</p><p className={cn('mt-1 text-xl font-semibold', summary.remaining < 0 ? 'text-amber-700' : 'text-slate-900')}>{formatBdt(summary.remaining)}</p></div>

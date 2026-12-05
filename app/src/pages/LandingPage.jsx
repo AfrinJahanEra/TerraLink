@@ -159,7 +159,7 @@ export function LandingPage() {
                 <div aria-hidden="true" className="absolute inset-0 animate-[spin-slow_7s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,rgba(34,211,238,0.30)_55deg,transparent_100deg)]" />
               </div>
               <img src={HERO_SATELLITE} alt="Satellite view of Hatirjheel Lake in Dhaka" className="absolute inset-[7px] size-[calc(100%-14px)] rounded-full object-cover" onError={(event) => { event.currentTarget.src = pondAfter }} />
-              <div className="absolute -bottom-8 -right-4 z-10 w-48 rounded-xl border border-slate-200 bg-white p-3.5 shadow-pop md:-right-8">
+              <div className="absolute -bottom-8 -right-4 z-10 w-48 rounded-md border border-slate-200 bg-white p-3.5 shadow-pop md:-right-8">
                 <p className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700">
                   <span className="size-1.5 animate-pulse rounded-full bg-amber-500" /> Flagged for human review
                 </p>
@@ -179,7 +179,7 @@ export function LandingPage() {
               <span>Sentinel-2 · 10 m resolution</span>
               <span>Dated Sentinel-2 scenes</span>
             </p>
-            <p className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
+            <p className="mt-5 inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
               <Waves size={16} className="text-slate-400" /> <span>Report or signal → Review → Task → Cost → Report</span>
             </p>
           </Reveal>

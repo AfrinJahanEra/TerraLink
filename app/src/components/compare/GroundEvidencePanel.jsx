@@ -19,7 +19,7 @@ const POINT_STYLE = {
 function Frame({ label, tone, url, alt, caption, empty, onOpen }) {
   return (
     <figure className="min-w-0">
-      <div className={cn('group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-950 ring-2', tone === 'after' ? 'ring-green-500' : 'ring-slate-200')}>
+      <div className={cn('group relative aspect-[4/3] overflow-hidden rounded-md bg-slate-950 ring-2', tone === 'after' ? 'ring-green-500' : 'ring-slate-200')}>
         {url
           ? <button type="button" onClick={() => onOpen(url)} className="block size-full" aria-label={`Open ${alt}`}><img src={url} alt={alt} className="size-full object-cover transition duration-500 group-hover:scale-[1.03]" /></button>
           : <div className="grid size-full place-items-center bg-slate-100 px-6 text-center text-[12px] text-slate-500"><span className="flex flex-col items-center gap-1.5"><ImageOff size={18} />{empty}</span></div>}
@@ -33,7 +33,7 @@ function Frame({ label, tone, url, alt, caption, empty, onOpen }) {
 
 function Tile({ icon: Icon, label, value, detail, tone }) {
   return (
-    <div className="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-white/15 backdrop-blur-sm">
+    <div className="rounded-md bg-white/10 px-4 py-3 ring-1 ring-white/15 backdrop-blur-sm">
       <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-brand-100"><Icon size={12} />{label}</p>
       <p className={cn('mt-1 text-lg font-bold tracking-tight', tone === 'warn' ? 'text-amber-300' : tone === 'good' ? 'text-green-300' : 'text-white')}>{value}</p>
       <p className="truncate text-[12px] text-brand-100/80">{detail}</p>
@@ -53,7 +53,7 @@ export function GroundEvidencePanel({ site, earlier, result, report }) {
   const analysis = wasteReport?.aiAnalysis
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card" aria-label="What this means">
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card" aria-label="What this means">
       <div className="bg-gradient-to-br from-brand-950 via-brand-900 to-brand-700 px-5 py-5 text-white">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>

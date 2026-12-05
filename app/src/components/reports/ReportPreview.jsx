@@ -26,10 +26,10 @@ export function ReportPreview({ report }) {
   const shift = report.cleanups.length ? 1 : 0
 
   return (
-    <article id="report-preview" className="mx-auto max-w-[980px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+    <article id="report-preview" className="mx-auto max-w-[980px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
       <header className="bg-brand-800 px-6 py-6 text-white sm:px-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-white/15 text-white"><FileText size={20} /></span><div><p className="text-base font-bold tracking-tight">TerraLink</p><p className="text-[12px] uppercase tracking-[0.15em] text-brand-200">Wetland monitoring workspace</p></div></div>
+          <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-md bg-white/15 text-white"><FileText size={20} /></span><div><p className="text-base font-bold tracking-tight">TerraLink</p><p className="text-[12px] uppercase tracking-[0.15em] text-brand-200">Wetland monitoring workspace</p></div></div>
           <span className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.12em]">Sample data</span>
         </div>
         <p className="mt-5 text-[12px] font-bold uppercase tracking-[0.16em] text-brand-200">Monitoring report</p>

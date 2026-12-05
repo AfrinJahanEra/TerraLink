@@ -65,7 +65,7 @@ export function TeamPage() {
         {canManage && <Button type="button" onClick={() => openForm()}><UserPlus size={16} />Add member</Button>}
       </header>
 
-      <section className="grid gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-3">
+      <section className="grid gap-4 rounded-md border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-3">
         <div><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Team members</p><p className="mt-1 text-xl font-semibold text-slate-900">{teamMembers.length}</p></div>
         <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Available now</p><p className="mt-1 text-xl font-semibold text-slate-900">{availableCount}</p></div>
         <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">With open tasks</p><p className="mt-1 text-xl font-semibold text-slate-900">{assignedCount}</p></div>
@@ -79,7 +79,7 @@ export function TeamPage() {
       {visibleMembers.length ? (
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visibleMembers.map((member) => <MemberCard key={member.id} member={member} assignedCount={openTaskCounts[member.name] ?? 0} canEdit={canManage} onEdit={openForm} />)}</section>
       ) : (
-        <section className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center"><Users size={28} className="mx-auto text-slate-400" /><h2 className="mt-3 text-sm font-semibold text-slate-800">No matching team members</h2><button type="button" onClick={() => { setSearch(''); setAvailability('all') }} className="mt-3 text-xs font-semibold text-brand-700">Clear filters</button></section>
+        <section className="rounded-md border border-dashed border-slate-300 bg-white px-6 py-16 text-center"><Users size={28} className="mx-auto text-slate-400" /><h2 className="mt-3 text-sm font-semibold text-slate-800">No matching team members</h2><button type="button" onClick={() => { setSearch(''); setAvailability('all') }} className="mt-3 text-xs font-semibold text-brand-700">Clear filters</button></section>
       )}
 
       <MemberModal key={`${editingMember?.id ?? 'new'}-${modalVersion}`} open={modalOpen} member={editingMember} onClose={() => setModalOpen(false)} onSave={saveMember} />

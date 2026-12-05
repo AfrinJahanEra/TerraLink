@@ -98,7 +98,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
         </div>
 
         <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:items-start lg:pb-6 lg:pt-3">
-          <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
+          <div className="w-full max-w-[440px] rounded-lg border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
             <p className="mt-1.5 text-sm leading-6 text-slate-500">{subtitle}</p>
 

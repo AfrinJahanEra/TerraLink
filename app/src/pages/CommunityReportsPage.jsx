@@ -116,7 +116,7 @@ export function CommunityReportsPage() {
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.8fr)]">
-        <section aria-label="Reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+        <section aria-label="Reports" className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
           {visible.length ? (
             <div className="divide-y divide-slate-100">
               {visible.map((report) => <ReportCard key={report.id} report={report} siteName={siteName(report.siteId)} active={report.id === selectedId} onSelect={(id) => setParam('report', id)} />)}
@@ -126,7 +126,7 @@ export function CommunityReportsPage() {
           )}
         </section>
 
-        <section aria-label="Report detail" className="rounded-xl border border-slate-200 bg-white p-5 shadow-card xl:sticky xl:top-4">
+        <section aria-label="Report detail" className="rounded-md border border-slate-200 bg-white p-5 shadow-card xl:sticky xl:top-4">
           {selected ? (
             <ReportDetail report={selected} siteName={siteName(selected.siteId)} showPrivate>
               <ReviewActions key={`${selected.id}-${selected.status}`} report={selected} canReview={canReview} onReview={reviewReport} />

@@ -135,7 +135,7 @@ export function ComparePage() {
         </div>
       </header>
 
-      <form onSubmit={submit} className="rounded-xl border border-slate-200 bg-white p-5 shadow-card" aria-label="Choose dates">
+      <form onSubmit={submit} className="rounded-md border border-slate-200 bg-white p-5 shadow-card" aria-label="Choose dates">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
           <label className="block"><span className="text-xs font-semibold text-slate-700">Earlier date</span><input type="date" value={form.from} min="2017-01-01" max={todayInDhaka()} onChange={(event) => setForm({ ...form, from: event.target.value })} className={inputClass} /></label>
           <label className="block"><span className="text-xs font-semibold text-slate-700">Later date</span><input type="date" value={form.to} min="2017-01-01" max={todayInDhaka()} onChange={(event) => setForm({ ...form, to: event.target.value })} className={inputClass} /></label>
@@ -154,7 +154,7 @@ export function ComparePage() {
           <AreaChangeSummary earlier={earlier.observation} later={later.observation} result={result} />
           <DataQualityPanel site={site} earlier={earlier.observation} later={later.observation} result={result} />
 
-          <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
+          <section className="flex flex-col gap-4 rounded-md border border-slate-200 bg-white p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
             <div><h2 className="text-sm font-semibold text-slate-900">Record this measurement</h2><p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">Saving adds it to the site record and the audit trail. A measured decrease flags the site for a review decision. It never creates a task by itself, because a person has to decide what the change means.</p></div>
             <div className="flex flex-wrap items-center gap-2">
               {canSave
@@ -165,7 +165,7 @@ export function ComparePage() {
           </section>
         </>
       ) : (
-        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-xs leading-5 text-slate-500">The measured area appears here once both dates have a usable scene. Nothing is estimated until then.</p>
+        <p className="rounded-md border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-xs leading-5 text-slate-500">The measured area appears here once both dates have a usable scene. Nothing is estimated until then.</p>
       )}
 
       {hotspot && later.observation && (

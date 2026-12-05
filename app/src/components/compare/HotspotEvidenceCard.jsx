@@ -21,7 +21,7 @@ function Step({ number, title, icon: Icon, source, caption, accent, delay, child
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-800">{title}</p>
         <span className="ml-auto inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-slate-600"><Icon size={11} className="shrink-0" /><span className="truncate">{source}</span></span>
       </div>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900 ring-1 ring-slate-200">{children}</div>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-slate-900 ring-1 ring-slate-200">{children}</div>
       <figcaption className="mt-2 text-[12px] leading-4 text-slate-500">{caption}</figcaption>
     </figure>
   )
@@ -71,9 +71,9 @@ export function HotspotEvidenceCard({ site, report, later, pdf, onDownloadPdf, o
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="hotspot-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="animate-fade-in w-full max-w-6xl overflow-hidden rounded-2xl bg-white shadow-pop" onClick={(event) => event.stopPropagation()}>
+      <div className="animate-fade-in w-full max-w-6xl overflow-hidden rounded-lg bg-white shadow-pop" onClick={(event) => event.stopPropagation()}>
         <header className="flex items-center gap-3 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-5 py-4 text-white">
-          <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-green-300"><ScanSearch size={20} /></span>
+          <span className="grid size-10 place-items-center rounded-md bg-white/10 text-green-300"><ScanSearch size={20} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-green-300">Waste hotspot · evidence chain</p>
             <h2 id="hotspot-title" className="truncate text-base font-semibold">{report.id} at {site.name}</h2>

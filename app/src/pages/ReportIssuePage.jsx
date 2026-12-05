@@ -24,7 +24,7 @@ const CHECKLIST = [
 function Aside({ mine }) {
   return (
     <aside className="space-y-3 xl:sticky xl:top-[4.5rem] xl:self-start" aria-label="Reporting guide">
-      <section className="rounded-xl border border-slate-200 bg-white shadow-card">
+      <section className="rounded-md border border-slate-200 bg-white shadow-card">
         <h2 className="border-b border-slate-100 px-4 py-2.5 text-[13px] font-semibold text-slate-900">What happens next</h2>
         <ol className="space-y-3 p-4">
           {STEPS.map(([title, text], index) => (
@@ -36,7 +36,7 @@ function Aside({ mine }) {
         </ol>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white shadow-card">
+      <section className="rounded-md border border-slate-200 bg-white shadow-card">
         <h2 className="border-b border-slate-100 px-4 py-2.5 text-[13px] font-semibold text-slate-900">A report reviewers can act on</h2>
         <ul className="space-y-2 p-4">
           {CHECKLIST.map((item) => <li key={item} className="flex items-start gap-2.5 text-xs leading-5 text-slate-600"><Check size={14} className="mt-0.5 shrink-0 text-brand-600" />{item}</li>)}
@@ -44,7 +44,7 @@ function Aside({ mine }) {
       </section>
 
       {mine && (
-        <section className="rounded-xl border border-slate-200 bg-white shadow-card">
+        <section className="rounded-md border border-slate-200 bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><h2 className="text-[13px] font-semibold text-slate-900">Your recent reports</h2><Link to="/my-reports" className="text-[12px] font-semibold text-brand-700 hover:text-brand-900">View all</Link></div>
           {mine.length ? (
             <ul className="divide-y divide-slate-100">
@@ -66,7 +66,7 @@ function Aside({ mine }) {
 
 function Confirmation({ report, siteName, onAnother }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card" aria-live="polite">
+    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card" aria-live="polite">
       <div className="flex items-start gap-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"><CircleCheck size={24} /></span>
         <div className="min-w-0">
@@ -96,7 +96,7 @@ function ReportGate({ role, returnTo }) {
 
   if (!role) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-card">
+      <section className="rounded-md border border-slate-200 bg-white p-6 shadow-card">
         <span className="grid size-11 place-items-center rounded-full bg-brand-50 text-brand-700"><LogIn size={22} /></span>
         <h2 className="mt-4 text-lg font-bold tracking-tight text-slate-950">Sign in as a user to report</h2>
         <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Reports are tied to a user account so a reviewer knows who to ask for more detail, and so you can follow your report to a decision. You can still explore the map without signing in.</p>
@@ -109,7 +109,7 @@ function ReportGate({ role, returnTo }) {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white p-6 shadow-card">
       <span className="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-600"><ShieldAlert size={22} /></span>
       <h2 className="mt-4 text-lg font-bold tracking-tight text-slate-950">Reports come from users</h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">You are signed in as <strong className="font-semibold text-slate-800">{role.label}</strong>. Staff review reports and do not submit them. To send a report, sign out and sign in with the User role.</p>
