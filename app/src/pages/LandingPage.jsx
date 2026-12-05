@@ -1,5 +1,5 @@
-import { Camera, ChevronDown, User, Waves } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Camera, User, Waves } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '../assets/bangladesh-wetland-hero.png'
 import pondAfter from '../assets/pond-a-after.png'
@@ -16,97 +16,53 @@ const FOOTER_MODULES = ['Wetland map and community photo reports', 'Satellite co
 const HERO_SATELLITE = dashboardSites.find((site) => site.id === 'hatirjheel')?.image ?? pondAfter
 
 export function LandingPage() {
-  const [scrollY, setScrollY] = useState(0)
-
-  useEffect(() => {
-    let frame = 0
-    const onScroll = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => setScrollY(window.scrollY))
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      cancelAnimationFrame(frame)
-    }
-  }, [])
-
-  const photoShift = Math.min(scrollY * 0.12, 72)
-  const heroOpacity = Math.max(1 - scrollY / 760, 0.35)
-
   return (
     <main className="min-h-screen bg-white">
       {/* Hero: real wetland imagery with production-style content overlay */}
-      <section className="relative flex min-h-svh flex-col overflow-hidden bg-brand-950 text-white">
-        <div
-          className="absolute -inset-y-10 left-0 h-[calc(100%+5rem)] w-full overflow-hidden will-change-transform"
-          style={{ transform: `translateY(${photoShift}px)` }}
-        >
+      <section className="grid min-h-svh bg-slate-50 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col px-6 py-6 sm:px-12 lg:px-16">
+          <div className="flex items-center justify-between">
+            <Link to="/" aria-label="TerraLink home"><Logo /></Link>
+            <Link to="/login" className="inline-flex h-10 items-center px-2 text-[14px] font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline">Staff log in</Link>
+          </div>
+
+          <div className="flex flex-1 flex-col justify-center py-12">
+            <p className="font-mono text-[12.5px] text-slate-500">Dhaka · 5 water bodies · Sentinel-2 every 5 days</p>
+            <h1 className="mt-3 max-w-xl font-serif text-[44px] font-medium leading-[1.05] tracking-tight text-slate-900 sm:text-[56px]">
+              Turn wetland observations into accountable action.
+            </h1>
+            <p className="mt-5 max-w-lg text-[17px] leading-7 text-slate-600">
+              Residents send a photo. Reviewers check the satellite record. Field teams fix it and log the cost, all in one place.
+            </p>
+
+            <div className="mt-9 max-w-lg">
+              <Link to="/report" className="flex h-14 items-center justify-between bg-brand-600 px-5 text-[16px] font-semibold text-white transition hover:bg-brand-700">
+                <span className="flex items-center gap-3"><Camera size={18} aria-hidden="true" />I saw a problem</span>
+                <span className="text-[13px] font-normal text-white/85">Takes about a minute</span>
+              </Link>
+              <Link to="/explore" className="mt-3 flex h-14 items-center justify-between border border-slate-300 px-5 text-[16px] font-semibold text-slate-900 transition hover:border-slate-900">
+                <span>I want to look</span>
+                <span className="text-[13px] font-normal text-slate-600">Open the map, no account</span>
+              </Link>
+              <Link to="/login" className="mt-3 flex h-12 items-center justify-between border-t border-slate-300 px-1 text-[15px] font-semibold text-slate-800 transition hover:text-brand-700">
+                <span>I run field work</span>
+                <span className="text-[13px] font-normal text-slate-600">Log in</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="relative hidden min-h-[480px] overflow-hidden bg-slate-200 lg:block">
           <img
             src={bangladeshWetlandHero}
             alt="Aerial view of a Bangladesh wetland, rice fields and rural settlements"
-            className="hero-wetland-image size-full object-cover object-center"
+            className="absolute inset-0 size-full object-cover object-center"
             fetchPriority="high"
             onError={(event) => {
               event.currentTarget.src = pondAfter
             }}
           />
         </div>
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,25,27,0.92)_0%,rgba(4,25,27,0.74)_43%,rgba(4,25,27,0.2)_74%,rgba(4,25,27,0.34)_100%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,25,27,0.56)_0%,transparent_28%,transparent_70%,rgba(4,25,27,0.48)_100%)]" />
-
-        <Reveal className="relative z-10 flex items-center justify-between px-5 pt-6 sm:px-10 lg:px-16">
-          <Link to="/" aria-label="TerraLink home"><Logo inverse /></Link>
-          <Link to="/login" className="inline-flex h-10 items-center px-2 text-sm font-semibold text-white underline-offset-4 transition hover:underline">
-            Staff log in
-          </Link>
-        </Reveal>
-
-        <div
-          className="relative z-10 mx-auto flex w-full max-w-[1640px] flex-1 flex-col justify-center px-10 py-20 sm:px-16 lg:px-20"
-          style={{ opacity: heroOpacity }}
-        >
-          <Reveal>
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-cyan-100">From orbit to the field</p>
-          </Reveal>
-          <Reveal delay={90}>
-            <h1 className="max-w-3xl text-4xl font-bold leading-[1.06] tracking-[-0.04em] text-white drop-shadow-sm sm:text-5xl lg:text-[3.75rem]">
-              Turn wetland observations into accountable action.
-            </h1>
-          </Reveal>
-          <Reveal delay={180}>
-            <p className="mt-6 max-w-2xl text-[15px] leading-7 text-white/78 sm:text-base">
-              TerraLink connects satellite alerts, review decisions, field tasks, costs and reports in one workspace for teams protecting ponds and wetlands in Bangladesh.
-            </p>
-          </Reveal>
-          <Reveal delay={270}>
-            <div className="mt-7 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
-                <span className="size-1.5 animate-pulse rounded-full bg-cyan-200" /> Sentinel-2 · 5-day revisit
-              </span>
-              <span className="rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">5 Dhaka water bodies</span>
-              <span className="rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">Community photo reports</span>
-            </div>
-          </Reveal>
-          <Reveal delay={360}>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link
-                to="/report"
-                className="inline-flex h-12 items-center gap-2 rounded-md bg-white px-7 text-[15px] font-semibold text-brand-950 transition hover:bg-brand-50"
-              >
-                <Camera size={17} /> I saw a problem
-              </Link>
-              <Link
-                to="/explore"
-                className="inline-flex h-12 items-center rounded-md border border-white/40 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
-              >
-                I want to look
-              </Link>
-            </div>
-          </Reveal>
-        </div>
-
-        <div className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 text-white/35"><ChevronDown size={18} /></div>
       </section>
 
       {/* Satellite monitoring story: the only white section between hero and workspace */}
