@@ -168,7 +168,7 @@ export function TasksPage() {
     <div className="animate-fade-in space-y-4 pb-8">
       <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{role.id === 'coordinator' ? 'My tasks' : 'Tasks'}</h1>
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900">{role.id === 'coordinator' ? 'My tasks' : 'Tasks'}</h2>
           <p className="mt-1 text-xs text-slate-500">
             {activeTasks.length} active
             <span className="mx-1.5 text-slate-300">·</span>{overdueTasks.length} overdue

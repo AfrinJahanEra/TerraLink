@@ -32,7 +32,7 @@ export function Topbar({ title, onOpenMenu }) {
         <Menu size={21} />
       </button>
 
-      <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">{title}</h1>
+      <h1 className="truncate font-serif text-[22px] font-medium tracking-tight text-slate-900">{title}</h1>
 
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
         <div className="relative" ref={menuRef}>
