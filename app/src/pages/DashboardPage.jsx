@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { DecisionQueue } from '../components/dashboard/DecisionQueue'
 import { KpiCard } from '../components/dashboard/KpiCard'
 import { SiteOverview } from '../components/dashboard/SiteOverview'
 import { UpcomingSchedule } from '../components/dashboard/UpcomingSchedule'
@@ -99,42 +100,15 @@ function buildPriorities(roleId, { scope, siteName }) {
   }
 
   return [
-    ...scope.communityReports.filter((report) => report.status === 'pending').slice(0, 3).map((report) => ({ id: report.id, title: `${REPORT_CATEGORIES[report.category].label} reported`, detail: `${siteName(report.siteId) ?? 'Other location'} · waiting for verification`, to: `/community?report=${report.id}`, icon: Camera })),
+    ...scope.communityReports.filter((report) => report.status === 'pending').slice(0, 3).map((report) => ({ id: report.id, title: `${REPORT_CATEGORIES[report.category].label} reported`, detail: `${siteName(report.siteId) ?? 'Other location'} · waiting for verification`, to: `/community?report=${report.id}`, icon: Camera, reportId: report.id })),
     ...scope.tasks.filter((task) => task.status === 'awaiting_verification').slice(0, 2).map((task) => taskItem(task, `${task.title} is awaiting verification`, ShieldCheck)),
     ...scope.tasks.filter(isTaskOverdue).slice(0, 2).map((task) => taskItem(task, `${task.title} is overdue`, TriangleAlert)),
     ...scope.sites.filter((site) => site.status === 'needs_review').slice(0, 2).map((site) => ({ id: site.id, title: `${site.name} needs a review decision`, detail: 'Compare satellite imagery and record a decision', to: `/sites/${site.id}`, icon: CircleAlert })),
   ].slice(0, 5)
 }
 
-function PriorityList({ view, items }) {
-  return (
-    <section aria-label={view.priorityTitle} className="border-t border-slate-900">
-      {items.length ? (
-        <ol>
-          {items.map((item, index) => {
-            const Icon = item.icon
-            return (
-              <li key={item.id} className="border-b border-slate-200">
-                <Link to={item.to} className="group flex items-center gap-4 py-3.5 transition hover:bg-slate-100">
-                  <span className="w-6 font-mono text-[12.5px] text-slate-500">{index + 1}</span>
-                  <Icon size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
-                  <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-slate-900">{item.title}</span><span className="mt-0.5 block text-[13px] text-slate-500">{item.detail}</span></span>
-                  <ArrowRight size={16} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-700" aria-hidden="true" />
-                </Link>
-              </li>
-            )
-          })}
-        </ol>
-      ) : (
-        <p className="border-b border-slate-200 py-8 text-[14px] text-slate-500">Everything has been looked at. New reports and task changes will appear here.</p>
-      )}
-      <Link to={view.priorityLink} className="inline-flex items-center gap-1 py-3 text-[13px] font-semibold text-brand-700 hover:text-brand-900">{view.priorityLinkLabel} <ArrowRight size={14} /></Link>
-    </section>
-  )
-}
-
 export function DashboardPage() {
-  const { role, can, scope, budgetSummary, siteBudgets } = useApp()
+  const { role, can, scope, budgetSummary, siteBudgets, reviewReport } = useApp()
   const navigate = useNavigate()
   const view = VIEWS[role.id]
 
@@ -158,7 +132,14 @@ export function DashboardPage() {
         <p className="mt-1 text-[14px] text-slate-500">{getGreeting()}, {role.user.name.split(' ')[0]}.</p>
       </header>
 
-      <PriorityList view={view} items={priorities} />
+      <DecisionQueue
+        view={view}
+        items={priorities}
+        reports={scope.communityReports}
+        siteName={(id) => scope.sites.find((site) => site.id === id)?.name}
+        canReview={can('community.review')}
+        onReview={reviewReport}
+      />
 
       <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((metric) => <KpiCard key={metric.label} {...metric} />)}
