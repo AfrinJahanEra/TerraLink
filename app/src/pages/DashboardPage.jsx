@@ -24,6 +24,13 @@ import { buildSiteBudgetRows } from '../utils/budget'
 import { formatBdt } from '../utils/currency'
 import { isTaskOverdue } from '../utils/tasks'
 
+const NUMBER_WORDS = ['Nothing', 'One thing', 'Two things', 'Three things', 'Four things', 'Five things']
+
+function headline(count) {
+  if (count === 0) return 'Nothing needs you right now.'
+  return `${NUMBER_WORDS[count] ?? `${count} things`} ${count === 1 ? 'needs' : 'need'} you.`
+}
+
 function getGreeting() {
   const hour = new Date().getHours()
   if (hour < 12) return 'Good morning'
@@ -101,28 +108,27 @@ function buildPriorities(roleId, { scope, siteName }) {
 
 function PriorityList({ view, items }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 className="text-sm font-semibold text-slate-900">{view.priorityTitle}</h2>
-        <Link to={view.priorityLink} className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900">{view.priorityLinkLabel} <ArrowRight size={14} className="text-slate-500" /></Link>
-      </div>
+    <section aria-label={view.priorityTitle} className="border-t border-slate-900">
       {items.length ? (
-        <ul className="divide-y divide-slate-100">
-          {items.map((item) => {
+        <ol>
+          {items.map((item, index) => {
             const Icon = item.icon
             return (
-              <li key={item.id}>
-                <Link to={item.to} className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-slate-50">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Icon size={15} /></span>
-                  <span className="min-w-0"><span className="block text-xs font-semibold text-slate-800">{item.title}</span><span className="mt-0.5 block text-[12px] text-slate-400">{item.detail}</span></span>
+              <li key={item.id} className="border-b border-slate-200">
+                <Link to={item.to} className="group flex items-center gap-4 py-3.5 transition hover:bg-slate-100">
+                  <span className="w-6 font-mono text-[12.5px] text-slate-500">{index + 1}</span>
+                  <Icon size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
+                  <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-slate-900">{item.title}</span><span className="mt-0.5 block text-[13px] text-slate-500">{item.detail}</span></span>
+                  <ArrowRight size={16} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-700" aria-hidden="true" />
                 </Link>
               </li>
             )
           })}
-        </ul>
+        </ol>
       ) : (
-        <p className="px-5 py-10 text-center text-xs text-slate-500">Nothing needs attention right now.</p>
+        <p className="border-b border-slate-200 py-8 text-[14px] text-slate-500">Everything has been looked at. New reports and task changes will appear here.</p>
       )}
+      <Link to={view.priorityLink} className="inline-flex items-center gap-1 py-3 text-[13px] font-semibold text-brand-700 hover:text-brand-900">{view.priorityLinkLabel} <ArrowRight size={14} /></Link>
     </section>
   )
 }
@@ -147,9 +153,12 @@ export function DashboardPage() {
   return (
     <div className="animate-fade-in space-y-5 pb-8">
       <header>
-        <p className="text-xs font-semibold text-brand-700">{formatToday()}</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-0.035em] text-slate-950">{getGreeting()}, {role.user.name.split(' ')[0]}.</h2>
+        <p className="font-mono text-[12.5px] text-slate-500">{formatToday()}</p>
+        <h2 className="mt-1 font-serif text-[34px] font-medium leading-[1.1] tracking-tight text-slate-900">{headline(priorities.length)}</h2>
+        <p className="mt-1 text-[14px] text-slate-500">{getGreeting()}, {role.user.name.split(' ')[0]}.</p>
       </header>
+
+      <PriorityList view={view} items={priorities} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((metric) => <KpiCard key={metric.label} {...metric} />)}
@@ -175,7 +184,6 @@ export function DashboardPage() {
         </div>
 
         <aside className="space-y-5">
-          <PriorityList view={view} items={priorities} />
           <UpcomingSchedule meetings={scope.meetings} maxItems={3} subtitle="Your next meetings and field visits" />
         </aside>
       </div>
