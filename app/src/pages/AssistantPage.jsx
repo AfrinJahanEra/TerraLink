@@ -122,7 +122,7 @@ export function AssistantPage() {
   return (
     <div className="animate-fade-in flex h-[calc(100vh-6.5rem)] min-h-[520px] flex-col">
       <header className="flex items-center justify-between gap-3 pb-3">
-        <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Sparkles size={17} />TerraLink Copilot</h1>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Sparkles size={17} />TerraLink Copilot</h2>
         <div className="flex items-center gap-2">
           <span className="hidden items-center gap-1.5 text-xs text-slate-500 sm:inline-flex"><Lock size={12} />{isManager ? 'Full access' : 'Your work and lake information'}</span>
           <button type="button" onClick={reset} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"><MessageSquarePlus size={14} />New chat</button>
