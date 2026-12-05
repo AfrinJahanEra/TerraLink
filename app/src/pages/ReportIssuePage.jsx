@@ -1,4 +1,4 @@
-import { Check, CircleCheck, Clock3, LogIn, ShieldAlert } from 'lucide-react'
+import { Check, CircleCheck, Clock3, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ReportForm } from '../components/community/ReportForm'
@@ -92,30 +92,15 @@ function Confirmation({ report, siteName, onAnother }) {
 function ReportGate({ role, returnTo }) {
   const { signOut } = useApp()
   const navigate = useNavigate()
-  const next = encodeURIComponent(returnTo)
-
-  if (!role) {
-    return (
-      <section className="rounded-md border border-slate-200 bg-white p-6 shadow-card">
-        <span className="grid size-11 place-items-center rounded-full bg-brand-50 text-brand-700"><LogIn size={22} /></span>
-        <h2 className="mt-4 text-lg font-bold tracking-tight text-slate-950">Sign in as a user to report</h2>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Reports are tied to a user account so a reviewer knows who to ask for more detail, and so you can follow your report to a decision. You can still explore the map without signing in.</p>
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-          <Button as={Link} to={`/login?role=user&next=${next}`}>Log in as a user</Button>
-          <Button as={Link} to={`/register?role=user&next=${next}`} variant="secondary">Create a user account</Button>
-        </div>
-      </section>
-    )
-  }
 
   return (
     <section className="rounded-md border border-slate-200 bg-white p-6 shadow-card">
       <span className="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-600"><ShieldAlert size={22} /></span>
       <h2 className="mt-4 text-lg font-bold tracking-tight text-slate-950">Reports come from users</h2>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">You are signed in as <strong className="font-semibold text-slate-800">{role.label}</strong>. Staff review reports and do not submit them. To send a report, sign out and sign in with the User role.</p>
+      <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">You are signed in as <strong className="font-semibold text-slate-800">{role.label}</strong>. Staff review reports and do not submit them. To send a report, sign out first.</p>
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
         <Button as={Link} to="/community">Open community reports</Button>
-        <Button type="button" variant="secondary" onClick={() => { signOut(); navigate(`/login?role=user&next=${next}`) }}>Sign out and sign in as a user</Button>
+        <Button type="button" variant="secondary" onClick={() => { signOut(); navigate(returnTo) }}>Sign out to report as a visitor</Button>
       </div>
     </section>
   )
@@ -128,6 +113,7 @@ export function ReportIssuePage() {
   const [formKey, setFormKey] = useState(0)
   const returnTo = searchParams.get('site') ? `/report?site=${searchParams.get('site')}` : '/report'
   const isUser = role?.id === 'user'
+  const isStaff = Boolean(role) && !isUser
   const mine = isUser ? communityReports.filter((report) => report.reporter.email === role.user.email).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : null
 
   return (
@@ -143,7 +129,7 @@ export function ReportIssuePage() {
 
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          {!isUser ? (
+          {isStaff ? (
             <ReportGate role={role} returnTo={returnTo} />
           ) : submitted ? (
             <Confirmation report={submitted} siteName={sites.find((site) => site.id === submitted.siteId)?.name} onAnother={() => { setSubmitted(null); setFormKey((key) => key + 1) }} />
