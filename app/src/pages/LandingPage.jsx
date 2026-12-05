@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
+import { Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '../assets/bangladesh-wetland-hero.png'
@@ -57,20 +57,9 @@ export function LandingPage() {
 
         <Reveal className="relative z-10 flex items-center justify-between px-5 pt-6 sm:px-10 lg:px-16">
           <Link to="/" aria-label="TerraLink home"><Logo inverse /></Link>
-          <div className="flex items-center gap-3">
-            <Link
-              to="/login"
-              className="inline-flex h-10 items-center rounded-full border border-white/25 px-4 text-sm font-semibold text-white transition hover:bg-white/10"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-semibold text-brand-950 shadow-lg shadow-black/20 transition hover:bg-brand-50"
-            >
-              Register
-            </Link>
-          </div>
+          <Link to="/login" className="inline-flex h-10 items-center px-2 text-sm font-semibold text-white underline-offset-4 transition hover:underline">
+            Staff log in
+          </Link>
         </Reveal>
 
         <div
@@ -100,30 +89,18 @@ export function LandingPage() {
             </div>
           </Reveal>
           <Reveal delay={360}>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link
-                to="/register"
-                className="inline-flex h-12 items-center gap-2 rounded-lg bg-white px-7 text-[15px] font-semibold text-brand-950 shadow-lg shadow-black/25 transition hover:bg-brand-50"
+                to="/report"
+                className="inline-flex h-12 items-center gap-2 rounded-md bg-white px-7 text-[15px] font-semibold text-brand-950 transition hover:bg-brand-50"
               >
-                Register <ArrowRight size={17} />
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex h-12 items-center rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
-              >
-                Log in
+                <Camera size={17} /> I saw a problem
               </Link>
               <Link
                 to="/explore"
-                className="inline-flex h-12 items-center px-2 text-[15px] font-semibold text-white/90 underline-offset-4 transition hover:text-white hover:underline"
+                className="inline-flex h-12 items-center rounded-md border border-white/40 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
               >
-                Explore the map
-              </Link>
-              <Link
-                to="/report"
-                className="inline-flex h-12 items-center gap-2 px-2 text-[15px] font-semibold text-white/90 underline-offset-4 transition hover:text-white hover:underline"
-              >
-                <Camera size={17} /> Report a problem
+                I want to look
               </Link>
             </div>
           </Reveal>
