@@ -160,7 +160,7 @@ export function DashboardPage() {
 
       <PriorityList view={view} items={priorities} />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((metric) => <KpiCard key={metric.label} {...metric} />)}
       </div>
 
