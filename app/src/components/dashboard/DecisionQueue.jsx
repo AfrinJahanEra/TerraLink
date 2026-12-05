@@ -1,16 +1,18 @@
 import { ArrowRight, Undo2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { ReportDetail } from '../community/ReportDetail'
+import { DecisionPanel } from '../site/DecisionPanel'
 
 /**
  * The decision queue as a split view: the list on the left, the selected item on the right.
  * Reports can be verified or rejected right here; every other item opens its own page with one
  * clear primary action. A resolved report leaves the queue and an Undo line stays on screen.
  */
-export function DecisionQueue({ view, items, reports, siteName, canReview, onReview, tasks = [], onReviewCompletion = null }) {
+export function DecisionQueue({ view, items, reports, siteName, canReview, onReview, tasks = [], onReviewCompletion = null, sites = [], decisions = {}, onDecideSite = null }) {
+  const navigate = useNavigate()
   const [selectedId, setSelectedId] = useState(null)
   const [last, setLast] = useState(null)
   const [reason, setReason] = useState('')
@@ -22,6 +24,7 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
   const report = selected?.reportId ? reports.find((entry) => entry.id === selected.reportId) : null
   const task = selected?.taskId ? tasks.find((entry) => entry.id === selected.taskId) : null
   const submission = task?.submissions?.at(-1)
+  const site = selected?.siteId ? sites.find((entry) => entry.id === selected.siteId) : null
 
   // On a phone the pane sits below the list, so bring it into view after a tap.
   function focusPane() {
@@ -62,6 +65,19 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
     setRejecting(false)
     setReason('')
     setError('')
+  }
+
+  function decideSite({ status, note }) {
+    const now = new Date()
+    onDecideSite({
+      siteId: site.id,
+      status,
+      note,
+      decidedAt: now.toISOString(),
+      displayDate: new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(now),
+    })
+    setLast({ id: site.id, label: `Decision saved for ${site.name}`, undoable: false })
+    setSelectedId(null)
   }
 
   function undo() {
@@ -133,6 +149,23 @@ export function DecisionQueue({ view, items, reports, siteName, canReview, onRev
                   </div>
                 ) : null}
               </ReportDetail>
+            ) : site && onDecideSite ? (
+              <div>
+                <h3 className="font-serif text-[24px] font-medium leading-tight text-slate-900">{site.name}</h3>
+                <p className="mt-1 text-[13px] text-slate-600">{site.location} · {site.area} mapped area</p>
+                {site.reviewNote && <p className="mt-3 text-[14px] leading-6 text-slate-700">{site.reviewNote}</p>}
+                <div className="mt-4">
+                  <DecisionPanel
+                    key={site.id}
+                    site={site}
+                    existingDecision={decisions[site.id]}
+                    onSave={decideSite}
+                    onCreateTask={() => navigate(`/tasks?new=task&site=${site.id}`)}
+                    onScheduleVisit={null}
+                  />
+                </div>
+                <Link to={selected.to} className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-brand-700 hover:text-brand-900">Open the satellite evidence <ArrowRight size={14} /></Link>
+              </div>
             ) : task && submission && onReviewCompletion ? (
               <div>
                 <h3 className="font-serif text-[24px] font-medium leading-tight text-slate-900">{task.title}</h3>
