@@ -140,15 +140,18 @@ export function SiteDetailsPage() {
         {can('measurement.run') && <Button as={Link} to={`/compare/${site.id}`} variant="secondary"><Layers size={15} className="text-slate-600" />Satellite comparison</Button>}
       </header>
 
-      <MeasuredComparison site={site} showActions={can('measurement.run')} />
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
-        <SourcePanel site={site} />
-        {can('sites.decide') ? (
-          <DecisionPanel key={site.id} site={site} existingDecision={existingDecision} onSave={handleDecision} onCreateTask={() => setTaskOpen(true)} onScheduleVisit={scheduleVisit} />
-        ) : (
-          <ReadOnlyReview role={role} decision={existingDecision} siteId={site.id} onScheduleVisit={scheduleVisit} />
-        )}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.85fr)]">
+        <div className="space-y-6">
+          <MeasuredComparison site={site} showActions={can('measurement.run')} />
+          <SourcePanel site={site} />
+        </div>
+        <div className="xl:sticky xl:top-[4.5rem]">
+          {can('sites.decide') ? (
+            <DecisionPanel key={site.id} site={site} existingDecision={existingDecision} onSave={handleDecision} onCreateTask={() => setTaskOpen(true)} onScheduleVisit={scheduleVisit} />
+          ) : (
+            <ReadOnlyReview role={role} decision={existingDecision} siteId={site.id} onScheduleVisit={scheduleVisit} />
+          )}
+        </div>
       </div>
 
       {can('community.view') && <SiteReports site={site} reports={scope.communityReports.filter((report) => report.siteId === site.id)} onOpen={(id) => navigate(`/community?report=${id}`)} />}
