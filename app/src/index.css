@@ -1,23 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "IBM Plex Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
-  --font-bangla: "Hind Siliguri", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Hind Siliguri", ui-monospace, Menlo, monospace;
+  --font-bangla: "Hind Siliguri", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 
-  /* Brand: water teal */
-  --color-brand-50: #effaf9;
-  --color-brand-100: #d6f2f0;
-  --color-brand-200: #b0e4e2;
-  --color-brand-300: #7ccfcd;
-  --color-brand-400: #46b2b2;
-  --color-brand-500: #2a9698;
-  --color-brand-600: #20787d;
-  --color-brand-700: #1e6166;
-  --color-brand-800: #1e4f53;
-  --color-brand-900: #1c4246;
-  --color-brand-950: #0b282b;
+  /* Field Ledger palette: warm paper ground, ink text, one lake-teal action colour.
+     The slate scale is re-pointed at warm greys so every existing slate-* class follows. */
+  --color-slate-50: #f5f3ee;
+  --color-slate-100: #ece9e1;
+  --color-slate-200: #dad6cb;
+  --color-slate-300: #c3beb0;
+  --color-slate-400: #5f6b68;
+  --color-slate-500: #56625f;
+  --color-slate-600: #3e4b49;
+  --color-slate-700: #2c3837;
+  --color-slate-800: #1c2928;
+  --color-slate-900: #14201f;
+  --color-slate-950: #0c1514;
 
-  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.05);
+  --color-brand-50: #edf4f3;
+  --color-brand-100: #dcebe9;
+  --color-brand-200: #bcd8d5;
+  --color-brand-300: #8fbdb9;
+  --color-brand-400: #4f8f8c;
+  --color-brand-500: #1f7274;
+  --color-brand-600: #0e5a5c;
+  --color-brand-700: #0b4b4d;
+  --color-brand-800: #093d3f;
+  --color-brand-900: #072f31;
+  --color-brand-950: #041c1d;
+
+  --shadow-card: none;
   --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.18), 0 4px 10px -6px rgb(15 23 42 / 0.08);
 
   --animate-fade-in: fade-in 160ms ease-out;
@@ -45,7 +60,7 @@
   }
 
   body {
-    @apply min-h-screen min-w-[320px] bg-slate-50 font-sans text-slate-800 antialiased;
+    @apply min-h-screen min-w-[320px] bg-slate-50 font-sans text-slate-900 antialiased;
   }
 
   :focus-visible {
