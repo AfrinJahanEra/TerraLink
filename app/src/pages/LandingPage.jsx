@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
+import { Camera, ChevronDown, User, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '../assets/bangladesh-wetland-hero.png'
@@ -187,8 +187,6 @@ export function LandingPage() {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Developer</p>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
               <li className="flex items-center gap-2.5"><User size={15} className="shrink-0 text-slate-400" /> Afrin Jahan Era</li>
-              <li className="flex items-center gap-2.5"><Mail size={15} className="shrink-0 text-slate-400" /> afrinera@iut-dhaka.edu</li>
-              <li className="flex items-center gap-2.5"><Phone size={15} className="shrink-0 text-slate-400" /> 01308453214</li>
             </ul>
           </div>
         </div>
