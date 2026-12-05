@@ -51,6 +51,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const [observedAt, setObservedAt] = useState(todayInDhaka())
   const [description, setDescription] = useState('')
   const [contact, setContact] = useState('')
+  const [guestEmail, setGuestEmail] = useState('')
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [locating, setLocating] = useState(false)
@@ -189,7 +190,9 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         observedAt,
         photos: stored,
         aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` },
-        reporter: { name: role.user.name, email: role.user.email, contact: contact.trim() },
+        reporter: role
+          ? { name: role.user.name, email: role.user.email, contact: contact.trim() }
+          : { name: '', email: guestEmail.trim(), contact: contact.trim() },
       })
       // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
       await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
@@ -300,10 +303,17 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       )}
 
       <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
-          <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[12px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>
-        </div>
+        {role ? (
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+            <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[12px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>
+          </div>
+        ) : (
+          <label className="flex items-center gap-2">
+            <span className="shrink-0 text-xs font-semibold text-slate-700">Email <span className="font-normal text-slate-500">(optional, to hear back)</span></span>
+            <input type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} maxLength={80} autoComplete="email" className={cn(inputClass, 'mt-0 h-9 w-52')} />
+          </label>
+        )}
         <label className="flex items-center gap-2 lg:ml-4">
           <span className="shrink-0 text-xs font-semibold text-slate-700">Phone <span className="font-normal text-slate-400">(optional)</span></span>
           <input value={contact} onChange={(event) => setContact(event.target.value)} maxLength={40} autoComplete="tel" className={cn(inputClass, 'mt-0 h-9 w-40')} />
