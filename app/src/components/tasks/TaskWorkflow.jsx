@@ -187,12 +187,12 @@ export function TaskWorkflow({ task, role, onSetStatus, onSubmitCompletion }) {
       {task.lastReturn && task.status === 'in_progress' && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><strong className="font-semibold">Returned for more work</strong> by {task.lastReturn.by} on {formatDateTime(task.lastReturn.at)}: {task.lastReturn.note}</p>}
 
       <div className="flex flex-wrap gap-2">
-        {canMove && task.status === 'open' && <Button type="button" className="min-h-9 px-3 text-xs" onClick={() => run(() => onSetStatus('in_progress'))}><Play size={14} />Start work</Button>}
-        {canMove && task.status === 'in_progress' && <Button type="button" className="min-h-9 px-3 text-xs" onClick={() => setPanel('complete')}><CircleCheck size={14} />Submit completion evidence</Button>}
-        {canMove && task.status === 'in_progress' && <Button type="button" variant="secondary" className="min-h-9 px-3 text-xs" onClick={() => setPanel('block')}><OctagonAlert size={14} />Report blocked</Button>}
-        {canMove && task.status === 'blocked' && <Button type="button" className="min-h-9 px-3 text-xs" onClick={() => run(() => onSetStatus('in_progress'))}><Play size={14} />Resume work</Button>}
-        {canCancel && (task.status === 'completed' || task.status === 'cancelled') && <Button type="button" variant="secondary" className="min-h-9 px-3 text-xs" onClick={() => run(() => onSetStatus('open'))}><RotateCcw size={14} />Reopen task</Button>}
-        {canCancel && ['open', 'in_progress', 'blocked'].includes(task.status) && <Button type="button" variant="ghost" className="min-h-9 px-3 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setPanel('cancel')}><Ban size={14} />Cancel task</Button>}
+        {canMove && task.status === 'open' && <Button type="button" className="min-h-11 px-4 text-[14px] lg:min-h-9 lg:px-3 lg:text-xs" onClick={() => run(() => onSetStatus('in_progress'))}><Play size={14} />Start work</Button>}
+        {canMove && task.status === 'in_progress' && <Button type="button" className="min-h-11 px-4 text-[14px] lg:min-h-9 lg:px-3 lg:text-xs" onClick={() => setPanel('complete')}><CircleCheck size={14} />Submit completion evidence</Button>}
+        {canMove && task.status === 'in_progress' && <Button type="button" variant="secondary" className="min-h-11 px-4 text-[14px] lg:min-h-9 lg:px-3 lg:text-xs" onClick={() => setPanel('block')}><OctagonAlert size={14} />Report blocked</Button>}
+        {canMove && task.status === 'blocked' && <Button type="button" className="min-h-11 px-4 text-[14px] lg:min-h-9 lg:px-3 lg:text-xs" onClick={() => run(() => onSetStatus('in_progress'))}><Play size={14} />Resume work</Button>}
+        {canCancel && (task.status === 'completed' || task.status === 'cancelled') && <Button type="button" variant="secondary" className="min-h-11 px-4 text-[14px] lg:min-h-9 lg:px-3 lg:text-xs" onClick={() => run(() => onSetStatus('open'))}><RotateCcw size={14} />Reopen task</Button>}
+        {canCancel && ['open', 'in_progress', 'blocked'].includes(task.status) && <Button type="button" variant="ghost" className="min-h-11 px-4 text-[14px] lg:min-h-9 lg:px-3 lg:text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800" onClick={() => setPanel('cancel')}><Ban size={14} />Cancel task</Button>}
         {isManager && ['open', 'in_progress', 'blocked'].includes(task.status) && <p className="self-center text-xs leading-5 text-slate-500">Waiting for {task.assignee} to {task.status === 'open' ? 'start' : 'finish'} the work.</p>}
       </div>
 
