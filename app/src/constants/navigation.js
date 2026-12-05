@@ -19,8 +19,6 @@ export const NAV_ITEMS = [
     { label: 'Today', path: '/dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
     { label: 'Tasks', path: '/tasks', icon: ClipboardCheck, permission: 'tasks.view' },
     { label: 'Community reports', path: '/community', icon: Camera, permission: 'community.view' },
-  ] },
-  { label: 'Water', items: [
     { label: 'Map', path: '/map', icon: MapPinned, permission: 'map.view' },
     { label: 'Water bodies', path: '/sites', icon: TableProperties, permission: 'sites.register', alsoActiveOn: ['/sites/', '/compare/'] },
     // Reached from a water body, so they stay route-guarded but out of the rail: a rail entry
@@ -28,7 +26,7 @@ export const NAV_ITEMS = [
     { label: 'Site review', path: '/sites/gulshan-baridhara-lake', matchPrefix: '/sites/', icon: Satellite, permission: 'sites.review', hidden: true },
     { label: 'Satellite comparison', path: '/compare/hatirjheel', matchPrefix: '/compare/', icon: Layers, permission: 'measurement.run', hidden: true },
   ] },
-  { label: 'Admin', items: [
+  { label: 'More', collapsible: true, items: [
     { label: 'Budgets', path: '/budget', icon: ChartNoAxesCombined, permission: 'budget.view' },
     { label: 'Team', path: '/team', icon: Users, permission: 'team.view' },
     { label: 'Reports', path: '/reports', icon: FileText, permission: 'reports.view' },

@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { getNavigationForRole, isNavItemActive } from '../../constants/navigation'
 import { useApp } from '../../hooks/useApp'
@@ -41,14 +41,8 @@ export function Sidebar({ collapsed, mobileOpen, onCollapse, onClose }) {
         </div>
 
         <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-5" aria-label="Primary navigation">
-          {navigation.map((group) => (
-            <div key={group.label} className="sidebar-group">
-              {collapsed
-                ? <span aria-hidden="true" className="mx-auto mb-2 hidden h-px w-6 bg-slate-200 lg:block" />
-                : null}
-              <p className={cn('mb-1 px-3 text-[12px] font-semibold leading-[16px] text-slate-500', collapsed && 'lg:sr-only')}>
-                {group.label}
-              </p>
+          {navigation.map((group) => {
+            const links = (
               <div className="sidebar-items">
                 {group.items.map((item) => {
                   const { label, path, icon: Icon } = item
@@ -76,8 +70,31 @@ export function Sidebar({ collapsed, mobileOpen, onCollapse, onClose }) {
                   )
                 })}
               </div>
-            </div>
-          ))}
+            )
+
+            // The utility group folds away so the main five stay in view; it opens by itself when you are inside it.
+            if (group.collapsible && !collapsed) {
+              const inside = group.items.some((item) => isNavItemActive(item, pathname))
+              return (
+                <details key={group.label} open={inside} className="sidebar-group group/more border-t border-slate-200 pt-3">
+                  <summary className="flex h-9 cursor-pointer list-none items-center justify-between px-3 text-[13px] font-semibold text-slate-600 hover:text-slate-900 [&::-webkit-details-marker]:hidden">
+                    {group.label}<ChevronDown size={14} className="transition group-open/more:rotate-180" />
+                  </summary>
+                  <div className="mt-1">{links}</div>
+                </details>
+              )
+            }
+
+            return (
+              <div key={group.label} className="sidebar-group">
+                {collapsed
+                  ? <span aria-hidden="true" className="mx-auto mb-2 hidden h-px w-6 bg-slate-200 lg:block" />
+                  : null}
+                <p className="sr-only">{group.label}</p>
+                {links}
+              </div>
+            )
+          })}
         </nav>
 
         <div className="hidden shrink-0 border-t border-slate-200 p-3 lg:block">
