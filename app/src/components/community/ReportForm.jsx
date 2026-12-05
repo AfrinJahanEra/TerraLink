@@ -52,6 +52,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const [description, setDescription] = useState('')
   const [contact, setContact] = useState('')
   const [guestEmail, setGuestEmail] = useState('')
+  const [step, setStep] = useState(1)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [locating, setLocating] = useState(false)
@@ -158,12 +159,28 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
     return next
   }
 
+  function next() {
+    const found = validate()
+    const keys = step === 1 ? ['photos'] : ['location']
+    const here = Object.fromEntries(keys.filter((key) => found[key]).map((key) => [key, found[key]]))
+    if (step === 1 && !here.photos && !allScanned) here.photos = 'Wait for the photo scan to finish.'
+    setErrors((current) => ({ ...current, ...here, ...Object.fromEntries(keys.filter((key) => !here[key]).map((key) => [key, ''])) }))
+    if (!Object.keys(here).length) setStep(step + 1)
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
+    if (step < 3) {
+      next()
+      return
+    }
     const found = validate()
     setErrors(found)
     setSubmitError('')
     if (Object.keys(found).length) {
+      // Send the person back to the earliest step that still needs something.
+      if (found.photos) setStep(1)
+      else if (found.location) setStep(2)
       setAttempt((count) => count + 1)
       return
     }
@@ -207,8 +224,14 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const fieldHeight = 'h-10'
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <Card number="1" id="evidence-heading" title="Photo evidence" hint={`Up to ${PHOTO_RULES.maxFiles} photos`}>
+    <form onSubmit={handleSubmit} noValidate className="mx-auto grid max-w-3xl grid-cols-1 gap-4">
+      <ol aria-label="Steps" className="flex gap-1 text-[13px] font-semibold">
+        {['Photo', 'Place', 'What you saw'].map((label, index) => (
+          <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className={cn('flex-1 border-t-2 pt-2', step === index + 1 ? 'border-brand-600 text-slate-900' : step > index + 1 ? 'border-slate-900 text-slate-700' : 'border-slate-300 text-slate-500')}>{index + 1} · {label}</li>
+        ))}
+      </ol>
+
+      {step === 1 && <Card number="1" id="evidence-heading" title="Photo evidence" hint={`Up to ${PHOTO_RULES.maxFiles} photos`}>
         <div className={cn('grid flex-1 grid-cols-3 gap-2.5', photos.length ? 'content-start' : 'content-stretch')}>
           {photos.map((photo, index) => (
             <div key={photo.url} className={cn('relative aspect-[4/3] overflow-hidden rounded-lg border bg-slate-100', photo.analysis?.hasWaste ? 'border-green-500 ring-2 ring-green-500/30' : 'border-slate-200')}>
@@ -231,9 +254,9 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
           )}
         </div>
         {errors.photos && <p role="alert" className="mt-2 text-[12px] font-medium text-rose-600">{errors.photos}</p>}
-      </Card>
+      </Card>}
 
-      <Card number="2" id="details-heading" title="What happened" hint="Facts only: what, where, how large">
+      {step === 3 && <Card number="3" id="details-heading" title="What happened" hint="Facts only: what, where, how large">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Problem type" error={errors.category}>
             <select value={category} onChange={(event) => { setCategory(event.target.value); setErrors((current) => ({ ...current, category: '' })) }} className={cn(inputClass, fieldHeight)}>
@@ -251,9 +274,9 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
           </Field>
           <p className="mt-1 text-right text-[12px] text-slate-400">{description.length}/600</p>
         </div>
-      </Card>
+      </Card>}
 
-      <Card number="3" id="location-heading" title="Location" hint="Tap the map to place the pin" className="lg:col-span-2">
+      {step === 2 && <Card number="2" id="location-heading" title="Location" hint="Tap the map to place the pin" className="lg:col-span-2">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
           <LocationPicker sites={sites} value={location} focusSite={focusSite} onChange={pickLocation} className="h-72 lg:h-[330px]" />
           <div className="flex flex-col gap-3">
@@ -284,7 +307,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
             </ul>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       {(submitError || (attempt > 0 && problems.length > 0)) && (
         <div className="space-y-2 lg:col-span-2">
@@ -302,7 +325,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </div>
       )}
 
-      <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
+      {step === 3 && <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
         {role ? (
           <div className="flex min-w-0 items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
@@ -328,7 +351,12 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
             {submitting ? <LoaderCircle size={15} className="animate-spin" /> : <Send size={15} />}{submitting ? 'Saving report' : 'Submit report'}
           </Button>
         </div>
-      </section>
+      </section>}
+
+      <div className="flex items-center justify-between">
+        {step > 1 ? <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>Back</Button> : <span />}
+        {step < 3 && <Button type="submit" disabled={step === 1 && photos.length > 0 && !allScanned}>Continue</Button>}
+      </div>
       {scanItems.length > 0 && <WasteScanModal items={scanItems} onResult={handleScanResult} onRemove={removePhoto} onClose={() => setScanUrls([])} />}
     </form>
   )
