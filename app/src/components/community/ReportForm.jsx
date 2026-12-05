@@ -18,11 +18,11 @@ const PROBLEM_TARGETS = { photos: 'evidence-heading', category: 'details-heading
 
 function Card({ number, id, title, hint, className, children }) {
   return (
-    <section aria-labelledby={id} className={cn('flex flex-col rounded-xl border border-slate-200 bg-white shadow-card', className)}>
+    <section aria-labelledby={id} className={cn('flex flex-col rounded-md border border-slate-200 bg-white shadow-card', className)}>
       <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-2.5">
-        <span className="grid size-5 place-items-center rounded-full bg-brand-700 text-[10px] font-bold text-white">{number}</span>
+        <span className="grid size-5 place-items-center rounded-full bg-brand-700 text-[12px] font-bold text-white">{number}</span>
         <h2 id={id} className="text-[13px] font-semibold text-slate-900">{title}</h2>
-        {hint && <span className="ml-auto hidden text-[11px] text-slate-400 sm:block">{hint}</span>}
+        {hint && <span className="ml-auto hidden text-[12px] text-slate-400 sm:block">{hint}</span>}
       </div>
       <div className="flex flex-1 flex-col p-4">{children}</div>
     </section>
@@ -33,9 +33,9 @@ function Field({ label, hint, error, children }) {
   return (
     <label className="block">
       <span className="text-xs font-semibold text-slate-700">{label}</span>
-      {hint && <span className="ml-2 text-[11px] font-normal text-slate-400">{hint}</span>}
+      {hint && <span className="ml-2 text-[12px] font-normal text-slate-400">{hint}</span>}
       {children}
-      {error && <span role="alert" className="mt-1.5 block text-[11px] font-medium text-rose-600">{error}</span>}
+      {error && <span role="alert" className="mt-1.5 block text-[12px] font-medium text-rose-600">{error}</span>}
     </label>
   )
 }
@@ -51,6 +51,8 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const [observedAt, setObservedAt] = useState(todayInDhaka())
   const [description, setDescription] = useState('')
   const [contact, setContact] = useState('')
+  const [guestEmail, setGuestEmail] = useState('')
+  const [step, setStep] = useState(1)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [locating, setLocating] = useState(false)
@@ -157,12 +159,28 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
     return next
   }
 
+  function next() {
+    const found = validate()
+    const keys = step === 1 ? ['photos'] : ['location']
+    const here = Object.fromEntries(keys.filter((key) => found[key]).map((key) => [key, found[key]]))
+    if (step === 1 && !here.photos && !allScanned) here.photos = 'Wait for the photo scan to finish.'
+    setErrors((current) => ({ ...current, ...here, ...Object.fromEntries(keys.filter((key) => !here[key]).map((key) => [key, ''])) }))
+    if (!Object.keys(here).length) setStep(step + 1)
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
+    if (step < 3) {
+      next()
+      return
+    }
     const found = validate()
     setErrors(found)
     setSubmitError('')
     if (Object.keys(found).length) {
+      // Send the person back to the earliest step that still needs something.
+      if (found.photos) setStep(1)
+      else if (found.location) setStep(2)
       setAttempt((count) => count + 1)
       return
     }
@@ -189,7 +207,9 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         observedAt,
         photos: stored,
         aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` },
-        reporter: { name: role.user.name, email: role.user.email, contact: contact.trim() },
+        reporter: role
+          ? { name: role.user.name, email: role.user.email, contact: contact.trim() }
+          : { name: '', email: guestEmail.trim(), contact: contact.trim() },
       })
       // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
       await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
@@ -204,15 +224,21 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const fieldHeight = 'h-10'
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <Card number="1" id="evidence-heading" title="Photo evidence" hint={`Up to ${PHOTO_RULES.maxFiles} photos`}>
+    <form onSubmit={handleSubmit} noValidate className="mx-auto grid max-w-3xl grid-cols-1 gap-4">
+      <ol aria-label="Steps" className="flex gap-1 text-[13px] font-semibold">
+        {['Photo', 'Place', 'What you saw'].map((label, index) => (
+          <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className={cn('flex-1 border-t-2 pt-2', step === index + 1 ? 'border-brand-600 text-slate-900' : step > index + 1 ? 'border-slate-900 text-slate-700' : 'border-slate-300 text-slate-500')}>{index + 1} · {label}</li>
+        ))}
+      </ol>
+
+      {step === 1 && <Card number="1" id="evidence-heading" title="Photo evidence" hint={`Up to ${PHOTO_RULES.maxFiles} photos`}>
         <div className={cn('grid flex-1 grid-cols-3 gap-2.5', photos.length ? 'content-start' : 'content-stretch')}>
           {photos.map((photo, index) => (
             <div key={photo.url} className={cn('relative aspect-[4/3] overflow-hidden rounded-lg border bg-slate-100', photo.analysis?.hasWaste ? 'border-green-500 ring-2 ring-green-500/30' : 'border-slate-200')}>
               <button type="button" onClick={() => setScanUrls([photo.url])} aria-label={`Open AI result for photo ${index + 1}`} className="block size-full">
                 <img src={photo.annotatedUrl || photo.url} alt={`Selected photo ${index + 1}`} className="size-full object-cover" />
               </button>
-              <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold shadow-card', photo.analysis?.hasWaste ? 'bg-green-500 text-white' : 'bg-white/95 text-slate-600')}>
+              <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold shadow-card', photo.analysis?.hasWaste ? 'bg-green-500 text-white' : 'bg-white/95 text-slate-600')}>
                 {photo.analysis?.hasWaste ? <><CircleCheck size={11} />Waste {Math.round(photo.analysis.confidence * 100)}%</> : photo.analysis ? 'No waste' : <><ScanSearch size={11} />Scanning</>}
               </span>
               <button type="button" onClick={() => removePhoto(photo.url)} aria-label={`Remove photo ${index + 1}`} className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-md bg-white/95 text-slate-700 shadow-card hover:text-rose-600"><X size={14} /></button>
@@ -222,15 +248,15 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
             <label className={cn('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-slate-50 text-center text-slate-500 transition hover:border-brand-400 hover:bg-white', errors.photos ? 'border-rose-300' : 'border-slate-300', photos.length === 0 ? 'col-span-3 min-h-40' : 'aspect-[4/3]')}>
               <Camera size={20} />
               <span className="px-2 text-xs font-semibold text-slate-700">{photos.length === 0 ? 'Take or choose a photo of the problem' : 'Add another'}</span>
-              {photos.length === 0 && <span className="px-2 text-[11px] text-slate-400">JPG, PNG or WebP, up to 10 MB. Include a wide shot if you can.</span>}
+              {photos.length === 0 && <span className="px-2 text-[12px] text-slate-400">JPG, PNG or WebP, up to 10 MB. Include a wide shot if you can.</span>}
               <input ref={fileInput} type="file" accept={PHOTO_RULES.types.join(',')} multiple className="sr-only" onChange={(event) => addFiles(event.target.files)} />
             </label>
           )}
         </div>
-        {errors.photos && <p role="alert" className="mt-2 text-[11px] font-medium text-rose-600">{errors.photos}</p>}
-      </Card>
+        {errors.photos && <p role="alert" className="mt-2 text-[12px] font-medium text-rose-600">{errors.photos}</p>}
+      </Card>}
 
-      <Card number="2" id="details-heading" title="What happened" hint="Facts only: what, where, how large">
+      {step === 3 && <Card number="3" id="details-heading" title="What happened" hint="Facts only: what, where, how large">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Problem type" error={errors.category}>
             <select value={category} onChange={(event) => { setCategory(event.target.value); setErrors((current) => ({ ...current, category: '' })) }} className={cn(inputClass, fieldHeight)}>
@@ -246,11 +272,11 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
           <Field label="Description" error={errors.description}>
             <textarea value={description} onChange={(event) => { setDescription(event.target.value); setErrors((current) => ({ ...current, description: '' })) }} rows={3} maxLength={600} placeholder="Plastic bags and household waste piled along the north bank, about 10 metres long." className={cn(inputClass, 'py-2 text-[13px] leading-5')} />
           </Field>
-          <p className="mt-1 text-right text-[10px] text-slate-400">{description.length}/600</p>
+          <p className="mt-1 text-right text-[12px] text-slate-400">{description.length}/600</p>
         </div>
-      </Card>
+      </Card>}
 
-      <Card number="3" id="location-heading" title="Location" hint="Tap the map to place the pin" className="lg:col-span-2">
+      {step === 2 && <Card number="2" id="location-heading" title="Location" hint="Tap the map to place the pin" className="lg:col-span-2">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
           <LocationPicker sites={sites} value={location} focusSite={focusSite} onChange={pickLocation} className="h-72 lg:h-[330px]" />
           <div className="flex flex-col gap-3">
@@ -268,20 +294,20 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
               {location ? (
                 <>
                   <p className="font-semibold">Pin placed</p>
-                  <p className="font-mono text-[11px]">{location[0].toFixed(5)}, {location[1].toFixed(5)}</p>
+                  <p className="font-mono text-[12px]">{location[0].toFixed(5)}, {location[1].toFixed(5)}</p>
                   <p className="mt-1">{siteId === 'other' ? 'Outside the five monitored water bodies, so it is saved as a location report.' : `Linked to ${siteName ?? 'the selected water body'}.`}</p>
                 </>
               ) : 'No pin yet. Choose a water body, tap the map, or use your location.'}
             </div>
-            {errors.location && <p role="alert" className="text-[11px] font-medium text-rose-600">{errors.location}</p>}
-            <ul className="mt-auto space-y-1.5 border-t border-slate-100 pt-3 text-[11px] leading-4 text-slate-500">
+            {errors.location && <p role="alert" className="text-[12px] font-medium text-rose-600">{errors.location}</p>}
+            <ul className="mt-auto space-y-1.5 border-t border-slate-100 pt-3 text-[12px] leading-4 text-slate-500">
               <li>Zoom in and tap the exact spot, such as the stretch of bank with the waste.</li>
               <li>A pin on or within about 60 m of an outline is linked to that water body automatically.</li>
               <li>Outlines are community-mapped and may be a few metres off.</li>
             </ul>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       {(submitError || (attempt > 0 && problems.length > 0)) && (
         <div className="space-y-2 lg:col-span-2">
@@ -299,18 +325,25 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </div>
       )}
 
-      <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
-          <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[11px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>
-        </div>
+      {step === 3 && <section aria-label="Reporter and submit" className="flex flex-col gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-card lg:col-span-2 lg:flex-row lg:items-center">
+        {role ? (
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{role.user.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+            <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-800">{role.user.name}</p><p className="truncate text-[12px] text-slate-500">{role.user.email} · visible to reviewers only</p></div>
+          </div>
+        ) : (
+          <label className="flex items-center gap-2">
+            <span className="shrink-0 text-xs font-semibold text-slate-700">Email <span className="font-normal text-slate-500">(optional, to hear back)</span></span>
+            <input type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} maxLength={80} autoComplete="email" className={cn(inputClass, 'mt-0 h-9 w-52')} />
+          </label>
+        )}
         <label className="flex items-center gap-2 lg:ml-4">
           <span className="shrink-0 text-xs font-semibold text-slate-700">Phone <span className="font-normal text-slate-400">(optional)</span></span>
           <input value={contact} onChange={(event) => setContact(event.target.value)} maxLength={40} autoComplete="tel" className={cn(inputClass, 'mt-0 h-9 w-40')} />
         </label>
         <div className="flex flex-col gap-1.5 lg:ml-auto lg:flex-row lg:items-center lg:gap-3">
           {!wasteFound && (
-            <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <p className="flex items-center gap-1.5 text-[12px] text-slate-500">
               <LockKeyhole size={13} className="shrink-0" />{photos.length && !allScanned ? 'Waiting for the AI scan to finish' : 'Submit unlocks when AI detects waste in a photo'}
             </p>
           )}
@@ -318,7 +351,12 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
             {submitting ? <LoaderCircle size={15} className="animate-spin" /> : <Send size={15} />}{submitting ? 'Saving report' : 'Submit report'}
           </Button>
         </div>
-      </section>
+      </section>}
+
+      <div className="flex items-center justify-between">
+        {step > 1 ? <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>Back</Button> : <span />}
+        {step < 3 && <Button type="submit" disabled={step === 1 && photos.length > 0 && !allScanned}>Continue</Button>}
+      </div>
       {scanItems.length > 0 && <WasteScanModal items={scanItems} onResult={handleScanResult} onRemove={removePhoto} onClose={() => setScanUrls([])} />}
     </form>
   )

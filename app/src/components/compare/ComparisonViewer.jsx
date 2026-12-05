@@ -45,7 +45,7 @@ function PaneState({ run, side, onUseSuggestion }) {
   }
   return (
     <div className="absolute inset-0 grid place-items-center bg-slate-100 p-6 text-center">
-      <div><LoaderCircle size={24} className="mx-auto animate-spin text-brand-600" /><p className="mt-3 text-xs font-semibold text-slate-700">{run.message || 'Starting'}</p><p className="mt-1 text-[11px] text-slate-400">Real satellite pixels are downloaded for this water body. A first run can take about half a minute.</p></div>
+      <div><LoaderCircle size={24} className="mx-auto animate-spin text-brand-600" /><p className="mt-3 text-xs font-semibold text-slate-700">{run.message || 'Starting'}</p><p className="mt-1 text-[12px] text-slate-400">Real satellite pixels are downloaded for this water body. A first run can take about half a minute.</p></div>
     </div>
   )
 }
@@ -67,7 +67,7 @@ function Pane({ run, label, site, showMask, showOutline, sharpen, onUseSuggestio
 }
 
 function Chip({ children, className }) {
-  return <span className={cn('pointer-events-none absolute top-3 z-10 rounded-lg bg-slate-950/75 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm', className)}>{children}</span>
+  return <span className={cn('pointer-events-none absolute top-3 z-10 rounded-lg bg-slate-950/75 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm', className)}>{children}</span>
 }
 
 const captionFor = (label, run) => run.observation ? `${label} · ${formatAcquired(run.observation.acquiredAt).date}` : label
@@ -94,7 +94,7 @@ export function ComparisonViewer({ site, earlier, later, onUseSuggestion, wasteR
   )
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card" aria-label="Satellite comparison">
+    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card" aria-label="Satellite comparison">
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div><h2 className="text-sm font-semibold text-slate-900">Same water body, two dates</h2><p className="mt-0.5 text-xs text-slate-400">Both images cover the same extent and are drawn from real Sentinel-2 scenes.</p></div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -140,7 +140,7 @@ export function ComparisonViewer({ site, earlier, later, onUseSuggestion, wasteR
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-slate-100 px-5 py-3 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-slate-100 px-5 py-3 text-[12px] text-slate-500">
         <span className="inline-flex items-center gap-2"><span className="size-3 rounded-sm bg-cyan-500/70" />Water (NDWI above 0)</span>
         <span className="inline-flex items-center gap-2"><span className="size-3 rounded-sm bg-slate-500/70" />Unusable pixels (cloud, shadow, no data)</span>
         <span className="inline-flex items-center gap-2"><span className="h-0.5 w-4 bg-slate-700" />Mapped outline plus a 10 m tolerance</span>

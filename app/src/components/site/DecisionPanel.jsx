@@ -20,7 +20,7 @@ export function DecisionPanel({ site, existingDecision, onSave, onCreateTask, on
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ShieldCheck size={18} /></span>
         <div><h2 className="text-sm font-semibold text-slate-900">Manager review decision</h2><p className="mt-1 text-xs leading-5 text-slate-500">Record the human decision that controls the next workflow step.</p></div>
@@ -28,7 +28,7 @@ export function DecisionPanel({ site, existingDecision, onSave, onCreateTask, on
 
       <form onSubmit={submitDecision} className="mt-5">
         <fieldset>
-          <legend className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Decision outcome</legend>
+          <legend className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">Decision outcome</legend>
           <div className="mt-2 grid gap-2">
             {decisionOptions.map((option) => {
               const config = SITE_STATUS[option]
@@ -44,7 +44,7 @@ export function DecisionPanel({ site, existingDecision, onSave, onCreateTask, on
         </fieldset>
 
         <label className="mt-4 block">
-          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Review explanation</span>
+          <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">Review explanation</span>
           <textarea
             value={explanation}
             onChange={(event) => { setExplanation(event.target.value); setSaved(false) }}
@@ -65,7 +65,7 @@ export function DecisionPanel({ site, existingDecision, onSave, onCreateTask, on
       </form>
 
       {existingDecision && (
-        <div className="mt-4 border-t border-slate-100 pt-4 text-[10px] leading-4 text-slate-400">Last saved by {existingDecision.decidedBy} on {existingDecision.displayDate}.</div>
+        <div className="mt-4 border-t border-slate-100 pt-4 text-[12px] leading-4 text-slate-400">Last saved by {existingDecision.decidedBy} on {existingDecision.displayDate}.</div>
       )}
     </section>
   )

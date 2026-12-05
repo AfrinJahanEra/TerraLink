@@ -1,23 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "IBM Plex Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
-  --font-bangla: "Hind Siliguri", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Hind Siliguri", ui-monospace, Menlo, monospace;
+  --font-bangla: "Hind Siliguri", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 
-  /* Brand: water teal */
-  --color-brand-50: #effaf9;
-  --color-brand-100: #d6f2f0;
-  --color-brand-200: #b0e4e2;
-  --color-brand-300: #7ccfcd;
-  --color-brand-400: #46b2b2;
-  --color-brand-500: #2a9698;
-  --color-brand-600: #20787d;
-  --color-brand-700: #1e6166;
-  --color-brand-800: #1e4f53;
-  --color-brand-900: #1c4246;
-  --color-brand-950: #0b282b;
+  /* Field Ledger palette: warm paper ground, ink text, one lake-teal action colour.
+     The slate scale is re-pointed at warm greys so every existing slate-* class follows. */
+  --color-slate-50: #f5f3ee;
+  --color-slate-100: #ece9e1;
+  --color-slate-200: #dad6cb;
+  --color-slate-300: #c3beb0;
+  --color-slate-400: #5f6b68;
+  --color-slate-500: #56625f;
+  --color-slate-600: #3e4b49;
+  --color-slate-700: #2c3837;
+  --color-slate-800: #1c2928;
+  --color-slate-900: #14201f;
+  --color-slate-950: #0c1514;
 
-  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.05);
+  --color-brand-50: #edf4f3;
+  --color-brand-100: #dcebe9;
+  --color-brand-200: #bcd8d5;
+  --color-brand-300: #8fbdb9;
+  --color-brand-400: #4f8f8c;
+  --color-brand-500: #1f7274;
+  --color-brand-600: #0e5a5c;
+  --color-brand-700: #0b4b4d;
+  --color-brand-800: #093d3f;
+  --color-brand-900: #072f31;
+  --color-brand-950: #041c1d;
+
+  --shadow-card: none;
   --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.18), 0 4px 10px -6px rgb(15 23 42 / 0.08);
 
   --animate-fade-in: fade-in 160ms ease-out;
@@ -45,7 +60,7 @@
   }
 
   body {
-    @apply min-h-screen min-w-[320px] bg-slate-50 font-sans text-slate-800 antialiased;
+    @apply min-h-screen min-w-[320px] bg-slate-50 font-sans text-slate-900 antialiased;
   }
 
   :focus-visible {
@@ -67,49 +82,12 @@
   scrollbar-color: rgb(148 163 184 / 0.45) transparent;
 }
 
-/* Sidebar rows scale with viewport height so every item fits without scrolling */
+/* Sidebar rows keep a fixed, tappable height; short screens scroll the rail instead of squeezing it */
 @layer components {
-  .sidebar-group {
-    margin-bottom: 18px;
-  }
-
-  .sidebar-group:last-child {
-    margin-bottom: 0;
-  }
-
-  .sidebar-items {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .sidebar-link {
-    height: 34px;
-  }
-
-  @media (max-height: 900px) {
-    .sidebar-group { margin-bottom: 15px; }
-    .sidebar-items { gap: 6px; }
-    .sidebar-link { height: 31px; }
-  }
-
-  @media (max-height: 800px) {
-    .sidebar-group { margin-bottom: 12px; }
-    .sidebar-items { gap: 5px; }
-    .sidebar-link { height: 28px; }
-  }
-
-  @media (max-height: 720px) {
-    .sidebar-group { margin-bottom: 9px; }
-    .sidebar-items { gap: 4px; }
-    .sidebar-link { height: 26px; }
-  }
-
-  @media (max-height: 640px) {
-    .sidebar-group { margin-bottom: 6px; }
-    .sidebar-items { gap: 3px; }
-    .sidebar-link { height: 23px; }
-  }
+  .sidebar-group { margin-bottom: 18px; }
+  .sidebar-group:last-child { margin-bottom: 0; }
+  .sidebar-items { display: flex; flex-direction: column; gap: 2px; }
+  .sidebar-link { height: 38px; }
 }
 
 .assistant-dot {
@@ -123,359 +101,3 @@
 .assistant-dot:nth-child(3) {
   animation-delay: 300ms;
 }
-
-/* Scroll-reveal (used by Reveal.jsx on the landing page) */
-.reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 520ms ease-out, transform 520ms ease-out;
-  will-change: opacity, transform;
-}
-
-.reveal-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.hero-wetland-image {
-  transform-origin: center;
-  animation: hero-wetland-drift 20s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@keyframes hero-wetland-drift {
-  0% { transform: scale(1.04) translate3d(0, 0, 0); }
-  50% { transform: scale(1.1) translate3d(-1.2%, -0.8%, 0); }
-  100% { transform: scale(1.07) translate3d(1%, -1.2%, 0); }
-}
-
-.feature-showcase-shell {
-  isolation: isolate;
-  background-image: linear-gradient(135deg, #0b282b 0%, #092426 48%, #0b2c2f 100%);
-}
-
-.feature-showcase-grid {
-  background-image:
-    linear-gradient(rgb(165 243 252 / 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(165 243 252 / 0.025) 1px, transparent 1px);
-  background-size: 54px 54px;
-  mask-image: radial-gradient(circle at 72% 46%, black, transparent 72%);
-}
-
-.feature-aurora {
-  animation: feature-aurora-drift 9s ease-in-out infinite alternate;
-}
-
-.feature-orbit-grid {
-  background-image:
-    linear-gradient(rgb(165 243 252 / 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(165 243 252 / 0.04) 1px, transparent 1px);
-  background-size: 42px 42px;
-  mask-image: radial-gradient(circle at center, black, transparent 72%);
-  transform: perspective(600px) rotateX(58deg) scale(1.18) translateY(18%);
-  transform-origin: center bottom;
-}
-
-.feature-orbit-visual::after {
-  position: absolute;
-  inset: 8% 4%;
-  pointer-events: none;
-  content: "";
-  border: 1px solid rgb(165 243 252 / 0.05);
-  border-radius: 42% 58% 52% 48%;
-  transform: rotate(-9deg);
-}
-
-.feature-status-dot {
-  box-shadow: 0 0 0 0 rgb(165 243 252 / 0.45);
-  animation: feature-status-pulse 1.8s ease-out infinite;
-}
-
-.feature-radar-ring {
-  animation: feature-radar-pulse 2.6s ease-out infinite;
-}
-
-.feature-telemetry-card {
-  animation: feature-telemetry-in 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.feature-card-stage {
-  perspective: 1400px;
-}
-
-.feature-landscape-card {
-  transform-style: preserve-3d;
-  transition: transform 300ms ease, border-color 300ms ease, box-shadow 300ms ease;
-}
-
-.feature-landscape-card::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(115deg, transparent 15%, rgb(255 255 255 / 0.055) 42%, transparent 64%);
-  transform: translateX(-110%);
-  animation: feature-card-sheen 760ms 120ms ease-out;
-}
-
-.feature-landscape-card:hover {
-  transform: rotateX(1.5deg) rotateY(-1.5deg) translateY(-4px) translateZ(8px);
-  border-color: rgb(165 243 252 / 0.26);
-  box-shadow: 0 26px 70px -32px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(165 243 252 / 0.03);
-}
-
-.feature-icon-glow {
-  box-shadow: 0 8px 28px -12px rgb(103 232 249 / 0.8);
-}
-
-.feature-card-progress {
-  animation: feature-card-progress 2s linear forwards;
-}
-
-.feature-card-progress-paused {
-  animation-play-state: paused;
-}
-
-.feature-capability {
-  opacity: 0;
-  animation: feature-capability-in 360ms ease-out forwards;
-}
-
-.feature-card-enter {
-  transform-origin: left center;
-  animation: feature-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.feature-card-enter-reverse {
-  transform-origin: right center;
-  animation-name: feature-card-in-reverse;
-}
-
-@keyframes feature-card-in {
-  from { opacity: 0; transform: translateX(34px) translateZ(-90px) rotateY(11deg); }
-  to { opacity: 1; transform: translateX(0) translateZ(0) rotateY(0); }
-}
-
-@keyframes feature-card-in-reverse {
-  from { opacity: 0; transform: translateX(-34px) translateZ(-90px) rotateY(-11deg); }
-  to { opacity: 1; transform: translateX(0) translateZ(0) rotateY(0); }
-}
-
-@keyframes feature-card-progress {
-  from { transform: scaleX(0); opacity: 0.5; }
-  to { transform: scaleX(1); opacity: 1; }
-}
-
-@keyframes feature-card-sheen {
-  to { transform: translateX(110%); }
-}
-
-@keyframes feature-capability-in {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes feature-telemetry-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes feature-status-pulse {
-  70%, 100% { box-shadow: 0 0 0 7px rgb(165 243 252 / 0); }
-}
-
-@keyframes feature-radar-pulse {
-  0% { opacity: 0.65; transform: scale(0.88); }
-  75%, 100% { opacity: 0; transform: scale(1.25); }
-}
-
-@keyframes feature-aurora-drift {
-  from { transform: translate3d(-4%, -3%, 0) scale(0.94); }
-  to { transform: translate3d(4%, 4%, 0) scale(1.06); }
-}
-
-@keyframes assistant-pulse {
-  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-3px); }
-}
-
-@keyframes gradient-pan {
-  to { background-position: 200% 0; }
-}
-
-/* A slim scrollbar for panels that scroll inside a dialog */
-.thin-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgb(203 213 225) transparent;
-}
-
-.thin-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.thin-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgb(203 213 225);
-}
-
-/* AI waste detection: scanning line, grid and detection boxes over a report photo */
-.waste-scan-grid {
-  background-image:
-    linear-gradient(rgb(74 222 128 / 0.16) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(74 222 128 / 0.16) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
-
-.waste-scan-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #4ade80;
-  box-shadow: 0 0 14px 4px rgb(74 222 128 / 0.65);
-  animation: waste-scan 2.2s ease-in-out infinite;
-}
-
-.waste-scan-line::before {
-  content: "";
-  position: absolute;
-  inset: -48px 0 2px;
-  background: linear-gradient(to bottom, transparent, rgb(74 222 128 / 0.22));
-}
-
-.waste-box {
-  animation: waste-box-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes waste-scan {
-  0%, 100% { top: 0; }
-  50% { top: calc(100% - 2px); }
-}
-
-/* One AI sweep over the satellite image, then the grid fades away and the hotspots pop in */
-.waste-sat-sweep {
-  background-image:
-    linear-gradient(rgb(74 222 128 / 0.2) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(74 222 128 / 0.2) 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-color: rgb(2 6 23 / 0.25);
-  animation: waste-fade-out 500ms ease-out forwards;
-}
-
-.waste-sat-sweep::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: #4ade80;
-  box-shadow: 0 0 16px 5px rgb(74 222 128 / 0.7);
-  animation: waste-sweep-once 2s ease-in-out forwards;
-}
-
-.waste-fade-out {
-  animation: waste-fade-out 300ms ease-out forwards;
-}
-
-.waste-pop {
-  animation: waste-pop-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-/* Label on a waste hotspot in the Leaflet aerial view */
-.leaflet-tooltip.waste-tooltip {
-  border: 0;
-  border-radius: 6px;
-  background: #22c55e;
-  color: #ffffff;
-  font: 700 10px/1.2 "IBM Plex Sans", system-ui, sans-serif;
-  padding: 3px 7px;
-  box-shadow: 0 4px 12px rgb(2 6 23 / 0.35);
-}
-
-.leaflet-tooltip-top.waste-tooltip::before {
-  border-top-color: #22c55e;
-}
-
-/* Evidence chain: each step rises in after the previous one, the aerial photo zooms in from wide */
-.evidence-step {
-  animation: evidence-step-in 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.aerial-zoom-in {
-  animation: aerial-zoom-in 1400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes evidence-step-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes aerial-zoom-in {
-  from { transform: scale(1.6); filter: blur(3px); }
-  to { transform: scale(1); filter: blur(0); }
-}
-
-@keyframes waste-sweep-once {
-  from { top: 0; }
-  to { top: calc(100% - 3px); }
-}
-
-@keyframes waste-fade-out {
-  to { opacity: 0; visibility: hidden; }
-}
-
-@keyframes waste-pop-in {
-  from { opacity: 0; transform: scale(1.8); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes waste-box-in {
-  from { opacity: 0; transform: scale(1.18); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* 3D tilt card used by the landing-page role picker */
-.role-card {
-  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(var(--lift, 0));
-  transform-style: preserve-3d;
-  transition: transform 180ms ease-out;
-  will-change: transform;
-}
-
-/* Animated perspective grid floor under the role deck */
-.grid-floor {
-  background-image:
-    linear-gradient(rgba(34, 211, 238, 0.15) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.15) 1px, transparent 1px);
-  background-size: 46px 46px;
-  animation: grid-scroll 1.4s linear infinite;
-  mask-image: linear-gradient(to top, rgb(0 0 0 / 0.9), transparent 72%);
-}
-
-@keyframes grid-scroll {
-  from { background-position: 0 0; }
-  to { background-position: 0 46px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Community report markers on the Leaflet map */
-.report-pin-wrapper { background: transparent; border: 0; }
-.report-pin {
-  display: block;
-  width: 14px;
-  height: 14px;
-  margin: 3px;
-  border: 2px solid #ffffff;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.55), 0 1px 3px rgba(15, 23, 42, 0.35);
-  transform: rotate(45deg);
-}
-.report-pin.is-selected { width: 18px; height: 18px; margin: 1px; box-shadow: 0 0 0 2px #0f172a; }

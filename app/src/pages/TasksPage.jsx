@@ -37,7 +37,7 @@ export function TasksPage() {
     emailTaskReminder, addTaskBudget,
   } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [view, setView] = useLocalStorage('terralink.tasks.view', 'board')
+  const [view, setView] = useLocalStorage('terralink.tasks.view.v2', 'list')
   const [sort, setSort] = useLocalStorage('terralink.tasks.sort.v2', 'recent')
   const [filters, setFilters] = useState(() => ({ ...emptyFilters, site: !searchParams.get('new') && searchParams.get('site') ? searchParams.get('site') : 'all' }))
   const [notice, showNotice] = useNotice(3500)
@@ -92,7 +92,7 @@ export function TasksPage() {
   const activeTasks = roleTasks.filter((task) => ['open', 'in_progress', 'blocked'].includes(task.status))
   const overdueTasks = roleTasks.filter(isTaskOverdue)
   const viewButton = (id, Icon, label) => (
-    <button type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors', view === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}><Icon size={14} />{label}</button>
+    <button type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors', view === id ? 'bg-brand-100 text-brand-800' : 'text-slate-600 hover:text-slate-900')}><Icon size={14} />{label}</button>
   )
 
   function openTask(taskId) {
@@ -164,11 +164,14 @@ export function TasksPage() {
     showNotice('Inspection note added.')
   }
 
+  // On wide screens a task opens beside the list, not over it; the list keeps room on the right.
+  const docked = Boolean(selectedTask) && view === 'list'
+
   return (
-    <div className="animate-fade-in space-y-4 pb-8">
+    <div className={cn('animate-fade-in space-y-4 pb-8', docked && 'lg:pr-[min(584px,44vw)]')}>
       <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{role.id === 'coordinator' ? 'My tasks' : 'Tasks'}</h1>
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900">{role.id === 'coordinator' ? 'My tasks' : 'Tasks'}</h2>
           <p className="mt-1 text-xs text-slate-500">
             {activeTasks.length} active
             <span className="mx-1.5 text-slate-300">·</span>{overdueTasks.length} overdue
@@ -177,22 +180,22 @@ export function TasksPage() {
         </div>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Task view" className="flex rounded-lg border border-slate-200 bg-white p-0.5">
-            {viewButton('board', LayoutGrid, 'Board')}
             {viewButton('list', List, 'List')}
+            {viewButton('board', LayoutGrid, 'Board')}
           </div>
-          {canCreate && <button type="button" onClick={openTaskForm} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"><Plus size={15} />New task</button>}
+          {canCreate && <button type="button" onClick={openTaskForm} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-700"><Plus size={15} />New task</button>}
         </div>
       </header>
 
-      <TaskPipeline tasks={pipelineTasks} activeStatus={filters.status} reviewCount={needsReviewFromYou} onSelect={(status) => setFilters((current) => ({ ...current, status }))} />
+      {view === 'board' && <TaskPipeline tasks={pipelineTasks} activeStatus={filters.status} reviewCount={needsReviewFromYou} onSelect={(status) => setFilters((current) => ({ ...current, status }))} />}
 
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-4 pt-3">
         <TaskFilters filters={filters} sites={scope.sites} members={filterMembers} showAssignee={role.id !== 'coordinator'} sort={sort} onSortChange={setSort} onChange={setFilters} onReset={() => setFilters(emptyFilters)} />
         <TaskQuickViews value={filters.quick} counts={quickCounts} onChange={(quick) => setFilters((current) => ({ ...current, quick }))}>
-          {filtersActive && <span className="text-[11px] text-slate-500"><strong className="font-semibold text-slate-900">{filteredTasks.length}</strong> {filteredTasks.length === 1 ? 'task' : 'tasks'} shown</span>}
-          {TASK_NOTES[role.id] && <span className="text-[11px] text-slate-400">{TASK_NOTES[role.id]}</span>}
+          {filtersActive && <span className="text-[12px] text-slate-500"><strong className="font-semibold text-slate-900">{filteredTasks.length}</strong> {filteredTasks.length === 1 ? 'task' : 'tasks'} shown</span>}
+          {TASK_NOTES[role.id] && <span className="text-[12px] text-slate-400">{TASK_NOTES[role.id]}</span>}
           {reviewCount > 0 && (
-            <Link to="/sites?status=needs_review" className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 transition-colors hover:text-slate-900">
+            <Link to="/sites?status=needs_review" className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 transition-colors hover:text-slate-900">
               <ScanSearch size={12} className="text-slate-400" />{reviewCount} {reviewCount === 1 ? 'site' : 'sites'} to review<ArrowRight size={12} />
             </Link>
           )}
@@ -211,6 +214,7 @@ export function TasksPage() {
       {selectedTask && (
         <TaskDetailDrawer
           key={selectedTask.id}
+          docked={docked}
           task={selectedTask}
           report={beforeReportFor(selectedTask, scope.evidenceReports)}
           expenses={scope.expenses}

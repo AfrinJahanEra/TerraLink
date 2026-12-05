@@ -20,14 +20,14 @@ function Field({ id, label, icon: Icon, error, hint, action, children }) {
     <div>
       <div className="flex items-center justify-between">
         <label htmlFor={id} className="text-xs font-semibold text-slate-700">{label}</label>
-        {hint && <span className="text-[11px] text-slate-400">{hint}</span>}
+        {hint && <span className="text-[12px] text-slate-400">{hint}</span>}
       </div>
       <div className="relative mt-1.5">
         {Icon && <Icon size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />}
         {children}
         {action}
       </div>
-      {error && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[12px] font-medium text-rose-600">{error}</p>}
     </div>
   )
 }
@@ -69,8 +69,27 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
     if (!Object.keys(found).length) onSubmit(event)
   }
 
-  const title = isRegister ? 'Create your account' : 'Welcome back'
-  const subtitle = isRegister ? 'Choose your role to get started.' : 'Choose your role and log in.'
+  const rolePicker = (
+    <fieldset>
+        <legend className="sr-only">Account type</legend>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {ROLE_LIST.map((item) => {
+            const Icon = item.icon
+            const active = role === item.id
+            return (
+              <button key={item.id} type="button" onClick={() => chooseRole(item.id)} aria-pressed={active} className={cn('flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition last:odd:col-span-2', active ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50')}>
+                <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500')}><Icon size={16} /></span>
+                <span className="min-w-0"><span className="block text-[13px] font-semibold leading-4 text-slate-900">{item.label}</span><span className="mt-0.5 block text-[12px] leading-4 text-slate-500">{TAGLINES[item.id]}</span></span>
+              </button>
+            )
+          })}
+        </div>
+
+      </fieldset>
+  )
+
+  const title = isRegister ? 'Create your account' : 'Log in'
+  const subtitle = isRegister ? 'Choose your role to get started.' : 'Your role comes with your account.'
 
   return (
     <main className="grid min-h-svh bg-white lg:grid-cols-[1.05fr_1fr]">
@@ -98,27 +117,12 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
         </div>
 
         <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:items-start lg:pb-6 lg:pt-3">
-          <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
+          <div className="w-full max-w-[440px] rounded-lg border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
+            <h1 className="font-serif text-[40px] font-medium leading-[1.05] tracking-tight text-slate-900">{title}</h1>
             <p className="mt-1.5 text-sm leading-6 text-slate-500">{subtitle}</p>
 
             <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-              <fieldset>
-                <legend className="text-xs font-semibold text-slate-700">Continue as</legend>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {ROLE_LIST.map((item) => {
-                    const Icon = item.icon
-                    const active = role === item.id
-                    return (
-                      <button key={item.id} type="button" onClick={() => chooseRole(item.id)} aria-pressed={active} className={cn('flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition last:odd:col-span-2', active ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50')}>
-                        <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500')}><Icon size={16} /></span>
-                        <span className="min-w-0"><span className="block text-[13px] font-semibold leading-4 text-slate-900">{item.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-slate-500">{TAGLINES[item.id]}</span></span>
-                      </button>
-                    )
-                  })}
-                </div>
-
-              </fieldset>
+              {isRegister && rolePicker}
 
               {isRegister && (
                 <Field id="auth-name" label="Full name" icon={UserRound} error={errors.name}>
@@ -145,6 +149,13 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
                 {isRegister ? 'Create account' : 'Log in'}<ArrowRight size={16} />
               </button>
             </form>
+
+            {!isRegister && (
+              <details className="mt-5 border-t border-slate-200 pt-3">
+                <summary className="flex min-h-9 cursor-pointer items-center text-[14px] font-semibold text-slate-800">Prototype demo accounts</summary>
+                <div className="mt-2">{rolePicker}</div>
+              </details>
+            )}
 
 
             <div className="mt-5 flex flex-col items-center gap-2.5 border-t border-slate-100 pt-5 text-sm text-slate-500">

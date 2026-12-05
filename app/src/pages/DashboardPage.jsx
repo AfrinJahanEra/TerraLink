@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { DecisionQueue } from '../components/dashboard/DecisionQueue'
 import { KpiCard } from '../components/dashboard/KpiCard'
 import { SiteOverview } from '../components/dashboard/SiteOverview'
 import { UpcomingSchedule } from '../components/dashboard/UpcomingSchedule'
@@ -23,6 +24,13 @@ import { useApp } from '../hooks/useApp'
 import { buildSiteBudgetRows } from '../utils/budget'
 import { formatBdt } from '../utils/currency'
 import { isTaskOverdue } from '../utils/tasks'
+
+const NUMBER_WORDS = ['Nothing', 'One thing', 'Two things', 'Three things', 'Four things', 'Five things']
+
+function headline(count) {
+  if (count === 0) return 'Nothing needs you right now.'
+  return `${NUMBER_WORDS[count] ?? `${count} things`} ${count === 1 ? 'needs' : 'need'} you.`
+}
 
 function getGreeting() {
   const hour = new Date().getHours()
@@ -92,43 +100,15 @@ function buildPriorities(roleId, { scope, siteName }) {
   }
 
   return [
-    ...scope.communityReports.filter((report) => report.status === 'pending').slice(0, 3).map((report) => ({ id: report.id, title: `${REPORT_CATEGORIES[report.category].label} reported`, detail: `${siteName(report.siteId) ?? 'Other location'} · waiting for verification`, to: `/community?report=${report.id}`, icon: Camera })),
-    ...scope.tasks.filter((task) => task.status === 'awaiting_verification').slice(0, 2).map((task) => taskItem(task, `${task.title} is awaiting verification`, ShieldCheck)),
+    ...scope.communityReports.filter((report) => report.status === 'pending').slice(0, 3).map((report) => ({ id: report.id, title: `${REPORT_CATEGORIES[report.category].label} reported`, detail: `${siteName(report.siteId) ?? 'Other location'} · waiting for verification`, to: `/community?report=${report.id}`, icon: Camera, reportId: report.id })),
+    ...scope.tasks.filter((task) => task.status === 'awaiting_verification').slice(0, 2).map((task) => ({ ...taskItem(task, `${task.title} is awaiting verification`, ShieldCheck), taskId: task.id })),
     ...scope.tasks.filter(isTaskOverdue).slice(0, 2).map((task) => taskItem(task, `${task.title} is overdue`, TriangleAlert)),
-    ...scope.sites.filter((site) => site.status === 'needs_review').slice(0, 2).map((site) => ({ id: site.id, title: `${site.name} needs a review decision`, detail: 'Compare satellite imagery and record a decision', to: `/sites/${site.id}`, icon: CircleAlert })),
+    ...scope.sites.filter((site) => site.status === 'needs_review').slice(0, 2).map((site) => ({ id: site.id, title: `${site.name} needs a review decision`, detail: 'Compare satellite imagery and record a decision', to: `/sites/${site.id}`, icon: CircleAlert, siteId: site.id })),
   ].slice(0, 5)
 }
 
-function PriorityList({ view, items }) {
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 className="text-sm font-semibold text-slate-900">{view.priorityTitle}</h2>
-        <Link to={view.priorityLink} className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900">{view.priorityLinkLabel} <ArrowRight size={14} className="text-slate-500" /></Link>
-      </div>
-      {items.length ? (
-        <ul className="divide-y divide-slate-100">
-          {items.map((item) => {
-            const Icon = item.icon
-            return (
-              <li key={item.id}>
-                <Link to={item.to} className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-slate-50">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Icon size={15} /></span>
-                  <span className="min-w-0"><span className="block text-xs font-semibold text-slate-800">{item.title}</span><span className="mt-0.5 block text-[11px] text-slate-400">{item.detail}</span></span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <p className="px-5 py-10 text-center text-xs text-slate-500">Nothing needs attention right now.</p>
-      )}
-    </section>
-  )
-}
-
 export function DashboardPage() {
-  const { role, can, scope, budgetSummary, siteBudgets } = useApp()
+  const { role, can, scope, budgetSummary, siteBudgets, reviewReport, reviewCompletion, decisions, recordDecision } = useApp()
   const navigate = useNavigate()
   const view = VIEWS[role.id]
 
@@ -147,18 +127,33 @@ export function DashboardPage() {
   return (
     <div className="animate-fade-in space-y-5 pb-8">
       <header>
-        <p className="text-xs font-semibold text-brand-700">{formatToday()}</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-0.035em] text-slate-950">{getGreeting()}, {role.user.name.split(' ')[0]}.</h2>
+        <p className="font-mono text-[12.5px] text-slate-500">{formatToday()}</p>
+        <h2 className="mt-1 font-serif text-[34px] font-medium leading-[1.1] tracking-tight text-slate-900">{headline(priorities.length)}</h2>
+        <p className="mt-1 text-[14px] text-slate-500">{getGreeting()}, {role.user.name.split(' ')[0]}.</p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <DecisionQueue
+        view={view}
+        items={priorities}
+        reports={scope.communityReports}
+        siteName={(id) => scope.sites.find((site) => site.id === id)?.name}
+        canReview={can('community.review')}
+        onReview={reviewReport}
+        tasks={scope.tasks}
+        sites={scope.sites}
+        decisions={decisions}
+        onDecideSite={can('sites.decide') ? (decision) => recordDecision({ ...decision, decidedBy: role.user.name }) : null}
+        onReviewCompletion={can('tasks.review') ? reviewCompletion : null}
+      />
+
+      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((metric) => <KpiCard key={metric.label} {...metric} />)}
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(320px,0.9fr)]">
         <div className="space-y-5">
-        {can('map.view') && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        {can('map.view') && <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-slate-100 px-5 py-4">
             <div><h2 className="text-sm font-semibold text-slate-900">{view.mapTitle}</h2><p className="mt-0.5 text-xs text-slate-400">{view.mapHint}</p></div>
             <Link to="/map" className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900">Open full map <ArrowRight size={14} className="text-slate-500" /></Link>
           </div>
@@ -175,7 +170,6 @@ export function DashboardPage() {
         </div>
 
         <aside className="space-y-5">
-          <PriorityList view={view} items={priorities} />
           <UpcomingSchedule meetings={scope.meetings} maxItems={3} subtitle="Your next meetings and field visits" />
         </aside>
       </div>

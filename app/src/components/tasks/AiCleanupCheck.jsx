@@ -23,10 +23,10 @@ function Photo({ photoId, label, scanning, waste, tone }) {
   return (
     <figure className="min-w-0">
       <div className={cn('relative aspect-[4/3] overflow-hidden rounded-lg bg-slate-900 ring-2', tone === 'after' ? 'ring-green-500/70' : 'ring-slate-200')}>
-        {url ? <img src={url} alt={label} className="size-full object-cover" /> : <div className="grid size-full place-items-center text-[10px] text-slate-400">{state === 'loading' ? <LoaderCircle size={16} className="animate-spin" /> : <span className="flex flex-col items-center gap-1"><ImageOff size={16} />No photo</span>}</div>}
+        {url ? <img src={url} alt={label} className="size-full object-cover" /> : <div className="grid size-full place-items-center text-[12px] text-slate-400">{state === 'loading' ? <LoaderCircle size={16} className="animate-spin" /> : <span className="flex flex-col items-center gap-1"><ImageOff size={16} />No photo</span>}</div>}
         {scanning && <><div className="waste-scan-grid absolute inset-0 bg-slate-950/20" /><div className="waste-scan-line" /></>}
-        <span className="absolute left-2 top-2 rounded bg-slate-950/80 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">{label}</span>
-        {waste !== undefined && <span className={cn('waste-pop absolute bottom-2 right-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white', waste >= 0.55 ? 'bg-rose-600' : waste >= 0.3 ? 'bg-amber-500' : 'bg-green-600')}>Waste {percent(waste)}</span>}
+        <span className="absolute left-2 top-2 rounded bg-slate-950/80 px-1.5 py-0.5 text-[12px] font-bold tracking-wide text-white">{label}</span>
+        {waste !== undefined && <span className={cn('waste-pop absolute bottom-2 right-2 rounded-md px-1.5 py-0.5 text-[12px] font-bold text-white', waste >= 0.55 ? 'bg-rose-600' : waste >= 0.3 ? 'bg-amber-500' : 'bg-green-600')}>Waste {percent(waste)}</span>}
       </div>
     </figure>
   )
@@ -35,7 +35,7 @@ function Photo({ photoId, label, scanning, waste, tone }) {
 function Bar({ label, value, color }) {
   return (
     <div>
-      <div className="flex justify-between text-[11px]"><span className="text-slate-600">{label}</span><span className="font-semibold text-slate-900">{percent(value)}</span></div>
+      <div className="flex justify-between text-[12px]"><span className="text-slate-600">{label}</span><span className="font-semibold text-slate-900">{percent(value)}</span></div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className={cn('h-full rounded-full transition-all duration-700', color)} style={{ width: percent(value) }} /></div>
     </div>
   )
@@ -98,11 +98,11 @@ export function AiCleanupCheck({ report, submission, onResult }) {
   const wasteFor = (id) => (id === beforeId ? (run.before?.[0] ?? decision?.before)?.waste : (run.after ?? decision?.after)?.find((item) => item.id === id)?.waste)
 
   return (
-    <section className="mt-4 overflow-hidden rounded-xl border border-slate-200" aria-label="AI cleanup check">
+    <section className="mt-4 overflow-hidden rounded-md border border-slate-200" aria-label="AI cleanup check">
       <div className="flex items-center gap-2.5 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-4 py-3 text-white">
         <BrainCircuit size={17} className="text-green-300" />
-        <div className="min-w-0 flex-1"><p className="text-xs font-semibold">AI cleanup check</p><p className="truncate text-[10px] text-brand-100">CLIP vision model by OpenAI · runs on this device, photos never leave it</p></div>
-        {run.status === 'done' && <button type="button" onClick={start} className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-semibold hover:bg-white/20"><RotateCcw size={11} />Re-run</button>}
+        <div className="min-w-0 flex-1"><p className="text-xs font-semibold">AI cleanup check</p><p className="truncate text-[12px] text-brand-100">CLIP vision model by OpenAI · runs on this device, photos never leave it</p></div>
+        {run.status === 'done' && <button type="button" onClick={start} className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[12px] font-semibold hover:bg-white/20"><RotateCcw size={11} />Re-run</button>}
       </div>
 
       <div className="space-y-3 p-4">
@@ -123,26 +123,26 @@ export function AiCleanupCheck({ report, submission, onResult }) {
               const index = order.indexOf(id)
               const current = order.indexOf(run.step)
               return (
-                <li key={id} className={cn('flex items-center gap-2 text-[11px]', index < current ? 'text-slate-600' : index === current ? 'font-semibold text-slate-900' : 'text-slate-400')}>
+                <li key={id} className={cn('flex items-center gap-2 text-[12px]', index < current ? 'text-slate-600' : index === current ? 'font-semibold text-slate-900' : 'text-slate-400')}>
                   {index < current ? <CircleCheck size={14} className="text-green-600" /> : index === current ? <LoaderCircle size={14} className="animate-spin text-brand-600" /> : <Circle size={14} className="text-slate-300" />}
                   {label}
                 </li>
               )
             })}
             {run.step === 'model' && run.download?.total > 0 && <div className="h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${Math.round((run.download.loaded / run.download.total) * 100)}%` }} /></div>}
-            {run.step === 'model' && <p className="text-[10px] text-slate-400">The model downloads once (about 90 MB) and is kept by the browser for next time.</p>}
+            {run.step === 'model' && <p className="text-[12px] text-slate-400">The model downloads once (about 90 MB) and is kept by the browser for next time.</p>}
           </ol>
         )}
 
         {run.status === 'error' && (
-          <div className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2.5 text-[11px] text-rose-800"><TriangleAlert size={14} className="mt-px shrink-0" /><span className="flex-1">{run.message}</span><button type="button" onClick={start} className="font-semibold underline">Try again</button></div>
+          <div className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2.5 text-[12px] text-rose-800"><TriangleAlert size={14} className="mt-px shrink-0" /><span className="flex-1">{run.message}</span><button type="button" onClick={start} className="font-semibold underline">Try again</button></div>
         )}
 
         {decision && (
           <div className="space-y-3">
             <div className={cn('waste-pop flex items-center gap-3 rounded-lg px-4 py-3 text-white', tone.banner)}>
               {decision.verdict === 'cleared' ? <CircleCheck size={20} /> : <TriangleAlert size={20} />}
-              <div className="flex-1"><p className="text-sm font-bold">{verdict.label}</p><p className="text-[11px] opacity-90">AI confidence {percent(decision.confidence)}{decision.reduction !== null ? ` · waste ${decision.reduction}% lower than in the report` : ''}</p></div>
+              <div className="flex-1"><p className="text-sm font-bold">{verdict.label}</p><p className="text-[12px] opacity-90">AI confidence {percent(decision.confidence)}{decision.reduction !== null ? ` · waste ${decision.reduction}% lower than in the report` : ''}</p></div>
             </div>
             <div className="space-y-2">
               {decision.beforeWaste !== null && <Bar label="Waste in the report photo" value={decision.beforeWaste} color="bg-rose-500" />}
@@ -150,11 +150,11 @@ export function AiCleanupCheck({ report, submission, onResult }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[['Before', decision.before], ...decision.after.map((item, index) => [decision.after.length > 1 ? `After ${index + 1}` : 'After', item])].filter(([, item]) => item).map(([label, item]) => (
-                <span key={label} className="rounded-full bg-slate-100 px-2.5 py-1 text-[10.5px] text-slate-600"><strong className="font-semibold text-slate-800">{label}:</strong> AI sees {item.top.slice(0, 2).map((top) => `${top.text} ${percent(top.probability)}`).join(', ')}</span>
+                <span key={label} className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] text-slate-600"><strong className="font-semibold text-slate-800">{label}:</strong> AI sees {item.top.slice(0, 2).map((top) => `${top.text} ${percent(top.probability)}`).join(', ')}</span>
               ))}
             </div>
-            <p className={cn('rounded-lg px-3 py-2 text-[11px] leading-4', tone.soft)}>{decision.summary}</p>
-            <p className="flex items-start gap-2 text-[11px] leading-4 text-slate-500">
+            <p className={cn('rounded-lg px-3 py-2 text-[12px] leading-4', tone.soft)}>{decision.summary}</p>
+            <p className="flex items-start gap-2 text-[12px] leading-4 text-slate-500">
               <MapPin size={13} className="mt-px shrink-0" />
               {decision.distance === null || decision.distance === undefined
                 ? 'Location check: the submission has no device location.'
@@ -162,7 +162,7 @@ export function AiCleanupCheck({ report, submission, onResult }) {
                   ? `Location check: submitted ${decision.distance} m from the report spot.`
                   : <span className="text-amber-700">Location check: submitted {decision.distance >= 1000 ? `${(decision.distance / 1000).toFixed(1)} km` : `${decision.distance} m`} from the report spot. Ask for a photo taken on site.</span>}
             </p>
-            <p className="text-[10px] text-slate-400">The AI suggests; you decide below.</p>
+            <p className="text-[12px] text-slate-400">The AI suggests; you decide below.</p>
           </div>
         )}
       </div>

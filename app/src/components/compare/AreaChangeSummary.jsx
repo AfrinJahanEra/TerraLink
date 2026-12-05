@@ -9,9 +9,9 @@ const verdictTone = { decrease: 'amber', increase: 'brand', within_uncertainty: 
 function Figure({ label, value, detail, muted }) {
   return (
     <div className="min-w-0 border-b border-slate-100 p-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0">
-      <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">{label}</p>
+      <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">{label}</p>
       <p className={cn('mt-2 text-xl font-bold tracking-tight', muted ? 'text-slate-400' : 'text-slate-900')}>{value}</p>
-      <p className="mt-1 text-[10px] text-slate-400">{detail}</p>
+      <p className="mt-1 text-[12px] text-slate-400">{detail}</p>
     </div>
   )
 }
@@ -22,7 +22,7 @@ export function AreaChangeSummary({ earlier, later, result }) {
   const unreliable = result.verdict === 'not_reliable'
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-card" aria-label="Measured change">
+    <section className="rounded-md border border-slate-200 bg-white shadow-card" aria-label="Measured change">
       <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ScanLine size={17} /></span>
@@ -40,7 +40,7 @@ export function AreaChangeSummary({ earlier, later, result }) {
 
       <div className="grid gap-4 border-t border-slate-100 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <p className="text-xs leading-5 text-slate-600"><strong className="font-semibold text-slate-800">{verdict.label}.</strong> {verdict.detail}</p>
-        <div className="rounded-lg bg-slate-50 px-4 py-3 font-mono text-[11px] leading-6 text-slate-600">
+        <div className="rounded-lg bg-slate-50 px-4 py-3 font-mono text-[12px] leading-6 text-slate-600">
           <p>Change = later − earlier = {formatSignedHa(result.deltaM2)}</p>
           <p>Percent = change ÷ earlier × 100 = {formatPercent(result.percent)}</p>
           <p>Verdict rule: a change inside ± {formatHa(result.uncertaintyM2)} is not told apart from noise.</p>

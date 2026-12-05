@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { cn } from '../../utils/cn'
 import { can } from '../../constants/access'
 import { useMeeting } from '../../hooks/useMeeting'
 import { canAccessPath } from '../../constants/navigation'
@@ -44,7 +45,7 @@ function ActionButton({ icon: Icon, children, onClick, disabled }) {
 export function TaskDetailDrawer({
   task, report, expenses, role, members, logs = [],
   onClose, onUpdate, onAddComment, onSetStatus, onSubmitCompletion, onReviewCompletion, onAddExpense, onReviewExpense,
-  onEmailReminder, onAddBudget,
+  onEmailReminder, onAddBudget, docked = false,
 }) {
   const [assignee, setAssignee] = useState(task.assignee)
   const [dueDate, setDueDate] = useState(task.dueDate)
@@ -107,18 +108,18 @@ export function TaskDetailDrawer({
 
   const status = TASK_STATUS[task.status]
   return (
-    <div className="fixed inset-0 z-[1000] bg-slate-950/35 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="task-drawer-title">
-      <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close task details" />
-      <aside className="absolute inset-y-0 right-0 z-10 flex w-full max-w-2xl flex-col overflow-hidden border-l border-slate-200 bg-white shadow-pop">
+    <div className={cn('fixed inset-0 z-[1000] bg-slate-950/35', docked && 'lg:pointer-events-none lg:z-30 lg:bg-transparent')} role="dialog" aria-modal="true" aria-labelledby="task-drawer-title">
+      <button type="button" className={cn('absolute inset-0 cursor-default', docked && 'lg:hidden')} onClick={onClose} aria-label="Close task details" />
+      <aside className={cn('absolute inset-y-0 right-0 z-10 flex w-full max-w-2xl flex-col overflow-hidden border-l border-slate-200 bg-white shadow-pop', docked && 'lg:pointer-events-auto lg:inset-y-auto lg:bottom-6 lg:right-6 lg:top-[4.5rem] lg:w-[min(560px,42vw)] lg:max-w-none lg:border lg:shadow-none')}>
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{task.id}</p>
-            <h2 id="task-drawer-title" className="mt-1 text-lg font-semibold leading-6 text-slate-900">{task.title}</h2>
+            <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">{task.id}</p>
+            <h2 id="task-drawer-title" className="mt-1 font-serif text-[26px] font-medium leading-tight text-slate-900">{task.title}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge tone={status.tone}>{status.label}</Badge>
               {overdue && <Badge tone="amber">Overdue</Badge>}
-              <span className="text-[10px] font-semibold text-slate-500">{task.priority} priority</span>
-              <span className="text-[10px] text-slate-400">Due {task.due}{fieldView ? '' : ` · ${task.assignee}`}</span>
+              <span className="text-[12px] font-semibold text-slate-500">{task.priority} priority</span>
+              <span className="text-[12px] text-slate-400">Due {task.due}{fieldView ? '' : ` · ${task.assignee}`}</span>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close task details" className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={18} /></button>
@@ -135,8 +136,12 @@ export function TaskDetailDrawer({
           </div>
 
           <TaskStepper status={task.status} className="mt-5 border-t border-slate-100 pt-5" />
+          <h3 className="mt-5 font-serif text-[20px] font-medium text-slate-900">Next step</h3>
           <TaskWorkflow task={task} role={role} onSetStatus={onSetStatus} onSubmitCompletion={onSubmitCompletion} />
-          <TaskEvidence task={task} report={report} detailed={!fieldView} />
+          <details open={task.status === 'awaiting_verification'} className="group mt-5 border-t border-slate-200 pt-4">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-[14px] font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">Evidence<ChevronDown size={15} className="text-slate-500 transition group-open:rotate-180" /></summary>
+            <TaskEvidence task={task} report={report} detailed={!fieldView} bare />
+          </details>
           <CompletionReview task={task} report={report} isManager={isManager} onReview={onReviewCompletion} />
           <TaskExpenses task={task} expenses={expenses} simple={fieldView} canAdd={canAddExpense} canReview={permitted('expenses.approve')} onAdd={onAddExpense} onReview={onReviewExpense} canAddBudget={canAssign && !closed} onAddBudget={onAddBudget} />
 
@@ -168,14 +173,14 @@ export function TaskDetailDrawer({
             <section className="mt-5 border-t border-slate-100 pt-5">
               <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-800"><MessageSquareText size={15} className="text-slate-500" />Notes</h3>
               {canComment && <form onSubmit={submitComment} className="mt-3 flex gap-2"><input value={comment} onChange={(event) => setComment(event.target.value)} placeholder={fieldView ? 'Add a progress note' : 'Add a note for the field team'} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /><button type="submit" disabled={!comment.trim()} aria-label="Add note" className="grid size-10 place-items-center rounded-lg bg-slate-800 text-white transition hover:bg-slate-900 disabled:opacity-40"><Send size={15} /></button></form>}
-              {task.comments.length > 0 && <div className="mt-3 space-y-2">{task.comments.map((item) => <div key={item.id} className="rounded-lg bg-slate-50 px-3 py-2.5"><p className="text-xs leading-5 text-slate-600">{item.text}</p><p className="mt-1 text-[10px] text-slate-400">{item.author} · {item.time}</p></div>)}</div>}
+              {task.comments.length > 0 && <div className="mt-3 space-y-2">{task.comments.map((item) => <div key={item.id} className="rounded-lg bg-slate-50 px-3 py-2.5"><p className="text-xs leading-5 text-slate-600">{item.text}</p><p className="mt-1 text-[12px] text-slate-400">{item.author} · {item.time}</p></div>)}</div>}
             </section>
           )}
 
           {!fieldView && (
             <details className="group mt-5 border-t border-slate-100 pt-5">
               <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold text-slate-800 [&::-webkit-details-marker]:hidden"><Clock3 size={15} className="text-slate-500" />History and emails<ChevronDown size={14} className="ml-auto text-slate-400 transition group-open:rotate-180" /></summary>
-              <div className="mt-3 space-y-3">{task.activityHistory.map((item) => <div key={item.id} className="flex gap-3"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-slate-300" /><div><p className="text-xs text-slate-600">{item.action}</p><p className="mt-0.5 text-[10px] text-slate-400">{item.actor} · {item.time}</p></div></div>)}</div>
+              <div className="mt-3 space-y-3">{task.activityHistory.map((item) => <div key={item.id} className="flex gap-3"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-slate-300" /><div><p className="text-xs text-slate-600">{item.action}</p><p className="mt-0.5 text-[12px] text-slate-400">{item.actor} · {item.time}</p></div></div>)}</div>
               <div className="mt-4"><CommunicationHistory logs={logs} emptyText="No emails or calendar events for this task." /></div>
             </details>
           )}

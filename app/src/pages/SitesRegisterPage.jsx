@@ -80,7 +80,7 @@ export function SitesRegisterPage() {
       />
 
       {added && (
-        <div className="animate-fade-in flex flex-col gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 sm:flex-row sm:items-center">
+        <div className="animate-fade-in flex flex-col gap-3 rounded-md border border-green-200 bg-green-50 px-4 py-3 sm:flex-row sm:items-center">
           <CircleCheck size={18} className="shrink-0 text-green-600" />
           <p className="flex-1 text-xs text-green-900"><strong className="font-semibold">{added.name}</strong> was added to the register ({added.area}). Run its first satellite comparison to measure the water area.</p>
           <div className="flex shrink-0 items-center gap-2">
@@ -113,10 +113,10 @@ export function SitesRegisterPage() {
         <p className="ml-auto text-xs text-slate-500"><strong className="font-semibold text-slate-800">{filtered.length}</strong> of {sites.length} sites</p>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+      <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-xs">
-            <thead className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
+            <thead className="border-b border-slate-100 bg-slate-50/70 text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">
               <tr>
                 <th className="px-5 py-3">Site</th>
                 <th className="px-3 py-3">Status</th>
@@ -136,11 +136,11 @@ export function SitesRegisterPage() {
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-1.5">
                         <Link to={`/sites/${site.id}`} className="font-semibold text-slate-800 hover:text-brand-700">{site.name}</Link>
-                        {site.custom && <span className="rounded bg-green-100 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-green-700">Added</span>}
+                        {site.custom && <span className="rounded bg-green-100 px-1.5 py-px text-[12px] font-bold uppercase tracking-wide text-green-700">Added</span>}
                       </div>
-                      <p className="mt-0.5 text-[10px] text-slate-400">{site.location}{site.type ? ` · ${SITE_TYPES[site.type]?.label}` : ''}{site.authority ? ` · ${site.authority}` : ''}</p>
+                      <p className="mt-0.5 text-[12px] text-slate-400">{site.location}{site.type ? ` · ${SITE_TYPES[site.type]?.label}` : ''}{site.authority ? ` · ${site.authority}` : ''}</p>
                     </td>
-                    <td className="px-3 py-3"><Badge tone={statusInfo.tone} className="px-2 py-0.5 text-[10px]">{statusInfo.label}</Badge></td>
+                    <td className="px-3 py-3"><Badge tone={statusInfo.tone} className="px-2 py-0.5 text-[12px]">{statusInfo.label}</Badge></td>
                     <td className="px-3 py-3 text-right tabular-nums text-slate-600">{site.area}</td>
                     <td className="px-3 py-3 text-right tabular-nums text-slate-700">{site.openReports}</td>
                     <td className="px-3 py-3 text-right tabular-nums text-slate-700">{openTasks}</td>
@@ -166,7 +166,7 @@ export function SitesRegisterPage() {
                             <CalendarPlus size={15} />
                           </button>
                         )}
-                        <Link to={`/sites/${site.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">Open <ArrowRight size={13} className="text-slate-500" /></Link>
+                        <Link to={`/sites/${site.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold text-brand-700 hover:bg-brand-50">Open <ArrowRight size={13} className="text-slate-500" /></Link>
                       </div>
                     </td>
                   </tr>

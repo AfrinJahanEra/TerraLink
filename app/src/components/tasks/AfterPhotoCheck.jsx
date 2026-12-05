@@ -13,10 +13,10 @@ export function AfterPhotoCheck({ photos, checks, download }) {
   const loading = download?.total > 0 && download.loaded < download.total
   return (
     <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
-      <p className="flex items-center gap-2 text-[11px] font-semibold text-slate-800"><BrainCircuit size={14} className="text-brand-700" />AI check of the after-photos<span className="ml-auto text-[10px] font-normal text-slate-400">CLIP vision model · on this device</span></p>
+      <p className="flex items-center gap-2 text-[12px] font-semibold text-slate-800"><BrainCircuit size={14} className="text-brand-700" />AI check of the after-photos<span className="ml-auto text-[12px] font-normal text-slate-400">CLIP vision model · on this device</span></p>
       {loading && (
         <div className="mt-2">
-          <p className="text-[10.5px] text-slate-500">Loading the AI model once · {Math.round(download.loaded / 1_048_576)} of {Math.round(download.total / 1_048_576)} MB</p>
+          <p className="text-[12px] text-slate-500">Loading the AI model once · {Math.round(download.loaded / 1_048_576)} of {Math.round(download.total / 1_048_576)} MB</p>
           <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${Math.round((download.loaded / download.total) * 100)}%` }} /></div>
         </div>
       )}
@@ -31,16 +31,16 @@ export function AfterPhotoCheck({ photos, checks, download }) {
                 {check.status === 'checking' && <><span className="waste-scan-grid absolute inset-0 bg-slate-950/20" /><span className="waste-scan-line" /></>}
               </span>
               <div className="min-w-0 flex-1">
-                {check.status === 'checking' && <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700"><LoaderCircle size={13} className="animate-spin text-brand-600" />Checking photo {index + 1} for waste…</p>}
-                {check.status === 'error' && <p className="text-[11px] font-medium text-amber-800">The AI could not check this photo. The manager will check it.</p>}
+                {check.status === 'checking' && <p className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700"><LoaderCircle size={13} className="animate-spin text-brand-600" />Checking photo {index + 1} for waste…</p>}
+                {check.status === 'error' && <p className="text-[12px] font-medium text-amber-800">The AI could not check this photo. The manager will check it.</p>}
                 {check.status === 'done' && (
                   <>
-                    <p className={cn('flex items-center gap-1.5 text-[11px] font-bold', dirty ? 'text-rose-700' : 'text-green-700')}>
+                    <p className={cn('flex items-center gap-1.5 text-[12px] font-bold', dirty ? 'text-rose-700' : 'text-green-700')}>
                       {dirty ? <TriangleAlert size={13} /> : <CircleCheck size={13} />}
                       {dirty ? `Waste still visible · ${percent(check.waste)}` : `Clean · waste ${percent(check.waste)}`}
                     </p>
-                    <p className="truncate text-[10.5px] text-slate-500">AI sees {check.top.slice(0, 2).map((item) => `${item.text} ${percent(item.probability)}`).join(', ')}</p>
-                    {dirty && <p className="text-[10.5px] font-medium text-rose-700">Finish the cleanup, then replace this photo.</p>}
+                    <p className="truncate text-[12px] text-slate-500">AI sees {check.top.slice(0, 2).map((item) => `${item.text} ${percent(item.probability)}`).join(', ')}</p>
+                    {dirty && <p className="text-[12px] font-medium text-rose-700">Finish the cleanup, then replace this photo.</p>}
                   </>
                 )}
               </div>

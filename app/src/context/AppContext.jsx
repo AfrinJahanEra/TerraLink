@@ -314,7 +314,8 @@ export function AppProvider({ children }) {
   }, [dispatch, guard, role, sites])
 
   const submitReport = useCallback((report) => {
-    if (role?.id !== 'user') throw new Error('Sign in as a user to submit a report.')
+    // Visitors may report without an account; only staff, who review reports, are turned away.
+    if (role && role.id !== 'user') throw new Error('Staff review reports and do not submit them.')
     const highest = workspace.communityReports.reduce((max, item) => Math.max(max, Number(item.id.replace('RPT-', '')) || 0), 0)
     const id = `RPT-${String(highest + 1).padStart(3, '0')}`
     const createdAt = new Date().toISOString()
@@ -323,7 +324,7 @@ export function AppProvider({ children }) {
       id,
       createdAt,
       status: 'pending',
-      history: [{ id: `h-${id}-1`, status: 'pending', by: report.reporter.name, at: createdAt, note: 'Report submitted' }],
+      history: [{ id: `h-${id}-1`, status: 'pending', by: report.reporter.name || 'Anonymous', at: createdAt, note: 'Report submitted' }],
     }
     dispatch({ type: 'ADD_REPORT', payload: created })
     return created

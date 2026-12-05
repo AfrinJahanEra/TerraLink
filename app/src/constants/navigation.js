@@ -15,26 +15,20 @@ import { can } from './access'
 
 /** Each item is shown to a role only when it holds the item's permission. */
 export const NAV_ITEMS = [
-  { label: 'Overview', items: [
-    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
-  ] },
-  { label: 'Monitoring', items: [
-    { label: 'Wetland map', path: '/map', icon: MapPinned, permission: 'map.view' },
-    { label: 'Satellite comparison', path: '/compare/hatirjheel', matchPrefix: '/compare/', icon: Layers, permission: 'measurement.run' },
-    { label: 'Site review', path: '/sites/gulshan-baridhara-lake', matchPrefix: '/sites/', icon: Satellite, permission: 'sites.review' },
-    { label: 'Community reports', path: '/community', icon: Camera, permission: 'community.view' },
-    { label: 'Sites register', path: '/sites', icon: TableProperties, permission: 'sites.register' },
-  ] },
-  { label: 'Field operations', items: [
+  { label: 'Work', items: [
+    { label: 'Today', path: '/dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
     { label: 'Tasks', path: '/tasks', icon: ClipboardCheck, permission: 'tasks.view' },
+    { label: 'Community reports', path: '/community', icon: Camera, permission: 'community.view' },
+    { label: 'Map', path: '/map', icon: MapPinned, permission: 'map.view' },
+    { label: 'Water bodies', path: '/sites', icon: TableProperties, permission: 'sites.register', alsoActiveOn: ['/sites/', '/compare/'] },
+    // Reached from a water body, so they stay route-guarded but out of the rail: a rail entry
+    // pinned to one lake made "all sites" and "one site" look like the same thing.
+    { label: 'Site review', path: '/sites/gulshan-baridhara-lake', matchPrefix: '/sites/', icon: Satellite, permission: 'sites.review', hidden: true },
+    { label: 'Satellite comparison', path: '/compare/hatirjheel', matchPrefix: '/compare/', icon: Layers, permission: 'measurement.run', hidden: true },
   ] },
-  { label: 'Finance', items: [
+  { label: 'More', collapsible: true, items: [
     { label: 'Budgets', path: '/budget', icon: ChartNoAxesCombined, permission: 'budget.view' },
-  ] },
-  { label: 'People', items: [
     { label: 'Team', path: '/team', icon: Users, permission: 'team.view' },
-  ] },
-  { label: 'Reporting', items: [
     { label: 'Reports', path: '/reports', icon: FileText, permission: 'reports.view' },
     { label: 'Copilot', path: '/assistant', icon: Sparkles, permission: 'assistant.use' },
   ] },
@@ -62,11 +56,12 @@ export function canAccessPath(roleId, path) {
 export function getNavigationForRole(roleId) {
   return NAV_ITEMS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => can(roleId, item.permission)),
+    items: group.items.filter((item) => !item.hidden && can(roleId, item.permission)),
   })).filter((group) => group.items.length)
 }
 
 export function isNavItemActive(item, pathname) {
+  if (item.alsoActiveOn?.some((prefix) => pathname.startsWith(prefix))) return true
   return item.matchPrefix ? pathname.startsWith(item.matchPrefix) : pathname === item.path
 }
 
