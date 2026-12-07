@@ -222,6 +222,8 @@ function workspaceReducer(state, action) {
 
 export function AppProvider({ children }) {
   const [roleId, setRoleId] = useLocalStorage('terralink.role', null)
+  // Reports are sent without an account, so "My reports" follows the ones sent from this browser.
+  const [myReportIds, setMyReportIds] = useLocalStorage('terralink.myReports', [])
   const [workspace, dispatch] = useSharedWorkspace({ key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
@@ -314,7 +316,6 @@ export function AppProvider({ children }) {
   }, [dispatch, guard, role, sites])
 
   const submitReport = useCallback((report) => {
-    if (role?.id !== 'user') throw new Error('Sign in as a user to submit a report.')
     const highest = workspace.communityReports.reduce((max, item) => Math.max(max, Number(item.id.replace('RPT-', '')) || 0), 0)
     const id = `RPT-${String(highest + 1).padStart(3, '0')}`
     const createdAt = new Date().toISOString()
@@ -323,11 +324,12 @@ export function AppProvider({ children }) {
       id,
       createdAt,
       status: 'pending',
-      history: [{ id: `h-${id}-1`, status: 'pending', by: report.reporter.name, at: createdAt, note: 'Report submitted' }],
+      history: [{ id: `h-${id}-1`, status: 'pending', by: report.reporter.name || 'Reporter', at: createdAt, note: 'Report submitted' }],
     }
     dispatch({ type: 'ADD_REPORT', payload: created })
+    setMyReportIds((ids) => [...(Array.isArray(ids) ? ids : []), id])
     return created
-  }, [dispatch, role, workspace.communityReports])
+  }, [dispatch, setMyReportIds, workspace.communityReports])
 
   const reviewReport = useCallback((reportId, status, note) => {
     guard('community.review', 'Only the project manager can verify or reject a report.')
@@ -591,6 +593,7 @@ export function AppProvider({ children }) {
       role,
       selectRole: setRoleId,
       signOut,
+      myReportIds: Array.isArray(myReportIds) ? myReportIds : [],
       sites,
       tasks,
       scope,
@@ -627,7 +630,7 @@ export function AppProvider({ children }) {
       shareReport,
       resetDemo,
     }),
-    [can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

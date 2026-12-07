@@ -62,7 +62,7 @@ export const ROLE_ACCESS = {
     cannot: [
       'Do the field work. Starting, blocking and submitting a task belongs to its assignee, so the person who approves is never the person who did the work',
       'Assign a task to anyone who is not a field coordinator',
-      'Submit community reports. Those come from users.',
+      'Submit community reports. Those come from the public.',
     ],
   },
   coordinator: {

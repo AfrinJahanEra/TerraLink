@@ -11,11 +11,10 @@ const navClass = ({ isActive }) => cn(
 
 const initialsOf = (name) => name.split(' ').map((part) => part[0]).slice(0, 2).join('')
 
-/** Shell for the community pages. Anyone can look at the map; sending a report needs a signed-in User. */
+/** Shell for the community pages. Anyone can look at the map and send a report without an account. */
 export function PublicLayout() {
-  const { role, signOut } = useApp()
+  const { role, signOut, myReportIds } = useApp()
   const navigate = useNavigate()
-  const isUser = role?.id === 'user'
 
   function handleSignOut() {
     signOut()
@@ -26,16 +25,16 @@ export function PublicLayout() {
     <div className="flex min-h-screen flex-col bg-slate-100">
       <header className="sticky top-0 z-[900] border-b border-brand-800 bg-brand-700 text-white shadow-[0_1px_0_rgba(0,0,0,0.12)]">
         <div className="mx-auto flex h-14 max-w-[1480px] items-center gap-3 px-3 sm:px-5">
-          <Link to={role ? '/explore' : '/'} aria-label={role ? 'TerraLink, back to the map' : 'TerraLink home'} className="flex shrink-0 items-center gap-2.5">
+          <Link to="/" aria-label="TerraLink home" className="flex shrink-0 items-center gap-2.5">
             <Logo inverse compact />
             <span className="hidden text-[15px] font-bold tracking-tight text-white sm:block">TerraLink</span>
           </Link>
 
-          {isUser && (
-            <nav aria-label="Account pages" className="ml-1 flex items-center gap-0.5 sm:ml-4">
-              <NavLink to="/my-reports" className={navClass}><FileText size={15} />My reports</NavLink>
-            </nav>
-          )}
+          <nav aria-label="Community pages" className="ml-1 flex items-center gap-0.5 sm:ml-4">
+            <NavLink to="/explore" end className={navClass}>Map</NavLink>
+            <NavLink to="/report" className={navClass}>Report a problem</NavLink>
+            {myReportIds.length > 0 && <NavLink to="/my-reports" className={navClass}><FileText size={15} />My reports</NavLink>}
+          </nav>
 
           <div className="ml-auto flex items-center gap-2">
             {role ? (
@@ -48,22 +47,19 @@ export function PublicLayout() {
                 <button type="button" onClick={handleSignOut} aria-label="Sign out" title="Sign out" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/20 px-2.5 text-[13px] font-semibold text-white transition hover:bg-white/10 sm:px-3"><LogOut size={15} /><span className="hidden sm:inline">Sign out</span></button>
               </>
             ) : (
-              <>
-                <Link to="/login" className="inline-flex h-9 items-center rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Log in</Link>
-                <Link to="/register?role=user" className="hidden h-9 items-center rounded-lg bg-white px-3 text-[13px] font-semibold text-brand-950 transition hover:bg-brand-50 sm:inline-flex">Register</Link>
-              </>
+              <Link to="/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Staff log in</Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1480px] flex-1 px-3 py-4 sm:px-5 sm:py-5">
+      <main className="mx-auto flex w-full max-w-[1480px] flex-1 flex-col px-3 py-4 sm:px-5 sm:py-5">
         <Outlet />
       </main>
 
       <footer className="border-t border-slate-200 bg-white">
         <p className="mx-auto max-w-[1480px] px-3 py-3 text-[11px] leading-5 text-slate-500 sm:px-5">
-          Prototype. Reports are saved to the local TerraLink workspace and are evidence for a reviewer to check, not a finding about a water body. Outlines © OpenStreetMap contributors. Satellite tiles © Esri and its data partners.
+          Lake outlines © OpenStreetMap contributors · Satellite images © Esri
         </p>
       </footer>
     </div>

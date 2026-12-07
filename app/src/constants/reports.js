@@ -18,6 +18,17 @@ export const REPORT_STATUS = {
 
 export const OPEN_REPORT_STATUSES = ['pending', 'under_review', 'verified']
 
+/** Plain-language status for the public map: a short label and one sentence on what is happening now. */
+export function publicReportStatus(report) {
+  if (report.resolved) return { label: 'Fixed', tone: 'brandDeep', text: 'The team cleared this problem.' }
+  return {
+    pending: { label: 'Waiting', tone: 'neutral', text: 'Waiting for the team to check it.' },
+    under_review: { label: 'Being checked', tone: 'brandSoft', text: 'The team is checking the photos and the place.' },
+    verified: { label: 'Confirmed', tone: 'brand', text: 'The team confirmed the problem and is working on it.' },
+    rejected: { label: 'Not confirmed', tone: 'slate', text: 'The team could not confirm this problem.' },
+  }[report.status]
+}
+
 export const PHOTO_RULES = {
   maxFiles: 3,
   maxBytes: 10 * 1024 * 1024,

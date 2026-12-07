@@ -1,4 +1,3 @@
-import { ArrowRight, Eye, EyeOff, Lock, Mail, Map as MapIcon, UserRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import wetlandImage from '../../assets/bangladesh-wetland-hero.png'
@@ -6,10 +5,14 @@ import { ROLE_LIST, ROLES } from '../../constants/roles'
 import { cn } from '../../utils/cn'
 import { Logo } from '../brand/Logo'
 
+const SHORT_LABELS = {
+  manager: 'Manager',
+  coordinator: 'Coordinator',
+}
+
 const TAGLINES = {
-  manager: 'Reviews and approves',
-  coordinator: 'Field work and costs',
-  user: 'Reports problems',
+  manager: 'Review reports and approve field work.',
+  coordinator: 'Visit sites and record costs.',
 }
 
 const DEMO_PASSWORD = 'demo-password'
@@ -70,7 +73,6 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
   }
 
   const title = isRegister ? 'Create your account' : 'Welcome back'
-  const subtitle = isRegister ? 'Choose your role to get started.' : 'Choose your role and log in.'
 
   return (
     <main className="grid min-h-svh bg-white lg:grid-cols-[1.05fr_1fr]">
@@ -82,8 +84,8 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
           <Link to="/" className="w-fit" aria-label="TerraLink home"><Logo inverse /></Link>
 
           <div className="max-w-lg">
-            <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">One workspace from satellite signal to field report.</h2>
-            <p className="mt-4 max-w-md text-[15px] leading-7 text-white/85">Monitor Dhaka's water bodies, verify what residents report, and turn it into accountable field work.</p>
+            <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">Protect Dhaka's ponds and lakes, together.</h2>
+            <p className="mt-4 max-w-md text-[15px] leading-7 text-white/85">Residents report problems. Teams check them and get them fixed.</p>
           </div>
         </div>
       </aside>
@@ -97,59 +99,57 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
           <Link to="/" className="text-xs font-semibold text-slate-500 transition hover:text-slate-900">Back to home</Link>
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:items-start lg:pb-6 lg:pt-3">
+        <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:pb-16">
           <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
-            <p className="mt-1.5 text-sm leading-6 text-slate-500">{subtitle}</p>
+            <p className="mt-1 text-sm text-slate-500">{isRegister ? 'Staff accounts for managers and field coordinators.' : 'Staff sign-in for managers and field coordinators.'}</p>
 
             <form onSubmit={submit} noValidate className="mt-6 space-y-4">
               <fieldset>
-                <legend className="text-xs font-semibold text-slate-700">Continue as</legend>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                <legend className="sr-only">I am a</legend>
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {ROLE_LIST.map((item) => {
-                    const Icon = item.icon
                     const active = role === item.id
                     return (
-                      <button key={item.id} type="button" onClick={() => chooseRole(item.id)} aria-pressed={active} className={cn('flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition last:odd:col-span-2', active ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50')}>
-                        <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500')}><Icon size={16} /></span>
-                        <span className="min-w-0"><span className="block text-[13px] font-semibold leading-4 text-slate-900">{item.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-slate-500">{TAGLINES[item.id]}</span></span>
+                      <button key={item.id} type="button" onClick={() => chooseRole(item.id)} aria-pressed={active} title={item.label} className={cn('flex h-9 items-center justify-center gap-1.5 rounded-md text-[13px] font-semibold transition', active ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-500 hover:text-slate-800')}>
+                        {SHORT_LABELS[item.id] ?? item.label}
                       </button>
                     )
                   })}
                 </div>
-
+                <p className="mt-2 text-xs text-slate-500">{TAGLINES[role]}</p>
               </fieldset>
 
               {isRegister && (
-                <Field id="auth-name" label="Full name" icon={UserRound} error={errors.name}>
-                  <input id="auth-name" value={name} onChange={(event) => { edited.current.name = true; setName(event.target.value) }} autoComplete="name" placeholder="Your full name" className={inputClass(true, errors.name)} />
+                <Field id="auth-name" label="Full name" error={errors.name}>
+                  <input id="auth-name" value={name} onChange={(event) => { edited.current.name = true; setName(event.target.value) }} autoComplete="name" placeholder="Your full name" className={inputClass(false, errors.name)} />
                 </Field>
               )}
 
-              <Field id="auth-email" label="Email" icon={Mail} error={errors.email}>
-                <input id="auth-email" type="email" value={email} onChange={(event) => { edited.current.email = true; setEmail(event.target.value) }} autoComplete="email" placeholder="you@example.com" className={inputClass(true, errors.email)} />
+              <Field id="auth-email" label="Email" error={errors.email} hint="Demo details filled in">
+                <input id="auth-email" type="email" value={email} onChange={(event) => { edited.current.email = true; setEmail(event.target.value) }} autoComplete="email" placeholder="you@example.com" className={inputClass(false, errors.email)} />
               </Field>
 
 
               <Field
                 id="auth-password"
                 label="Password"
-                icon={Lock}
                 error={errors.password}
-                action={<button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>}
+                action={<button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{showPassword ? 'Hide' : 'Show'}</button>}
               >
-                <input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder="At least 6 characters" className={cn(inputClass(true, errors.password), 'pr-11')} />
+                <input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder="At least 6 characters" className={cn(inputClass(false, errors.password), 'pr-16')} />
               </Field>
 
               <button type="submit" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
-                {isRegister ? 'Create account' : 'Log in'}<ArrowRight size={16} />
+                {isRegister ? 'Create account' : 'Log in'}
               </button>
             </form>
 
 
-            <div className="mt-5 flex flex-col items-center gap-2.5 border-t border-slate-100 pt-5 text-sm text-slate-500">
-              <p>{isRegister ? 'Already have an account?' : 'New to TerraLink?'} <Link to={alternateTo} className="font-semibold text-brand-700 transition hover:text-brand-800">{isRegister ? 'Log in' : 'Create an account'}</Link></p>
-              <Link to="/explore" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-900"><MapIcon size={14} />Explore the map without signing in</Link>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-slate-500">
+              <p>{isRegister ? 'Have an account?' : 'New here?'} <Link to={alternateTo} className="font-semibold text-brand-700 transition hover:text-brand-800">{isRegister ? 'Log in' : 'Create an account'}</Link></p>
+              <span aria-hidden="true" className="hidden text-slate-300 sm:inline">·</span>
+              <Link to="/report" className="font-semibold text-slate-600 transition hover:text-slate-900">Report a problem, no account needed</Link>
             </div>
           </div>
         </div>

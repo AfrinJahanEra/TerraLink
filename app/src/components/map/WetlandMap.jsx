@@ -50,8 +50,8 @@ function MapLegend({ simple, sites }) {
     return (
       <div className="pointer-events-none absolute bottom-5 left-4 z-[500] hidden rounded-lg border border-white/80 bg-white/95 px-3 py-2.5 shadow-card backdrop-blur sm:block">
         <div className="flex flex-col gap-1.5">
-          {Object.values(SITE_GROUP).map((group) => <span key={group.label} className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 rounded-sm" style={{ backgroundColor: group.color }} />{group.label}</span>)}
-          <span className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 rotate-45 border border-white bg-brand-600 shadow-[0_0_0_1px_rgba(15,23,42,0.5)]" />Community report</span>
+          {Object.values(SITE_GROUP).map((group) => <span key={group.label} className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: group.color }} />{group.label}</span>)}
+          <span className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 shrink-0 rotate-45 border border-white bg-brand-600 shadow-[0_0_0_1px_rgba(15,23,42,0.5)]" />Problem reported</span>
         </div>
       </div>
     )
