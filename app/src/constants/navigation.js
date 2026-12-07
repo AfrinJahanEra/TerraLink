@@ -1,79 +1,59 @@
-import {
-  Camera,
-  ChartNoAxesCombined,
-  ClipboardCheck,
-  Sparkles,
-  FileText,
-  Layers,
-  LayoutDashboard,
-  MapPinned,
-  Satellite,
-  TableProperties,
-  Users,
-} from 'lucide-react'
 import { can } from './access'
 
-/** Each item is shown to a role only when it holds the item's permission. */
-export const NAV_ITEMS = [
-  { label: 'Overview', items: [
-    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, permission: 'dashboard.view' },
-  ] },
-  { label: 'Monitoring', items: [
-    { label: 'Wetland map', path: '/map', icon: MapPinned, permission: 'map.view' },
-    { label: 'Satellite comparison', path: '/compare/hatirjheel', matchPrefix: '/compare/', icon: Layers, permission: 'measurement.run' },
-    { label: 'Site review', path: '/sites/gulshan-baridhara-lake', matchPrefix: '/sites/', icon: Satellite, permission: 'sites.review' },
-    { label: 'Community reports', path: '/community', icon: Camera, permission: 'community.view' },
-    { label: 'Sites register', path: '/sites', icon: TableProperties, permission: 'sites.register' },
-  ] },
-  { label: 'Field operations', items: [
-    { label: 'Tasks', path: '/tasks', icon: ClipboardCheck, permission: 'tasks.view' },
-  ] },
-  { label: 'Finance', items: [
-    { label: 'Budgets', path: '/budget', icon: ChartNoAxesCombined, permission: 'budget.view' },
-  ] },
-  { label: 'People', items: [
-    { label: 'Team', path: '/team', icon: Users, permission: 'team.view' },
-  ] },
-  { label: 'Reporting', items: [
-    { label: 'Reports', path: '/reports', icon: FileText, permission: 'reports.view' },
-    { label: 'Copilot', path: '/assistant', icon: Sparkles, permission: 'assistant.use' },
-  ] },
+/** Every workspace page and who may open it. Route guards and page titles read from this list. */
+const PAGES = [
+  { label: 'Reports', path: '/community', permission: 'community.view' },
+  { label: 'Sites', path: '/sites', permission: 'sites.view' },
+  { label: 'Lake review', matchPrefix: '/sites/', permission: 'sites.review' },
+  { label: 'Satellite comparison', matchPrefix: '/compare/', permission: 'measurement.run' },
+  { label: 'Tasks', path: '/tasks', permission: 'tasks.view' },
+  { label: 'Budget', path: '/budget', permission: 'budget.view' },
+  { label: 'Team', path: '/team', permission: 'team.view' },
+  { label: 'Progress reports', path: '/reports', permission: 'reports.view' },
 ]
 
-export const FLAT_NAV_ITEMS = NAV_ITEMS.flatMap((group) => group.items)
+/**
+ * The tabs in the top bar, in the order the work happens: a report comes in and is reviewed (report,
+ * satellite comparison and review all happen on the Reports page), the lakes are kept, work is assigned
+ * and tracked, costs are approved, people are managed.
+ *
+ * `match` lists exact paths, or prefixes ending in "/". `badge` names the count from `navBadges()`.
+ */
+export const TABS = [
+  { label: 'Reports', path: '/community', match: ['/community'], permission: 'community.view', badge: 'reports' },
+  { label: 'Sites', path: '/sites', match: ['/sites', '/sites/', '/compare/'], permission: 'sites.view', badge: 'siteReviews' },
+  { label: 'Tasks', path: '/tasks', match: ['/tasks'], permission: 'tasks.view', badge: 'tasks' },
+  { label: 'Budget', path: '/budget', match: ['/budget'], permission: 'budget.view', badge: 'costs' },
+  { label: 'Team', path: '/team', match: ['/team'], permission: 'team.view' },
+]
 
-function itemForPath(path) {
-  return FLAT_NAV_ITEMS.find((entry) => entry.path === path || (entry.matchPrefix && path.startsWith(entry.matchPrefix)))
+function pageAt(path) {
+  return PAGES.find((page) => page.path === path || (page.matchPrefix && path.startsWith(page.matchPrefix)))
 }
 
 /** The page behind a path, or undefined for paths that are not workspace pages (redirects, unknown). */
 export function pageForPath(path) {
-  return itemForPath(path)
+  return pageAt(path)
 }
 
 export function canAccessPath(roleId, path) {
-  const item = itemForPath(path)
-  if (!item) return true
+  const page = pageAt(path)
+  if (!page) return true
   // A coordinator may open the read-only record of a site they have a task at, reached from the task.
-  if (item.matchPrefix === '/sites/' && can(roleId, 'sites.assigned')) return true
-  return can(roleId, item.permission)
+  if (page.matchPrefix === '/sites/' && can(roleId, 'sites.assigned')) return true
+  return can(roleId, page.permission)
 }
 
+/** The tabs a role may open, in order. */
 export function getNavigationForRole(roleId) {
-  return NAV_ITEMS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => can(roleId, item.permission)),
-  })).filter((group) => group.items.length)
+  return TABS.filter((tab) => can(roleId, tab.permission))
 }
 
-export function isNavItemActive(item, pathname) {
-  return item.matchPrefix ? pathname.startsWith(item.matchPrefix) : pathname === item.path
+/** The tab to highlight for a path, from the tabs a role can see. */
+export function activeTabFor(tabs, pathname) {
+  return tabs.find((tab) => tab.match.some((entry) => (entry.endsWith('/') ? pathname.startsWith(entry) : pathname === entry)))
 }
 
 export function getPageTitle(pathname) {
-  const exact = FLAT_NAV_ITEMS.find((item) => item.path === pathname && !item.matchPrefix)
-  if (exact) return exact.label
-  if (pathname.startsWith('/sites/')) return 'Site review'
-  if (pathname.startsWith('/compare/')) return 'Satellite comparison'
-  return 'TerraLink'
+  return pageAt(pathname)?.label ?? 'TerraLink'
 }

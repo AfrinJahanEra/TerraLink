@@ -9,9 +9,7 @@ const COORDINATOR = 'coordinator'
 
 export const PERMISSIONS = {
   // Pages
-  'dashboard.view': [MANAGER, COORDINATOR],
-  'map.view': [MANAGER, COORDINATOR], // coordinator sees assigned sites only
-  'sites.register': [MANAGER],
+  'sites.view': [MANAGER, COORDINATOR], // the Sites list; a coordinator sees only the sites they have tasks at
   'sites.review': [MANAGER],
   'sites.assigned': [COORDINATOR], // read-only record of a site they have a task at
   'measurement.run': [MANAGER],

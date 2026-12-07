@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { MonitoringExplorer } from '../components/map/MonitoringExplorer'
+import { SitesViewSwitch } from '../components/sites/SitesViewSwitch'
 import { PageHeader } from '../components/ui/PageHeader'
 import { SummaryStrip } from '../components/ui/SummaryStrip'
 import { OPEN_REPORT_STATUSES } from '../constants/reports'
@@ -14,8 +15,8 @@ export function MapPage() {
   return (
     <div className="animate-fade-in space-y-5 pb-8">
       <PageHeader
-        eyebrow="Monitoring network"
-        description={role.id === 'coordinator' ? 'The water bodies you have tasks at, drawn from their mapped outlines on satellite imagery. Select an outline to open its record.' : 'Five water bodies in Dhaka, drawn from their mapped outlines on satellite imagery. Select an outline to open its record, or a diamond marker to read a community report.'}
+        description={role.id === 'coordinator' ? 'The lakes where you have tasks. Select one to open its record.' : 'Select a lake to open its record, or a diamond to read a report.'}
+        actions={<SitesViewSwitch />}
       />
 
       <SummaryStrip

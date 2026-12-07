@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PERMISSIONS } from '../../constants/access'
 import { getNavigationForRole, pageForPath } from '../../constants/navigation'
-import { ROLES } from '../../constants/roles'
+import { homePathFor, ROLES } from '../../constants/roles'
 import { Button } from '../ui/Button'
 import { AccessPanel } from './AccessPanel'
 
@@ -12,7 +12,8 @@ export function RestrictedPage({ role, pathname }) {
   const [panelOpen, setPanelOpen] = useState(false)
   const page = pageForPath(pathname)
   const owners = (PERMISSIONS[page?.permission] ?? []).map((id) => ROLES[id].label)
-  const yours = getNavigationForRole(role.id).flatMap((group) => group.items)
+  const yours = getNavigationForRole(role.id)
+  const home = homePathFor(role.id)
 
   return (
     <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
@@ -25,11 +26,11 @@ export function RestrictedPage({ role, pathname }) {
 
       <h3 className="mt-6 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Go to</h3>
       <div className="mt-3 flex flex-wrap gap-2">
-        {yours.map((item) => <Link key={item.path} to={item.path} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-brand-400 hover:text-brand-800"><item.icon size={13} className="text-slate-500" />{item.label}</Link>)}
+        {yours.map((item) => <Link key={item.path} to={item.path} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-brand-400 hover:text-brand-800">{item.label}</Link>)}
       </div>
 
       <div className="mt-6 flex flex-col gap-2 border-t border-slate-100 pt-5 sm:flex-row">
-        <Button as={Link} to="/dashboard"><ArrowLeft size={15} />Back to my dashboard</Button>
+        <Button as={Link} to={home}><ArrowLeft size={15} />Back to {pageForPath(home)?.label ?? 'my workspace'}</Button>
         <Button type="button" variant="secondary" onClick={() => setPanelOpen(true)}>See what my role can do</Button>
       </div>
       <AccessPanel open={panelOpen} role={role} onClose={() => setPanelOpen(false)} />
