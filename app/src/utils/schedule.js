@@ -93,19 +93,3 @@ export function buildScheduleItems({ meetings, tasks = [] }) {
   return [...meetingItems, ...deadlineItems].sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'))
 }
 
-export function itemDotClass(item) {
-  if (item.kind === 'deadline') return item.status === 'overdue' ? 'bg-amber-500' : 'bg-slate-400'
-  if (item.status === 'completed') return 'bg-brand-800'
-  if (item.status === 'cancelled') return 'bg-slate-300'
-  return 'bg-brand-500'
-}
-
-export function groupItemsByDate(items) {
-  return items.reduce((groups, item) => {
-    const list = groups.get(item.date) ?? []
-    list.push(item)
-    groups.set(item.date, list)
-    return groups
-  }, new Map())
-}
-

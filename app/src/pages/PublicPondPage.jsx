@@ -50,7 +50,7 @@ export function PublicPondPage() {
 
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
-          <WetlandMap sites={siteList} reports={reports} selectedSite={site} selectedReportId={selected?.id} onSelectSite={() => {}} onSelectReport={setReportId} simple className="h-[420px]" />
+          <WetlandMap sites={siteList} reports={reports} selectedSite={site} selectedReportId={selected?.id} onSelectSite={() => {}} onSelectReport={setReportId} className="h-[420px]" />
         </div>
 
         <section aria-labelledby="pond-reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">

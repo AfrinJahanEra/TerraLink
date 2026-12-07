@@ -9,6 +9,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ExpenseFormModal } from '../components/budget/ExpenseFormModal'
+import { NextMeeting } from '../components/tasks/NextMeeting'
 import { TaskBoard, TaskListView } from '../components/tasks/TaskBoard'
 import { TaskDetailDrawer } from '../components/tasks/TaskDetailDrawer'
 import { TaskFilters, TaskQuickViews } from '../components/tasks/TaskFilters'
@@ -86,7 +87,7 @@ export function TasksPage() {
   const filterMembers = useMemo(() => teamMembers.filter((member) => roleTasks.some((task) => task.assignee === member.name)), [roleTasks, teamMembers])
   const awaitingCount = roleTasks.filter((task) => task.status === 'awaiting_verification').length
   const needsReviewFromYou = can('tasks.review') ? awaitingCount : 0
-  const reviewCount = can('sites.register') ? sites.filter((site) => site.status === 'needs_review').length : 0
+  const reviewCount = can('sites.review') ? sites.filter((site) => site.status === 'needs_review').length : 0
   const filtersActive = filters.search || filters.site !== 'all' || filters.status !== 'all' || filters.assignee !== 'all' || filters.quick !== 'all'
   const focusStatus = BOARD_STATUSES.includes(filters.status) ? filters.status : null
   const activeTasks = roleTasks.filter((task) => ['open', 'in_progress', 'blocked'].includes(task.status))
@@ -174,6 +175,7 @@ export function TasksPage() {
             <span className="mx-1.5 text-slate-300">·</span>{overdueTasks.length} overdue
             <span className="mx-1.5 text-slate-300">·</span>{awaitingCount} awaiting review
           </p>
+          {role.id === 'coordinator' && <NextMeeting meetings={scope.meetings} className="mt-2" />}
         </div>
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Task view" className="flex rounded-lg border border-slate-200 bg-white p-0.5">

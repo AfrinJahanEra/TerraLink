@@ -16,7 +16,7 @@ export function AccessPanel({ open, role, onClose }) {
 
   if (!open || !role?.staff) return null
   const access = ROLE_ACCESS[role.id]
-  const pages = getNavigationForRole(role.id).flatMap((group) => group.items)
+  const pages = getNavigationForRole(role.id)
 
   return (
     <div className="fixed inset-0 z-[1200] bg-slate-950/35 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="access-title">
@@ -50,7 +50,7 @@ export function AccessPanel({ open, role, onClose }) {
             <div className="mt-3 flex flex-wrap gap-2">
               {pages.map((page) => (
                 <Link key={page.path} to={page.path} onClick={onClose} className={cn('inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-brand-400 hover:text-brand-800')}>
-                  <page.icon size={13} className="text-slate-500" />{page.label}
+                  {page.label}
                 </Link>
               ))}
             </div>

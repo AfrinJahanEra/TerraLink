@@ -3,6 +3,7 @@ import { ArrowRight, CalendarPlus, CircleCheck, Download, Plus, Satellite, Searc
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { SiteFormModal } from '../components/sites/SiteFormModal'
+import { SitesViewSwitch } from '../components/sites/SitesViewSwitch'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -68,13 +69,12 @@ export function SitesRegisterPage() {
   return (
     <div className="animate-fade-in space-y-5 pb-8">
       <PageHeader
-        eyebrow="Monitoring"
-        title="Sites register"
-        description="Every monitored water body with its status, mapped area, community reports, open work, budget position, and next scheduled visit."
+        description="Every lake with its status, reports, open work, budget and next visit."
         actions={(
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <SitesViewSwitch />
             <Button type="button" variant="secondary" onClick={exportRegister}><Download size={15} />Export CSV</Button>
-            {can('sites.add') && <Button type="button" onClick={() => setAdding(true)}><Plus size={15} />Add water body</Button>}
+            {can('sites.add') && <Button type="button" onClick={() => setAdding(true)}><Plus size={15} />Add site</Button>}
           </div>
         )}
       />

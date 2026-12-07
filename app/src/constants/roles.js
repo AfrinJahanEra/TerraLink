@@ -32,9 +32,9 @@ export const ROLES = {
 
 export const ROLE_LIST = Object.values(ROLES)
 
-/** Where a signed-in role lands. Every account is staff, so it is always the workspace. */
-export function homePathFor() {
-  return '/dashboard'
+/** Where a signed-in role lands: the manager on Reports, where new work arrives; the coordinator on their own tasks. */
+export function homePathFor(roleId) {
+  return roleId === 'coordinator' ? '/tasks' : '/community'
 }
 
 /** Accepts only in-app paths so a `next` query parameter cannot send someone to another site. */

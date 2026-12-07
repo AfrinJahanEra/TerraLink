@@ -1,7 +1,7 @@
 import {
   ArrowLeft,
-  CalendarPlus,
   Layers,
+  CalendarPlus,
   ClipboardCheck,
   Database,
   MapPin,
@@ -84,7 +84,7 @@ export function SiteDetailsPage() {
 
   if (!site) {
     return (
-      <div className="grid min-h-[60vh] place-items-center text-center"><div><MapPin size={28} className="mx-auto text-slate-500" /><h2 className="mt-4 text-xl font-semibold text-slate-900">Site not found</h2><p className="mt-2 text-sm text-slate-500">This water body is not available to your role. Coordinators can open the sites they have tasks at.</p><Button as={Link} to="/map" className="mt-5"><ArrowLeft size={15} />Return to map</Button></div></div>
+      <div className="grid min-h-[60vh] place-items-center text-center"><div><MapPin size={28} className="mx-auto text-slate-500" /><h2 className="mt-4 text-xl font-semibold text-slate-900">Site not found</h2><p className="mt-2 text-sm text-slate-500">This water body is not available to your role. Coordinators can open the sites they have tasks at.</p><Button as={Link} to="/sites" className="mt-5"><ArrowLeft size={15} />Back to sites</Button></div></div>
     )
   }
 
@@ -132,7 +132,7 @@ export function SiteDetailsPage() {
     <div className="animate-fade-in space-y-6 pb-8">
       <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <Link to="/map" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={14} className="text-slate-500" />Wetland map</Link>
+          <Link to="/sites" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={14} className="text-slate-500" />Back to sites</Link>
           <div className="mt-3 flex flex-wrap items-center gap-2"><h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{site.name}</h2><Badge tone={status.tone}>{status.label}</Badge></div>
           <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500"><MapPin size={15} className="text-slate-500" />{site.location} · {site.area} mapped area</p>
         </div>

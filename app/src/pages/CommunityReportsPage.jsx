@@ -1,82 +1,55 @@
-import { ClipboardPlus, ShieldCheck } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ReportCard } from '../components/community/ReportCard'
 import { ReportDetail } from '../components/community/ReportDetail'
+import { ReportReview } from '../components/community/ReportReview'
+import { ComparisonModal } from '../components/compare/ComparisonModal'
 import { Button } from '../components/ui/Button'
-import { PageHeader } from '../components/ui/PageHeader'
-import { SummaryStrip } from '../components/ui/SummaryStrip'
-import { REPORT_STATUS } from '../constants/reports'
+import { Toast } from '../components/ui/Toast'
+import { capsule } from '../components/ui/capsule'
 import { useApp } from '../hooks/useApp'
+import { useNotice } from '../hooks/useNotice'
 import { cn } from '../utils/cn'
+import { describeTaskFollowUp } from '../utils/communications'
 
-/** Which review steps a report can take from its current status. */
-const NEXT_STEPS = {
-  pending: [
-    { to: 'under_review', label: 'Start review', variant: 'secondary' },
-    { to: 'verified', label: 'Verify', variant: 'primary' },
-    { to: 'rejected', label: 'Reject', variant: 'secondary', needsReason: true },
-  ],
-  under_review: [
-    { to: 'verified', label: 'Verify', variant: 'primary' },
-    { to: 'rejected', label: 'Reject', variant: 'secondary', needsReason: true },
-  ],
-  verified: [{ to: 'under_review', label: 'Reopen review', variant: 'secondary' }],
-  rejected: [{ to: 'under_review', label: 'Reopen review', variant: 'secondary' }],
-}
+/** XL is where the list and the report sit side by side; below it the report follows the list. */
+const SIDE_BY_SIDE = '(min-width: 1280px)'
 
-function ReviewActions({ report, canReview, onReview }) {
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
-
-  if (!canReview) {
-    return <p className="mt-5 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[11px] leading-5 text-slate-500"><ShieldCheck size={14} className="mt-0.5 shrink-0" />Only the project manager can change the review status of a report.</p>
-  }
-
-  function apply(step) {
-    if (step.needsReason && note.trim().length < 5) {
-      setError('Give a short reason so the reporter and the audit trail show why.')
-      return
-    }
-    onReview(report.id, step.to, note.trim() || (step.to === 'under_review' ? 'Review started' : 'Evidence accepted'))
-    setNote('')
-    setError('')
-  }
-
-  return (
-    <section aria-label="Review actions" className="mt-5 border-t border-slate-100 pt-5">
-      <label className="block">
-        <span className="text-xs font-semibold text-slate-700">Reviewer note</span>
-        <textarea value={note} onChange={(event) => { setNote(event.target.value); setError('') }} rows={3} placeholder="What did you check? A reason is required to reject." className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs leading-5 text-slate-700 outline-none focus:border-brand-400" />
-      </label>
-      {error && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{error}</p>}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {NEXT_STEPS[report.status].map((step) => <Button key={step.to} type="button" variant={step.variant} onClick={() => apply(step)} className="min-h-9 px-3 text-xs">{step.label}</Button>)}
-        {report.status === 'verified' && report.siteId && (
-          <Button as={Link} to={`/tasks?new=task&site=${report.siteId}&report=${report.id}`} variant="secondary" className="min-h-9 px-3 text-xs"><ClipboardPlus size={14} className="text-slate-600" />{report.tasks.length ? 'Create another task' : 'Create field task'}</Button>
-        )}
-      </div>
-    </section>
-  )
-}
+// What needs the manager comes first. Pending and under review are both still waiting for a decision.
+const FILTERS = [
+  { id: 'review', label: 'To review', match: (report) => report.status === 'pending' || report.status === 'under_review' },
+  { id: 'verified', label: 'Verified', match: (report) => report.status === 'verified' },
+  { id: 'rejected', label: 'Rejected', match: (report) => report.status === 'rejected' },
+  { id: 'all', label: 'All', match: () => true },
+]
 
 export function CommunityReportsPage() {
-  const { can, sites, communityReports, reviewReport } = useApp()
+  const { can, sites, communityReports } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState(() => (communityReports.some(FILTERS[0].match) ? 'review' : 'all'))
+  const [comparingId, setComparingId] = useState(null)
+  const [notice, showNotice] = useNotice(4000)
   const siteFilter = searchParams.get('site') ?? 'all'
   const selectedId = searchParams.get('report')
   const canReview = can('community.review')
-  const siteName = (id) => sites.find((site) => site.id === id)?.name
+  const canCompare = can('measurement.run')
 
-  const counts = useMemo(() => Object.fromEntries(Object.keys(REPORT_STATUS).map((status) => [status, communityReports.filter((report) => report.status === status).length])), [communityReports])
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((filter) => [filter.id, communityReports.filter(filter.match).length])), [communityReports])
+  const matchesStatus = FILTERS.find((filter) => filter.id === statusFilter).match
   const visible = useMemo(
     () => communityReports
-      .filter((report) => (statusFilter === 'all' || report.status === statusFilter) && (siteFilter === 'all' || report.siteId === siteFilter))
+      .filter((report) => matchesStatus(report) && (siteFilter === 'all' || report.siteId === siteFilter))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [communityReports, siteFilter, statusFilter],
+    [communityReports, siteFilter, matchesStatus],
   )
-  const selected = communityReports.find((report) => report.id === selectedId) ?? null
+  // The newest report opens by itself, so the side panel is never empty.
+  const selected = communityReports.find((report) => report.id === selectedId) ?? visible[0] ?? null
+  const siteOf = (report) => sites.find((site) => site.id === report?.siteId) ?? null
+  const selectedSite = siteOf(selected)
+  const comparing = sites.find((site) => site.id === comparingId) ?? null
+
+  // Stable, so the floating page's Esc listener is not re-added on every render.
+  const closeComparison = useCallback(() => setComparingId(null), [])
 
   function setParam(key, value) {
     const next = new URLSearchParams(searchParams)
@@ -85,57 +58,63 @@ export function CommunityReportsPage() {
     setSearchParams(next, { replace: true })
   }
 
+  function openReport(id) {
+    setParam('report', id)
+    // On narrow screens the report is below the list: bring it into view.
+    if (!window.matchMedia(SIDE_BY_SIDE).matches) window.requestAnimationFrame(() => document.getElementById('report-side')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  function reviewed(message, task = null) {
+    showNotice(message)
+    task?.followUp.then((logs) => showNotice(describeTaskFollowUp(task.id, logs)))
+  }
+
   return (
     <div className="animate-fade-in space-y-5 pb-8">
-      <PageHeader
-        eyebrow="Monitoring"
-        description="Photo reports from residents. Check each one against its evidence, then verify or reject it. A verified report supports a field task but does not by itself prove harm to the water body."
-      />
-
-      <SummaryStrip
-        items={[
-          { label: 'pending', value: counts.pending, tone: counts.pending ? 'amber' : undefined },
-          { label: 'under review', value: counts.under_review },
-          { label: 'verified', value: counts.verified },
-          { label: 'rejected', value: counts.rejected },
-        ]}
-        note={canReview ? undefined : 'Read-only for your role'}
-      />
-
       <div className="flex flex-wrap items-center gap-2">
-        {[['all', 'All'], ...Object.entries(REPORT_STATUS).map(([id, item]) => [id, item.label])].map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)} className={cn('rounded-full border px-3 py-1.5 text-[11px] font-semibold transition', statusFilter === id ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}>{label}</button>
+        {FILTERS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)} className={capsule(statusFilter === id, 'sm')}>
+            {label}<span className={cn('tabular-nums', statusFilter === id ? 'text-slate-500' : 'text-slate-400')}>{counts[id]}</span>
+          </button>
         ))}
-        <label className="ml-auto flex items-center gap-2 text-[11px] font-semibold text-slate-500">
-          Water body
-          <select value={siteFilter} onChange={(event) => setParam('site', event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-400">
-            <option value="all">All water bodies</option>
-            {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
-          </select>
-        </label>
+        <select aria-label="Water body" value={siteFilter} onChange={(event) => setParam('site', event.target.value)} className="ml-auto h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-400">
+          <option value="all">All water bodies</option>
+          {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+        </select>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.8fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(400px,0.85fr)]">
         <section aria-label="Reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
           {visible.length ? (
             <div className="divide-y divide-slate-100">
-              {visible.map((report) => <ReportCard key={report.id} report={report} siteName={siteName(report.siteId)} active={report.id === selectedId} onSelect={(id) => setParam('report', id)} />)}
+              {visible.map((report) => <ReportCard key={report.id} report={report} siteName={siteOf(report)?.name} active={report.id === selected?.id} onSelect={openReport} />)}
             </div>
           ) : (
-            <p className="px-5 py-12 text-center text-xs text-slate-500">No reports match these filters.</p>
+            <p className="px-5 py-12 text-center text-xs text-slate-500">{statusFilter === 'review' ? 'Nothing to review right now.' : 'No reports here.'}</p>
           )}
         </section>
 
-        <section aria-label="Report detail" className="rounded-xl border border-slate-200 bg-white p-5 shadow-card xl:sticky xl:top-4">
+        <section id="report-side" aria-label="Report" className="flex scroll-mt-20 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-20 xl:max-h-[calc(100svh-10rem)]">
           {selected ? (
-            <ReportDetail report={selected} siteName={siteName(selected.siteId)} showPrivate>
-              <ReviewActions key={`${selected.id}-${selected.status}`} report={selected} canReview={canReview} onReview={reviewReport} />
-            </ReportDetail>
+            // Keyed by report, so a newly opened report starts at the top with an empty review.
+            <div key={selected.id} className="min-h-0 flex-1 overflow-y-auto p-5">
+              <ReportDetail report={selected} siteName={selectedSite?.name} showPrivate>
+                {selectedSite && canCompare && <Button type="button" variant="secondary" onClick={() => setComparingId(selectedSite.id)} className="mt-5 h-10 w-full">View satellite comparison</Button>}
+                {canReview && (
+                  <div className="mt-5 border-t border-slate-100 pt-5">
+                    <ReportReview report={selected} site={selectedSite} onDone={reviewed} />
+                  </div>
+                )}
+              </ReportDetail>
+            </div>
           ) : (
-            <p className="py-10 text-center text-xs text-slate-500">Select a report to see its evidence and review history.</p>
+            <p className="py-10 text-center text-xs text-slate-500">Select a report to see it here.</p>
           )}
         </section>
       </div>
+
+      {comparing && <ComparisonModal site={comparing} onClose={closeComparison} />}
+      <Toast message={notice} />
     </div>
   )
 }

@@ -25,7 +25,7 @@ export function ExplorePage() {
         </div>
       </header>
 
-      <MonitoringExplorer key={`${siteId}-${reportId}`} sites={sites} reports={communityReports} publicView initialSiteId={siteId} initialReportId={reportId} mineIds={myReportIds} />
+      <MonitoringExplorer key={`${siteId}-${reportId}`} sites={sites} reports={communityReports} initialSiteId={siteId} initialReportId={reportId} mineIds={myReportIds} />
     </div>
   )
 }
