@@ -90,11 +90,13 @@ Core ideas:
 
 The navigation is organised like an ERP, with each area of work in its own module.
 
-### Overview
+### Navigation
 
-| Module | Description |
-|---|---|
-| **Dashboard** | Role-aware summary: KPIs, a map of the sites, the items that need a decision, open tasks, the upcoming schedule (14-day lookahead) and budget health. Coordinators see only their own work and meetings. |
+There is no dashboard and no sidebar. A top bar holds five tabs in the middle, in the order the work happens: **Reports**, **Sites**, **Tasks**, **Budget** and **Team**. The open tab has a pale capsule behind it. A role sees only its tabs: a coordinator sees Sites and Tasks. A small count beside a tab shows what is waiting there and hides at zero (the Sites count shows lakes waiting for a review decision). On phones the tabs move to their own row under the logo.
+
+The Reports tab handles a report without leaving the list. Opening a report shows it in a panel beside the list: photos, details, the place on the lake outline and the review history. Below them, **View satellite comparison** opens the lake's full satellite comparison as a floating page over the list: the before and after images on the left; the dates, the result with **Save to site record**, and **Summary**, **Water area** and **Data quality** tabs on the right; and the site PDF. Closing it returns to the report. Under that button is the review: a note, then **Verify and assign task** (task, field coordinator, deadline and budget, all required) or **Reject** with a reason. A verified report can be given another task, and a rejected one can be reopened. The **Sites** tab shows the lakes as a **Map** or a **List** (Add site is on the list); each lake still opens its full review and satellite comparison pages there.
+
+**Ask AI** (TerraLink Copilot) is a round button in the bottom-right corner of every workspace page. It opens a chat panel (full screen on phones) with three suggested questions, and the conversation stays while moving between pages. The account menu, opened from the avatar, holds Progress reports, My role and access, Reset sample data and Sign out. The project manager starts on Reports; a coordinator starts on **My tasks**, with their next meeting above the board.
 
 ### Monitoring
 
@@ -154,7 +156,7 @@ The public header is deliberately minimal: the logo, **Map**, **Report a problem
 
 The prototype has two roles, both staff: **Project Manager** and **Field Coordinator**. Residents do not need an account; reporting and the public map are open to everyone. There is no role switcher: to use a different role, sign out and sign in again (the account menu says so). The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
 
-Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/constants/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and **My role and access** (account menu or dashboard) lists what you can and cannot do.
+Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/constants/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and **My role and access** (account menu) lists what you can and cannot do.
 
 **What each role is for**
 
@@ -167,18 +169,17 @@ Each role sees only what it needs, and can do only what it is responsible for. T
 
 | Page | Project Manager | Field Coordinator |
 |---|:---:|:---:|
-| Dashboard | Yes | Yes (my work) |
-| Wetland map | Yes | My sites only |
-| Sites register, Site review | Yes | No (read-only record of a site they have a task at) |
-| Satellite comparison | Yes | No |
-| Community reports, Review queue | Yes | No |
+| Sites: Map | Yes | My sites only |
+| Sites: List, Site review | Yes | No (read-only record of a site they have a task at) |
+| Satellite images | Yes | No |
+| Reports (from residents) | Yes | No |
 | Tasks | All | Own only |
 | Schedule and meetings | All | Own only |
-| Budgets | Yes | No |
+| Budget | Yes | No |
 | Expenses | All | Own tasks only |
 | Team | Yes | No |
-| Reports | Yes | No |
-| TerraLink Copilot | Yes | Own tasks, no budget figures |
+| Progress reports (account menu) | Yes | No |
+| Ask AI (corner button) | Yes | Own tasks, no budget figures |
 
 **Actions**
 
@@ -389,7 +390,7 @@ TerraLink is a React single-page application. All analysis (satellite measuremen
 **State management**
 - A single `AppContext` uses `useReducer` to hold sites, review decisions, tasks, meetings, expenses, budgets, team members and notification logs.
 - Workspace state is saved to `localStorage` under `terralink.workspace.v3`, so work is kept across page reloads and screens. When the local data server is running it is also saved to `app/local-data/workspace.json` with a revision number: every action is applied to the newest saved copy and other users' changes are pulled every few seconds, so a manager and a coordinator on different browsers see the same data. Photos are kept in IndexedDB and uploaded to `app/local-data/uploads`.
-- Decisions recorded on a site override that site's sample status. Every module (map, register, review queue, dashboard and reports) reads from the same state.
+- Decisions recorded on a site override that site's sample status. Every module (map, sites list, review queue and reports) reads from the same state.
 
 **Services layer**
 - `services/email.js`: sends through the SMTP endpoint when it is configured, otherwise through EmailJS, with safe failure handling.
@@ -446,12 +447,10 @@ Prototype/
         │   ├── community/     Report form, location picker, report cards and detail
         │   ├── budget/        Allocation and expense forms, planned vs actual chart
         │   ├── communications/ Communication history
-        │   ├── dashboard/     KPI cards, snapshots, schedule, insights
-        │   ├── layout/        Sidebar, top bar, banner, about panel, public layout
+        │   ├── layout/        Top bar, app and public layouts, access panel, restricted page
         │   ├── login/         Landing and sign-in visuals
         │   ├── map/           Wetland map, site panel, shared map explorer
         │   ├── reports/       Report preview and share modal
-        │   ├── schedule/      Calendar, agenda, meeting forms
         │   ├── compare/       Comparison viewer, measured-area summary, data-quality panel
         │   ├── site/          Measured comparison card, decision panel
         │   ├── tasks/         Task board, cards, detail drawer, workflow, evidence, expenses, completion review
@@ -547,7 +546,7 @@ Add the `SMTP_*` variables in Vercel too: the `app/api/email` function reads the
 
 A timed 5 to 7 minute walkthrough is available in [`app/docs/DEMO_SCRIPT.md`](app/docs/DEMO_SCRIPT.md). Recommended path:
 
-1. **Dashboard:** priority site, KPIs and upcoming schedule.
+1. **Sidebar:** sign in as Project Manager and read the counts beside Resident reports, Tasks and Budget: they show what is waiting.
 2. **Public explorer and report form:** open `/explore` while signed out, select Dhanmondi Lake, choose **Report a problem here**, submit a photo report without signing in, and follow it under **My reports**. Watch the AI waste check mark the photo before the report can be sent.
 3. **Community reports:** sign in as Project Manager, check the evidence and verify the report.
 4. **Satellite comparison:** pick a water body and two dates, read the measured water area and its uncertainty, and save it to the site record.

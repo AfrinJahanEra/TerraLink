@@ -57,59 +57,9 @@
   }
 }
 
-.sidebar-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.15) transparent;
-}
-
 .task-column-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgb(148 163 184 / 0.45) transparent;
-}
-
-/* Sidebar rows scale with viewport height so every item fits without scrolling */
-@layer components {
-  .sidebar-group {
-    margin-bottom: 18px;
-  }
-
-  .sidebar-group:last-child {
-    margin-bottom: 0;
-  }
-
-  .sidebar-items {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .sidebar-link {
-    height: 34px;
-  }
-
-  @media (max-height: 900px) {
-    .sidebar-group { margin-bottom: 15px; }
-    .sidebar-items { gap: 6px; }
-    .sidebar-link { height: 31px; }
-  }
-
-  @media (max-height: 800px) {
-    .sidebar-group { margin-bottom: 12px; }
-    .sidebar-items { gap: 5px; }
-    .sidebar-link { height: 28px; }
-  }
-
-  @media (max-height: 720px) {
-    .sidebar-group { margin-bottom: 9px; }
-    .sidebar-items { gap: 4px; }
-    .sidebar-link { height: 26px; }
-  }
-
-  @media (max-height: 640px) {
-    .sidebar-group { margin-bottom: 6px; }
-    .sidebar-items { gap: 3px; }
-    .sidebar-link { height: 23px; }
-  }
 }
 
 .assistant-dot {

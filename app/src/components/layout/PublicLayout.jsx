@@ -1,5 +1,6 @@
 import { FileText, LogOut } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { homePathFor } from '../../constants/roles'
 import { useApp } from '../../hooks/useApp'
 import { cn } from '../../utils/cn'
 import { Logo } from '../brand/Logo'
@@ -39,7 +40,7 @@ export function PublicLayout() {
           <div className="ml-auto flex items-center gap-2">
             {role ? (
               <>
-                {role.staff && <Link to="/dashboard" className="inline-flex h-9 items-center rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Workspace</Link>}
+                {role.staff && <Link to={homePathFor(role.id)} className="inline-flex h-9 items-center rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Workspace</Link>}
                 <span className="hidden items-center gap-2.5 pl-1 md:flex">
                   <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">{initialsOf(role.user.name)}</span>
                   <span className="text-left leading-tight"><span className="block text-xs font-semibold text-white">{role.user.name}</span><span className="block text-[10px] text-brand-100/85">{role.label}</span></span>
