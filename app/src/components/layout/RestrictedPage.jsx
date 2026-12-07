@@ -15,7 +15,7 @@ export function RestrictedPage({ role, pathname }) {
   const yours = getNavigationForRole(role.id).flatMap((group) => group.items)
 
   return (
-    <div className="mx-auto mt-6 max-w-2xl rounded-md border border-slate-200 bg-white p-6 shadow-card sm:p-8">
+    <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
       <span className="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-600"><Lock size={21} /></span>
       <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-950">{page ? `The ${page.label} page is not part of your role` : 'This page is not part of your role'}</h2>
       <p className="mt-2 text-sm leading-6 text-slate-600">

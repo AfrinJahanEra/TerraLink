@@ -37,12 +37,10 @@ function ActionRedirect() {
 
 function ProtectedLayout() {
   const { role } = useApp()
-  if (!role) return <Navigate to="/login" replace />
-  // Users have no staff workspace; they work from the community pages.
-  return role.staff ? <AppLayout /> : <Navigate to={homePathFor(role.id)} replace />
+  return role ? <AppLayout /> : <Navigate to="/login" replace />
 }
 
-/** The community pages belong to users and visitors; signed-in staff stay in their workspace. */
+/** The community pages are open to everyone without an account; signed-in staff stay in their workspace. */
 function UserSideLayout() {
   const { role } = useApp()
   return role?.staff ? <Navigate to={homePathFor(role.id)} replace /> : <PublicLayout />

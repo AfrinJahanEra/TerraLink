@@ -43,7 +43,7 @@ Core ideas:
 - **Every decision becomes accountable work.** Confirmed findings become field tasks with an assignee, priority, due date, estimated cost and activity history.
 - **Costs stay linked.** Each expense is tied to a task and a site, and rolls up into site budgets and programme totals. Over-budget situations are flagged straight away.
 - **Integrations sit where the work happens.** Calendar events and email are actions inside tasks, meetings, budgets and reports. There is no separate integrations or settings page.
-- **Residents can report what they see.** Anyone can explore the public map. To send a photo report for a real Dhaka water body, a person signs in with the **User** role, so every report is tied to an account. Reports start as Pending and a manager verifies or rejects each one with a recorded reason.
+- **Residents can report what they see, without an account.** Anyone can explore the public map and send a photo report for a real Dhaka water body. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
 - **Real outlines on real imagery.** Five Dhaka water bodies are drawn from their OpenStreetMap shorelines on satellite imagery.
 - **Measured change, not invented change.** Pick a water body and two dates. TerraLink finds real Sentinel-2 scenes, measures the water inside the outline on each date, and reports the difference with its uncertainty, or says plainly that the data does not support a measurement.
 - **Verified outcome.** A verified report becomes an assigned task with a deadline, costs that need approval, completion photos, and a manager's decision on whether the problem was resolved.
@@ -54,12 +54,12 @@ Core ideas:
 
 ## 3. Who It Is For
 
-| User | Need |
+| Who | Need |
 |---|---|
 | **Project managers** at environmental NGOs | Review findings, assign and approve work, control budgets, brief stakeholders. They never do the field work they approve |
 | **Field coordinators** | See only their own tasks and the sites they are at, start work, submit completion photos, record field costs |
 | **Programme leads and donors** | Receive clear, sourced and honest progress reports |
-| **Users** (residents and community members) | Explore the monitored water bodies, report a problem with a photo and a map pin, and follow the review status of their own reports |
+| **Residents and community members** (no account) | Explore the monitored water bodies, report a problem with a photo and a map pin, and follow the review status of the reports they sent from their device |
 
 ## 4. End-to-End Workflow
 
@@ -134,16 +134,16 @@ The navigation is organised like an ERP, with each area of work in its own modul
 | **Reports** | Generates a report for a chosen site and date range: key figures, water bodies, decisions, community reports, tasks, cost variance, limitations and sources. **Download PDF** saves it to the device. **Send** opens a list of people (team members plus any extra address); each person has their own Send button, and the email carries a subject, a summary table and the PDF as an attachment. A report briefing can also be scheduled. |
 | **TerraLink Copilot** | Free-text questions in English, Bangla or Banglish, answered from the current workspace state within the role's access, with source chips that show which records were used (section 10). When information is not available it says so instead of guessing. |
 
-### Community pages (open to everyone, reporting needs a User)
+### Community pages (open to everyone, no account needed)
 
-The user header is deliberately minimal: the logo returns to the map, and a signed-in user has My reports and Sign out. Reporting is reached from the buttons on the map and report pages. The public map uses three calm states (stable, needs attention, not enough data) in the theme's teal and grey with one amber, instead of six status colours.
+The public header is deliberately minimal: the logo, **Map**, **Report a problem**, **My reports** once this device has sent a report, and **Staff log in**. The public map uses three calm states (stable, needs attention, not enough data) in the theme's teal and grey with one amber, instead of six status colours.
 
 | Page | Description |
 |---|---|
-| **Monitoring map** (`/explore`) | One-screen satellite map with a side list in two tabs, water bodies and reports. Header tiles show water bodies, open, verified and resolved reports. Users also see a shortcut to their own reports. |
-| **Water body page** (`/explore/:id`) | Outline on satellite imagery, key facts, the saved measurement if there is one, and the community reports for that water body. |
-| **Report a problem** (`/report`) | User-only form laid out as numbered cards: photo evidence, what happened, and a large location map with a water-body selector and a live pin readout. Includes a short guide and the user's recent reports. |
-| **My reports** (`/my-reports`) | Counts by status, filters, a progress tracker for each report (Submitted, Under review, Verified, Action taken, Resolved), the reviewer's reasons, and the action taken. |
+| **Monitoring map** (`/explore`) | One-screen satellite map with a side list in two tabs, water bodies and reports. Header tiles show water bodies, open, verified and resolved reports. A visitor who has sent reports from this device also sees a shortcut to them. |
+| **Water body page** (`/explore/:id`) | The status in one plain sentence (plus the saved measurement, in words, if there is one), the outline on satellite imagery, and the problems reported there with what is happening on each. |
+| **Report a problem** (`/report`) | Open to everyone. Two columns that fit one screen: on the left the form (photos, type of problem, date, what was seen, optional name and phone or email), on the right a lake picker and a large map for the pin. Required fields carry a red star; pressing **Send report** with one empty marks it in red with "This field is required." and scrolls to the first one. After sending, the person sees their report number and a link to follow it. |
+| **My reports** (`/my-reports`) | The reports sent from this device (remembered by the browser). Counts by status, filters, a progress tracker for each report (Submitted, Under review, Verified, Action taken, Resolved), the reviewer's reasons, and the action taken. |
 
 ### Administration
 
@@ -152,7 +152,7 @@ The user header is deliberately minimal: the logo returns to the map, and a sign
 
 ## 6. Roles and Permissions
 
-The prototype has two staff roles and a **User** role for the community. There is no role switcher: to use a different role, sign out and sign in again (the account menu says so). The sign-in and register screens show what the chosen role can do, fill in demo details for it, validate the fields, and keep a `next` link so a visitor returns to the page they came from. The User role has no staff workspace and lands on the community pages.
+The prototype has two roles, both staff: **Project Manager** and **Field Coordinator**. Residents do not need an account; reporting and the public map are open to everyone. There is no role switcher: to use a different role, sign out and sign in again (the account menu says so). The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
 
 Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/constants/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and **My role and access** (account menu or dashboard) lists what you can and cannot do.
 
@@ -201,27 +201,27 @@ Each role sees only what it needs, and can do only what it is responsible for. T
 | Generate and share a programme report | Yes | No |
 | Reset the demo data (account menu) | Yes | No |
 
-Sample users: Nusrat Jahan (Project Manager), Rahim Uddin (Field Coordinator), Karim Hossain (User).
+Sample users: Nusrat Jahan (Project Manager), Rahim Uddin (Field Coordinator).
 
-**The User role.** Users cannot open any staff page; those routes send them to the community map. Section 7 describes what a User can do.
+**Residents.** A visitor without an account cannot open any staff page; those routes send them to log in. Section 7 describes what a resident can do.
 
-## 7. The User (Community) Experience
+## 7. The Community Experience (no account)
 
-The **User** role is for residents and community members. It has no staff workspace: a User lands on the community pages, can see only public information, and can submit and follow their own reports.
+Residents and community members use TerraLink without an account. They see only public information, and can send reports and follow the ones sent from their device.
 
 **Journey**
 
 1. **Explore.** `/explore` and `/explore/:siteId` are open to everyone, signed in or not. They show the five monitored Dhaka water bodies on satellite imagery with a calm three-state status (stable, needs attention, not enough data), the saved water-area measurement when there is one, and the public list of reports.
-2. **Sign in as a User.** A signed-out visitor who opens **Report a problem** is sent to log in or register as a User and returns to the form afterwards. Staff roles see an explanation instead of the form, because staff review reports and do not submit them.
-3. **Report a problem** (`/report`). One page of numbered cards:
+2. **Report a problem** (`/report`). One screen, form on the left and map on the right:
    - **Photo evidence:** up to 3 photos (JPG, PNG or WebP, 10 MB each). Each photo is scanned by the AI waste check as soon as it is added (see section 8). The report can only be submitted once at least one photo shows waste; otherwise the form asks for a closer photo of the waste.
    - **Details:** type of problem, the date it was seen (not in the future), and a short description.
    - **Location:** a map with a water-body selector and a pin. **Use my location** fills it from the device. A pin outside every outline is saved as a location-based report.
-4. **Follow it** (`/my-reports`). Counts by status, filters, and a progress tracker for each report: Submitted, Under review, Verified, Action taken, Resolved. The reviewer's reasons and the action taken are shown.
+   - **Your details (optional):** a name and a phone number or email, seen only by reviewers. A report without them is shown to reviewers as Anonymous.
+3. **Follow it** (`/my-reports`). The browser remembers the reports it sent, so this works without an account, on the same device. Counts by status, filters, and a progress tracker for each report: Submitted, Under review, Verified, Action taken, Resolved. The reviewer's reasons and the action taken are shown.
 
-**What a report stores:** the photos, the AI-marked copies of the photos, the AI summary and its PDF, the pin, the date, the description and the reporter's name and email from the account. Reviewers see the reporter; the public map shows only "Reporter".
+**What a report stores:** the photos, the AI-marked copies of the photos, the AI summary and its PDF, the pin, the date, the description, and the reporter's name and contact if they gave them. Reviewers see the reporter; the public map shows only "Reporter".
 
-**Privacy and limits.** A User cannot open any staff page; those routes send them to the community map. Reports start as **Pending**. A manager verifies or rejects each one with a recorded reason, and a rejected report is hidden from the public map but kept in the Community reports queue. A verified report becomes a field task, and the report is marked **Resolved** only when the manager completes that task with the outcome Resolved.
+**Privacy and limits.** Without an account, nobody can open a staff page; those routes send them to log in. Signed-in staff review reports and do not submit them. Reports start as **Pending**. A manager verifies or rejects each one with a recorded reason, and a rejected report is hidden from the public map but kept in the Community reports queue. A verified report becomes a field task, and the report is marked **Resolved** only when the manager completes that task with the outcome Resolved.
 
 ## 8. AI Photo Checks
 
@@ -229,7 +229,7 @@ TerraLink uses AI on photos in two places. They use different techniques, and th
 
 ### 8.1 Waste check on community report photos
 
-When a User adds a photo to a report, the **AI waste detection** window scans it and returns:
+When a resident adds a photo to a report, the **AI waste detection** window scans it and returns:
 
 - green boxes drawn on the areas that look like waste, each with a label and a confidence;
 - a waste type (for example plastic and packaging, mixed household garbage, construction debris);
@@ -278,7 +278,7 @@ Selecting a hotspot opens an **evidence chain** of three images, each with its r
 |---|---|---|
 | **1. Where** | Sentinel-2 crop at 5× zoom, sharpened, with the spot marked | Copernicus Sentinel-2, 10 m |
 | **2. Closer** | Aerial photo of the same spot with the report radius marked, plus the capture date and sensor | Esri World Imagery, about 0.3 to 0.6 m |
-| **3. What** | The AI-marked ground photo from the report | The User's photo and the waste check in section 8.1 |
+| **3. What** | The AI-marked ground photo from the report | The resident's photo and the waste check in section 8.1 |
 
 The **Site report PDF** collects the satellite images, the measurement, the hotspots and a plain-language summary. Aerial imagery is a mosaic, so its date is often older than the Sentinel-2 scene; the card says when an aerial photo was taken before the report.
 
@@ -548,7 +548,7 @@ Add the `SMTP_*` variables in Vercel too: the `app/api/email` function reads the
 A timed 5 to 7 minute walkthrough is available in [`app/docs/DEMO_SCRIPT.md`](app/docs/DEMO_SCRIPT.md). Recommended path:
 
 1. **Dashboard:** priority site, KPIs and upcoming schedule.
-2. **Public explorer and report form:** open `/explore` while signed out, select Dhanmondi Lake, choose **Report a problem here**, sign in as a User, then submit a photo report and follow it under **My reports**. Watch the AI waste check mark the photo before the report can be sent.
+2. **Public explorer and report form:** open `/explore` while signed out, select Dhanmondi Lake, choose **Report a problem here**, submit a photo report without signing in, and follow it under **My reports**. Watch the AI waste check mark the photo before the report can be sent.
 3. **Community reports:** sign in as Project Manager, check the evidence and verify the report.
 4. **Satellite comparison:** pick a water body and two dates, read the measured water area and its uncertainty, and save it to the site record.
 5. **Tasks:** from the verified report, create a task, assign it, and set the estimated cost.

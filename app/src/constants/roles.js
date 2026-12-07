@@ -1,4 +1,4 @@
-import { ClipboardCheck, ShieldCheck, UserRound } from 'lucide-react'
+import { ClipboardCheck, ShieldCheck } from 'lucide-react'
 
 export const ROLES = {
   manager: {
@@ -28,26 +28,13 @@ export const ROLES = {
     ],
     user: { name: 'Rahim Uddin', email: 'coordinator@terralink.demo' },
   },
-  user: {
-    id: 'user',
-    label: 'User',
-    description: 'Explore the water bodies and report problems with photos.',
-    icon: UserRound,
-    staff: false,
-    capabilities: [
-      'Explore monitored water bodies on the map',
-      'Submit photo reports with a location',
-      'Follow the review status of your reports',
-    ],
-    user: { name: 'Karim Hossain', email: 'user@terralink.demo' },
-  },
 }
 
 export const ROLE_LIST = Object.values(ROLES)
 
-/** Where a signed-in role lands: staff use the workspace, users use the community pages. */
-export function homePathFor(roleId) {
-  return ROLES[roleId]?.staff === false ? '/explore' : '/dashboard'
+/** Where a signed-in role lands. Every account is staff, so it is always the workspace. */
+export function homePathFor() {
+  return '/dashboard'
 }
 
 /** Accepts only in-app paths so a `next` query parameter cannot send someone to another site. */

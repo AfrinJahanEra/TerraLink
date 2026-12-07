@@ -1,98 +1,169 @@
-import { Camera, User } from 'lucide-react'
+import { Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '../assets/bangladesh-wetland-hero.png'
 import pondAfter from '../assets/pond-a-after.png'
 import { Logo } from '../components/brand/Logo'
-import { LANDING_FEATURES } from '../data/landingFeatures'
+import { FeatureShowcase } from '../components/login/FeatureShowcase'
+import { Reveal } from '../components/ui/Reveal'
+import { dashboardSites } from '../data/dashboard'
+
+const OrbitScene = lazy(() =>
+  import('../components/login/OrbitScene').then((module) => ({ default: module.OrbitScene })),
+)
 
 const FOOTER_MODULES = ['Wetland map and community photo reports', 'Satellite comparison and sites register', 'Tasks, schedule and budget', 'Reports and TerraLink Copilot']
+const HERO_SATELLITE = dashboardSites.find((site) => site.id === 'hatirjheel')?.image ?? pondAfter
 
 export function LandingPage() {
+  const [scrollY, setScrollY] = useState(0)
+
+  useEffect(() => {
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => setScrollY(window.scrollY))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  const photoShift = Math.min(scrollY * 0.12, 72)
+  const heroOpacity = Math.max(1 - scrollY / 760, 0.35)
+
   return (
     <main className="min-h-screen bg-white">
       {/* Hero: real wetland imagery with production-style content overlay */}
-      <section className="grid min-h-svh bg-slate-50 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col px-6 py-6 sm:px-12 lg:px-16">
-          <div className="flex items-center justify-between">
-            <Link to="/" aria-label="TerraLink home"><Logo /></Link>
-            <Link to="/login" className="inline-flex h-10 items-center px-2 text-[14px] font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline">Staff log in</Link>
-          </div>
-
-          <div className="flex flex-1 flex-col justify-center py-12">
-            <p className="font-mono text-[12.5px] text-slate-500">Dhaka · 5 water bodies · Sentinel-2 every 5 days</p>
-            <h1 className="mt-3 max-w-xl font-serif text-[44px] font-medium leading-[1.05] tracking-tight text-slate-900 sm:text-[56px]">
-              Turn wetland observations into accountable action.
-            </h1>
-            <p className="mt-5 max-w-lg text-[17px] leading-7 text-slate-600">
-              Residents send a photo. Reviewers check the satellite record. Field teams fix it and log the cost, all in one place.
-            </p>
-
-            <div className="mt-9 max-w-lg">
-              <Link to="/report" className="flex h-14 items-center justify-between bg-brand-600 px-5 text-[16px] font-semibold text-white transition hover:bg-brand-700">
-                <span className="flex items-center gap-3"><Camera size={18} aria-hidden="true" />I saw a problem</span>
-                <span className="text-[13px] font-normal text-white/85">Takes about a minute</span>
-              </Link>
-              <Link to="/explore" className="mt-3 flex h-14 items-center justify-between border border-slate-300 px-5 text-[16px] font-semibold text-slate-900 transition hover:border-slate-900">
-                <span>I want to look</span>
-                <span className="text-[13px] font-normal text-slate-600">Open the map, no account</span>
-              </Link>
-              <Link to="/login" className="mt-3 flex h-12 items-center justify-between border-t border-slate-300 px-1 text-[15px] font-semibold text-slate-800 transition hover:text-brand-700">
-                <span>I run field work</span>
-                <span className="text-[13px] font-normal text-slate-600">Log in</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative hidden min-h-[480px] overflow-hidden bg-slate-200 lg:block">
+      <section className="relative flex min-h-svh flex-col overflow-hidden bg-brand-950 text-white">
+        <div
+          className="absolute -inset-y-10 left-0 h-[calc(100%+5rem)] w-full overflow-hidden will-change-transform"
+          style={{ transform: `translateY(${photoShift}px)` }}
+        >
           <img
             src={bangladeshWetlandHero}
             alt="Aerial view of a Bangladesh wetland, rice fields and rural settlements"
-            className="absolute inset-0 size-full object-cover object-center"
+            className="hero-wetland-image size-full object-cover object-center"
             fetchPriority="high"
             onError={(event) => {
               event.currentTarget.src = pondAfter
             }}
           />
         </div>
-      </section>
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,25,27,0.92)_0%,rgba(4,25,27,0.74)_43%,rgba(4,25,27,0.2)_74%,rgba(4,25,27,0.34)_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,25,27,0.56)_0%,transparent_28%,transparent_70%,rgba(4,25,27,0.48)_100%)]" />
 
-      {/* How it works: one calm section, no motion */}
-      <section id="how" className="border-t border-slate-200 bg-slate-50">
-        <div className="mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 sm:px-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:px-16">
-          <div>
-            <h2 className="font-serif text-[34px] font-medium leading-tight tracking-tight text-slate-900">The satellite flags it. A person decides.</h2>
-            <p className="mt-4 max-w-md text-[16px] leading-7 text-slate-600">
-              A satellite comparison or a photo from a resident becomes a reviewed decision, an assigned field visit and a documented cost.
-            </p>
-            <p className="mt-5 font-mono text-[12.5px] leading-6 text-slate-500">Sentinel-2 · 10 m pixels · dated scenes<br />A signal to investigate, not proof</p>
+        <Reveal className="relative z-10 flex items-center justify-between px-5 pt-6 sm:px-10 lg:px-16">
+          <Link to="/" aria-label="TerraLink home"><Logo inverse /></Link>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/login"
+              className="inline-flex h-10 items-center rounded-full border border-white/25 px-4 text-sm font-semibold text-white transition hover:bg-white/10"
+            >
+              Staff log in
+            </Link>
           </div>
-          <ol className="border-t border-slate-900">
-            {['A resident sends a photo, or the satellite shows a change', 'A reviewer checks the evidence and records a decision', 'A field coordinator gets a task, does the work and sends proof', 'The manager approves it and the cost lands in the ledger'].map((step, index) => (
-              <li key={step} className="flex gap-4 border-b border-slate-200 py-4">
-                <span className="w-5 font-mono text-[12.5px] text-slate-500">{index + 1}</span>
-                <span className="text-[16px] font-semibold text-slate-900">{step}</span>
-              </li>
-            ))}
-          </ol>
+        </Reveal>
+
+        <div
+          className="relative z-10 mx-auto flex w-full max-w-[1640px] flex-1 flex-col justify-center px-10 py-20 sm:px-16 lg:px-20"
+          style={{ opacity: heroOpacity }}
+        >
+          <Reveal>
+            <h1 className="max-w-3xl text-4xl font-bold leading-[1.06] tracking-[-0.04em] text-white drop-shadow-sm sm:text-5xl lg:text-[3.75rem]">
+              Turn wetland observations into accountable action.
+            </h1>
+          </Reveal>
+          <Reveal delay={120}>
+            <p className="mt-6 max-w-xl text-[15px] leading-7 text-white/78 sm:text-base">
+              See a problem at a pond or lake? Send a photo.
+            </p>
+          </Reveal>
+          <Reveal delay={240}>
+            <div className="mt-9 flex flex-wrap items-center gap-4">
+              <Link
+                to="/report"
+                className="inline-flex h-12 items-center gap-2 rounded-lg bg-white px-7 text-[15px] font-semibold text-brand-950 shadow-lg shadow-black/25 transition hover:bg-brand-50"
+              >
+                <Camera size={17} /> Report a problem
+              </Link>
+              <Link
+                to="/explore"
+                className="inline-flex h-12 items-center rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
+              >
+                Explore the map
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+
+        <a
+          href="#satellite"
+          aria-label="Scroll down to see how it works"
+          className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center text-xs text-white/60 transition hover:text-white"
+        >
+          How it works <ChevronDown size={18} />
+        </a>
+      </section>
+
+      {/* Satellite monitoring story: the only white section between hero and workspace */}
+      <section id="satellite" className="relative overflow-hidden bg-white md:min-h-[700px]">
+        <div className="pointer-events-none absolute -left-28 top-1/2 hidden h-[640px] w-[640px] -translate-y-1/2 md:block">
+          <Suspense fallback={null}>
+            <OrbitScene />
+          </Suspense>
+        </div>
+
+        <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-20 px-10 py-28 sm:px-16 md:min-h-[700px] md:flex-row md:gap-16 md:py-24 lg:px-20">
+          <Reveal className="relative shrink-0">
+            <div className="relative size-52 md:size-60">
+              <span aria-hidden="true" className="absolute -left-3 -top-3 size-7 rounded-tl-xl border-l-2 border-t-2 border-brand-300" />
+              <span aria-hidden="true" className="absolute -right-3 -top-3 size-7 rounded-tr-xl border-r-2 border-t-2 border-brand-300" />
+              <span aria-hidden="true" className="absolute -bottom-3 -left-3 size-7 rounded-bl-xl border-b-2 border-l-2 border-brand-300" />
+              <span aria-hidden="true" className="absolute -bottom-3 -right-3 size-7 rounded-br-xl border-b-2 border-r-2 border-brand-300" />
+              <div aria-hidden="true" className="absolute -inset-5 animate-[spin-slow_44s_linear_infinite] rounded-full border border-dashed border-slate-200" />
+              <div className="absolute inset-0 rounded-full border border-cyan-200/80" />
+              <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full animate-[spin-slow_28s_linear_infinite]">
+                <circle cx="50" cy="50" r="48.5" fill="none" stroke="rgba(6,182,212,0.9)" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="230 775" />
+              </svg>
+              <div className="absolute inset-0 animate-[spin-slow_16s_linear_infinite_reverse]">
+                <span className="absolute left-1/2 top-0 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.9)]" />
+              </div>
+              <div className="absolute inset-[7px] overflow-hidden rounded-full">
+                <div aria-hidden="true" className="absolute inset-0 animate-[spin-slow_7s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,rgba(34,211,238,0.30)_55deg,transparent_100deg)]" />
+              </div>
+              <img src={HERO_SATELLITE} alt="Satellite view of Hatirjheel Lake in Dhaka" className="absolute inset-[7px] size-[calc(100%-14px)] rounded-full object-cover" onError={(event) => { event.currentTarget.src = pondAfter }} />
+              <div className="absolute -bottom-8 -right-4 z-10 w-48 rounded-xl border border-slate-200 bg-white p-3.5 shadow-pop md:-right-8">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                  <span className="size-1.5 animate-pulse rounded-full bg-amber-500" /> Flagged for human review
+                </p>
+                <p className="mt-1 text-[10px] text-slate-400">A signal to investigate, not proof</p>
+              </div>
+            </div>
+          </Reveal>
+
+          <Reveal delay={140} className="max-w-xl">
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><span className="size-1.5 rounded-full bg-cyan-500" /> Satellite view · Hatirjheel Lake, Dhaka</p>
+            <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Orbit watches the water. The team acts on it.</h2>
+            <p className="mt-3 text-[15px] leading-7 text-slate-500">
+              A satellite comparison or a photo from a resident becomes a reviewed decision, an assigned field visit and a documented cost — in one workspace.
+            </p>
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+              <span>23.8° N, 90.4° E · Dhaka</span>
+              <span>Sentinel-2 · 10 m resolution</span>
+              <span>Dated Sentinel-2 scenes</span>
+            </p>
+            <p className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
+              <Waves size={16} className="text-slate-400" /> <span>Report or signal → Review → Task → Cost → Report</span>
+            </p>
+          </Reveal>
         </div>
       </section>
 
-      {/* What is inside: a plain list */}
-      <section id="features" className="border-t border-slate-200 bg-white">
-        <div className="mx-auto w-full max-w-6xl px-6 py-20 sm:px-12 lg:px-16">
-          <h2 className="font-serif text-[34px] font-medium leading-tight tracking-tight text-slate-900">What is inside</h2>
-          <dl className="mt-8 grid border-t border-slate-900 md:grid-cols-2 md:gap-x-12">
-            {LANDING_FEATURES.map((feature) => (
-              <div key={feature.id} className="border-b border-slate-200 py-5">
-                <dt className="font-mono text-[12px] text-slate-500">{feature.eyebrow}</dt>
-                <dd className="mt-1 text-[17px] font-semibold text-slate-900">{feature.title}</dd>
-                <dd className="mt-1 text-[14px] leading-6 text-slate-600">{feature.description}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
+      {/* Features, shown one by one */}
+      <FeatureShowcase />
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white text-slate-800">
@@ -115,6 +186,8 @@ export function LandingPage() {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Developer</p>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
               <li className="flex items-center gap-2.5"><User size={15} className="shrink-0 text-slate-400" /> Afrin Jahan Era</li>
+              <li className="flex items-center gap-2.5"><Mail size={15} className="shrink-0 text-slate-400" /> afrinera@iut-dhaka.edu</li>
+              <li className="flex items-center gap-2.5"><Phone size={15} className="shrink-0 text-slate-400" /> 01308453214</li>
             </ul>
           </div>
         </div>

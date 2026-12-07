@@ -15,7 +15,7 @@ export function PlannedActualChart({ rows }) {
   const data = rows.map((row) => ({ ...row, shortName: row.name.length > 16 ? `${row.name.slice(0, 14)}…` : row.name }))
 
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
       <div><h2 className="text-sm font-semibold text-slate-900">Planned versus actual</h2><p className="mt-0.5 text-xs text-slate-400">Live comparison from current allocations and recorded costs</p></div>
       <div className="mt-5 h-80" aria-label="Bar chart comparing planned and actual costs">
         <ResponsiveContainer width="100%" height="100%">

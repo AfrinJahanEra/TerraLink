@@ -4,7 +4,7 @@ import { PHOTO_RULES } from '../../constants/reports'
 import { cn } from '../../utils/cn'
 
 /** Chooses up to `max` images and previews them. `photos` are `{ file, url }`; the owner decides when to store them. */
-export function PhotoPicker({ photos, onChange, max = PHOTO_RULES.maxFiles, error, hint = 'JPG, PNG or WebP, up to 10 MB each', camera = false }) {
+export function PhotoPicker({ photos, onChange, max = PHOTO_RULES.maxFiles, error, hint = 'JPG, PNG or WebP, up to 10 MB each' }) {
   const [problem, setProblem] = useState('')
   const input = useRef(null)
   const urls = useRef(new Set())
@@ -53,13 +53,13 @@ export function PhotoPicker({ photos, onChange, max = PHOTO_RULES.maxFiles, erro
         {photos.length < max && (
           <label className={cn('flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed bg-slate-50 text-center text-slate-500 transition hover:border-brand-400 hover:bg-white', shown ? 'border-rose-300' : 'border-slate-300')}>
             <Camera size={20} />
-            <span className="px-2 text-[12px] font-semibold">Take or choose a photo</span>
-            <input ref={input} type="file" accept={PHOTO_RULES.types.join(',')} multiple capture={camera ? 'environment' : undefined} className="sr-only" onChange={(event) => add(event.target.files)} />
+            <span className="px-2 text-[11px] font-semibold">Take or choose a photo</span>
+            <input ref={input} type="file" accept={PHOTO_RULES.types.join(',')} multiple className="sr-only" onChange={(event) => add(event.target.files)} />
           </label>
         )}
       </div>
-      <p className="mt-2 text-[12px] text-slate-400">{hint}</p>
-      {shown && <p role="alert" className="mt-1.5 text-[12px] font-medium text-rose-600">{shown}</p>}
+      <p className="mt-2 text-[11px] text-slate-400">{hint}</p>
+      {shown && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{shown}</p>}
     </div>
   )
 }

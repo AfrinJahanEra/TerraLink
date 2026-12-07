@@ -117,7 +117,7 @@ export function ReportPage() {
         )}
       />
 
-      <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
         <div className="grid gap-4 lg:grid-cols-[minmax(180px,1fr)_minmax(150px,0.65fr)_minmax(150px,0.65fr)_auto] lg:items-end">
           <label><span className="text-xs font-semibold text-slate-700">Site scope</span><select value={siteId} onChange={(event) => setSiteId(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400"><option value="all">All monitored sites</option>{sites.map((site) => <option key={site.id} value={site.id}>{site.name} · {site.location}</option>)}</select></label>
           <label><span className="text-xs font-semibold text-slate-700">From</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /></label>
@@ -127,7 +127,7 @@ export function ReportPage() {
       </section>
 
       {currentReport ? <ReportPreview report={currentReport} /> : (
-        <section className="grid min-h-[360px] place-items-center rounded-md border border-dashed border-slate-300 bg-white px-6 text-center"><div><FileText size={30} className="mx-auto text-slate-400" /><h2 className="mt-4 text-sm font-semibold text-slate-800">Build a current-state report</h2><p className="mx-auto mt-1 max-w-md text-xs leading-5 text-slate-500">Choose a site and reporting period, then generate the report. You can then download it as a PDF or email it to your team.</p></div></section>
+        <section className="grid min-h-[360px] place-items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 text-center"><div><FileText size={30} className="mx-auto text-slate-400" /><h2 className="mt-4 text-sm font-semibold text-slate-800">Build a current-state report</h2><p className="mx-auto mt-1 max-w-md text-xs leading-5 text-slate-500">Choose a site and reporting period, then generate the report. You can then download it as a PDF or email it to your team.</p></div></section>
       )}
 
       <ShareReportModal

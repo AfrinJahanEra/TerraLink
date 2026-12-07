@@ -38,7 +38,7 @@ export function MapPage() {
         canOpenQueue={can('community.view')}
       />
 
-      <p className="text-[12px] leading-5 text-slate-400">Satellite tiles: Esri World Imagery and its data partners. Street tiles and water-body outlines: OpenStreetMap contributors (ODbL). Site classifications are sample data; water-area change has not been measured.</p>
+      <p className="text-[10px] leading-5 text-slate-400">Satellite tiles: Esri World Imagery and its data partners. Street tiles and water-body outlines: OpenStreetMap contributors (ODbL). Site classifications are sample data; water-area change has not been measured.</p>
     </div>
   )
 }

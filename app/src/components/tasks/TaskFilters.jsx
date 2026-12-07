@@ -68,7 +68,7 @@ export function TaskQuickViews({ value, counts, onChange, children }) {
             className={cn('-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-xs font-medium transition-colors', active ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800')}
           >
             {view.label}
-            <span className={cn('tabular-nums text-[12px]', view.id === 'overdue' && count > 0 ? 'text-rose-600' : 'text-slate-400')}>{count}</span>
+            <span className={cn('tabular-nums text-[10px]', view.id === 'overdue' && count > 0 ? 'text-rose-600' : 'text-slate-400')}>{count}</span>
           </button>
         )
       })}

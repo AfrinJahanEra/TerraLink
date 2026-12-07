@@ -29,12 +29,12 @@ export function ReportCard({ report, siteName, active = false, onSelect }) {
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-slate-800">{category.label}</span>
-          <Badge tone={status.tone} className="px-2 py-0.5 text-[12px]">{status.label}</Badge>
-          {report.resolved && <Badge tone="brandDeep" className="px-2 py-0.5 text-[12px]">Resolved</Badge>}
-          {report.aiAnalysis?.hasWaste && <span className="rounded-full bg-green-500 px-2 py-0.5 text-[12px] font-semibold text-white">AI: waste {Math.round(report.aiAnalysis.confidence * 100)}%</span>}
+          <Badge tone={status.tone} className="px-2 py-0.5 text-[10px]">{status.label}</Badge>
+          {report.resolved && <Badge tone="brandDeep" className="px-2 py-0.5 text-[10px]">Resolved</Badge>}
+          {report.aiAnalysis?.hasWaste && <span className="rounded-full bg-green-500 px-2 py-0.5 text-[10px] font-semibold text-white">AI: waste {Math.round(report.aiAnalysis.confidence * 100)}%</span>}
         </span>
-        <span className="mt-1 line-clamp-2 block text-[12px] leading-5 text-slate-500">{report.description}</span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-400">
+        <span className="mt-1 line-clamp-2 block text-[11px] leading-5 text-slate-500">{report.description}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
           <span className="font-semibold text-slate-500">{report.id}</span>
           <span className="inline-flex items-center gap-1"><MapPin size={11} />{siteName ?? 'Other location'}</span>
           <span className="inline-flex items-center gap-1"><CalendarDays size={11} />{formatShortDate(report.observedAt)}</span>

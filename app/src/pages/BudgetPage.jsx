@@ -27,28 +27,28 @@ const ledgerInput = 'h-9 rounded-lg border border-slate-200 bg-white px-3 text-x
 /** Lakes whose work was assigned after a verified community report or a manager's site review. */
 function VerifiedWork({ rows }) {
   return (
-    <section className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 px-5 py-3.5">
         <BadgeCheck size={16} className="text-brand-700" />
         <h2 className="text-sm font-semibold text-slate-900">Verified work by lake</h2>
-        <p className="text-[12px] text-slate-500">Tasks assigned after a verified community report or a site review, and what they cost against each lake's allocation.</p>
+        <p className="text-[11px] text-slate-500">Tasks assigned after a verified community report or a site review, and what they cost against each lake's allocation.</p>
       </header>
       {rows.length ? (
         <div className="divide-y divide-slate-100">
           {rows.map((row) => (
             <div key={row.site.id} className="px-5 py-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <div><Link to={`/sites/${row.site.id}`} className="text-[13px] font-semibold text-slate-900 hover:text-brand-800">{row.site.name}</Link><span className="ml-2 text-[12px] text-slate-400">{row.site.location} · {row.jobs.length} verified {row.jobs.length === 1 ? 'job' : 'jobs'}</span></div>
-                <p className="text-[12px] tabular-nums text-slate-500">Budget given <strong className="font-semibold text-slate-800">{formatBdt(row.estimated)}</strong> · Spent <strong className="font-semibold text-slate-800">{formatBdt(row.actual)}</strong>{row.pending > 0 && <> · Awaiting approval <strong className="font-semibold text-slate-800">{formatBdt(row.pending)}</strong></>} · of {formatBdt(row.planned)} allocated</p>
+                <div><Link to={`/sites/${row.site.id}`} className="text-[13px] font-semibold text-slate-900 hover:text-brand-800">{row.site.name}</Link><span className="ml-2 text-[11px] text-slate-400">{row.site.location} · {row.jobs.length} verified {row.jobs.length === 1 ? 'job' : 'jobs'}</span></div>
+                <p className="text-[11px] tabular-nums text-slate-500">Budget given <strong className="font-semibold text-slate-800">{formatBdt(row.estimated)}</strong> · Spent <strong className="font-semibold text-slate-800">{formatBdt(row.actual)}</strong>{row.pending > 0 && <> · Awaiting approval <strong className="font-semibold text-slate-800">{formatBdt(row.pending)}</strong></>} · of {formatBdt(row.planned)} allocated</p>
               </div>
               <div className="mt-2.5 overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-xs">
-                  <thead className="text-[12px] uppercase tracking-wider text-slate-400"><tr><th className="py-1.5 pr-3 font-semibold">Task</th><th className="py-1.5 pr-3 font-semibold">Verified by</th><th className="py-1.5 pr-3 font-semibold">Assigned to</th><th className="py-1.5 pr-3 font-semibold">Status</th><th className="py-1.5 pr-3 text-right font-semibold">Budget</th><th className="py-1.5 text-right font-semibold">Spent</th></tr></thead>
+                  <thead className="text-[10px] uppercase tracking-wider text-slate-400"><tr><th className="py-1.5 pr-3 font-semibold">Task</th><th className="py-1.5 pr-3 font-semibold">Verified by</th><th className="py-1.5 pr-3 font-semibold">Assigned to</th><th className="py-1.5 pr-3 font-semibold">Status</th><th className="py-1.5 pr-3 text-right font-semibold">Budget</th><th className="py-1.5 text-right font-semibold">Spent</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {row.jobs.map(({ task, origin }) => (
                       <tr key={task.id}>
-                        <td className="py-2 pr-3"><Link to={`/tasks?task=${task.id}`} className="font-semibold text-slate-800 hover:text-brand-800">{task.id}</Link><span className="mt-0.5 block max-w-[280px] truncate text-[12px] text-slate-500">{task.title}</span></td>
-                        <td className="py-2 pr-3 text-slate-600">{origin.label}<span className="block text-[12px] text-slate-400">{[origin.by, origin.at && formatReportDate(origin.at)].filter(Boolean).join(' · ')}</span></td>
+                        <td className="py-2 pr-3"><Link to={`/tasks?task=${task.id}`} className="font-semibold text-slate-800 hover:text-brand-800">{task.id}</Link><span className="mt-0.5 block max-w-[280px] truncate text-[10.5px] text-slate-500">{task.title}</span></td>
+                        <td className="py-2 pr-3 text-slate-600">{origin.label}<span className="block text-[10.5px] text-slate-400">{[origin.by, origin.at && formatReportDate(origin.at)].filter(Boolean).join(' · ')}</span></td>
                         <td className="py-2 pr-3 text-slate-600">{task.assignee}</td>
                         <td className="py-2 pr-3"><Badge tone={TASK_STATUS[task.status]?.tone}>{TASK_STATUS[task.status]?.label}</Badge></td>
                         <td className="py-2 pr-3 text-right tabular-nums text-slate-600">{formatBdt(taskBudget(task))}</td>
@@ -68,12 +68,12 @@ function VerifiedWork({ rows }) {
 
 function BudgetRows({ rows, groupBy, canPlan, onEdit }) {
   return (
-    <section className="overflow-x-auto rounded-md border border-slate-200 bg-white shadow-card">
-      <div className="grid min-w-[480px] grid-cols-[minmax(0,1fr)_84px_84px_84px_32px] gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400"><span>{groupBy === 'site' ? 'Site' : 'Task'}</span><span className="text-right">Planned</span><span className="text-right">Actual</span><span className="text-right">Remaining</span><span /></div>
+    <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-card">
+      <div className="grid min-w-[480px] grid-cols-[minmax(0,1fr)_84px_84px_84px_32px] gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400"><span>{groupBy === 'site' ? 'Site' : 'Task'}</span><span className="text-right">Planned</span><span className="text-right">Actual</span><span className="text-right">Remaining</span><span /></div>
       <div className="divide-y divide-slate-100">
         {rows.map((row) => (
           <div key={row.id} className={cn('grid min-w-[620px] grid-cols-[minmax(0,1fr)_110px_110px_110px_36px] items-center gap-3 px-5 py-3.5 text-xs', row.overBudget && 'bg-slate-50')}>
-            <div className="min-w-0"><p className="truncate font-semibold text-slate-800">{row.name}</p><p className="mt-0.5 truncate text-[12px] text-slate-400">{row.location}{groupBy === 'site' ? ` · ${row.taskCount} linked tasks${row.verifiedCount ? ` · ${row.verifiedCount} verified` : ''}` : ''}</p></div>
+            <div className="min-w-0"><p className="truncate font-semibold text-slate-800">{row.name}</p><p className="mt-0.5 truncate text-[10px] text-slate-400">{row.location}{groupBy === 'site' ? ` · ${row.taskCount} linked tasks${row.verifiedCount ? ` · ${row.verifiedCount} verified` : ''}` : ''}</p></div>
             <span className="text-right text-slate-600">{formatBdt(row.planned)}</span>
             <span className={cn('text-right font-semibold', row.overBudget ? 'text-amber-700' : 'text-slate-700')}>{formatBdt(row.actual)}</span>
             <span className={cn('text-right font-semibold', row.remaining < 0 ? 'text-amber-700' : 'text-slate-700')}>{formatBdt(row.remaining)}</span>
@@ -179,21 +179,21 @@ export function BudgetPage() {
       />
 
       {overBudgetRows.length > 0 && (
-        <div role="alert" className="flex flex-col gap-3 rounded-md border border-slate-200 border-l-4 border-l-amber-500 bg-white px-4 py-3 text-xs text-slate-800 shadow-card sm:flex-row sm:items-center">
+        <div role="alert" className="flex flex-col gap-3 rounded-xl border border-slate-200 border-l-4 border-l-amber-500 bg-white px-4 py-3 text-xs text-slate-800 shadow-card sm:flex-row sm:items-center">
           <AlertTriangle size={17} className="shrink-0 text-slate-600" />
           <div className="min-w-0 flex-1"><p className="font-semibold">Budget attention required</p><p className="mt-1 text-slate-600">{overBudgetRows.length} {overBudgetRows.length === 1 ? 'site is' : 'sites are'} over the planned allocation: {overBudgetRows.map((row) => row.name).join(', ')}. Review the variance before approving more costs.</p></div>
-          {canSchedule && <button type="button" onClick={budgetReview} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"><CalendarPlus size={14} className="text-slate-500" />Schedule budget review</button>}
+          {canSchedule && <button type="button" onClick={budgetReview} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"><CalendarPlus size={14} className="text-slate-500" />Schedule budget review</button>}
         </div>
       )}
 
-      <section className="grid gap-4 rounded-md border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-4">
-        <div><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Planned budget</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.total)}</p></div>
-        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Actual costs</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.spent)}</p><a href="#ledger" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:text-brand-900">{visibleExpenses.length} expense records <ArrowRight size={11} className="text-slate-500" /></a></div>
-        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Remaining</p><p className={cn('mt-1 text-xl font-semibold', summary.remaining < 0 ? 'text-amber-700' : 'text-slate-900')}>{formatBdt(summary.remaining)}</p></div>
-        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[12px] font-bold uppercase tracking-[0.1em] text-slate-400">Committed</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.pending)}</p></div>
+      <section className="grid gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-card sm:grid-cols-4">
+        <div><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Planned budget</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.total)}</p></div>
+        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Actual costs</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.spent)}</p><a href="#ledger" className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-brand-700 hover:text-brand-900">{visibleExpenses.length} expense records <ArrowRight size={11} className="text-slate-500" /></a></div>
+        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Remaining</p><p className={cn('mt-1 text-xl font-semibold', summary.remaining < 0 ? 'text-amber-700' : 'text-slate-900')}>{formatBdt(summary.remaining)}</p></div>
+        <div className="border-slate-100 sm:border-l sm:pl-5"><p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Committed</p><p className="mt-1 text-xl font-semibold text-slate-900">{formatBdt(summary.pending)}</p></div>
       </section>
 
-      <div className="flex items-center justify-between gap-3"><div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-card"><button type="button" onClick={() => setGroupBy('site')} className={cn('h-8 rounded-md px-3 text-[12px] font-semibold', groupBy === 'site' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-50')}>By site</button><button type="button" onClick={() => setGroupBy('task')} className={cn('h-8 rounded-md px-3 text-[12px] font-semibold', groupBy === 'task' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-50')}>By task</button></div><p className="hidden items-center gap-1.5 text-[12px] text-slate-400 sm:flex"><Landmark size={13} className="text-slate-500" />Amounts shown in Bangladeshi taka</p></div>
+      <div className="flex items-center justify-between gap-3"><div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-card"><button type="button" onClick={() => setGroupBy('site')} className={cn('h-8 rounded-md px-3 text-[11px] font-semibold', groupBy === 'site' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-50')}>By site</button><button type="button" onClick={() => setGroupBy('task')} className={cn('h-8 rounded-md px-3 text-[11px] font-semibold', groupBy === 'task' ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-50')}>By task</button></div><p className="hidden items-center gap-1.5 text-[10px] text-slate-400 sm:flex"><Landmark size={13} className="text-slate-500" />Amounts shown in Bangladeshi taka</p></div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"><PlannedActualChart rows={rows} /><BudgetRows rows={rows} groupBy={groupBy} canPlan={canPlan} onEdit={setEditingBudget} /></div>
 

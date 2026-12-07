@@ -20,10 +20,10 @@ export function ReportProgress({ report }) {
             <li key={label} className="flex flex-1 flex-col items-center text-center">
               <div className="flex w-full items-center">
                 <span className={cn('h-0.5 flex-1', position === 0 ? 'bg-transparent' : reached ? 'bg-brand-500' : 'bg-slate-200')} />
-                <span className={cn('grid size-6 shrink-0 place-items-center rounded-full border-2 text-[12px] font-bold', reached ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-400', current && 'ring-4 ring-brand-100')} aria-current={current ? 'step' : undefined}>{position + 1}</span>
+                <span className={cn('grid size-6 shrink-0 place-items-center rounded-full border-2 text-[10px] font-bold', reached ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-400', current && 'ring-4 ring-brand-100')} aria-current={current ? 'step' : undefined}>{position + 1}</span>
                 <span className={cn('h-0.5 flex-1', position === STEPS.length - 1 ? 'bg-transparent' : !rejected && index > position ? 'bg-brand-500' : 'bg-slate-200')} />
               </div>
-              <span className={cn('mt-1.5 px-0.5 text-[12px] leading-3', current ? 'font-semibold text-slate-800' : 'text-slate-400')}>{label}</span>
+              <span className={cn('mt-1.5 px-0.5 text-[10px] leading-3', current ? 'font-semibold text-slate-800' : 'text-slate-400')}>{label}</span>
             </li>
           )
         })}
