@@ -32,11 +32,11 @@ export function AerialView({ site, reports, onSelect }) {
           </Rectangle>
         ))}
       </MapContainer>
-      <span className="pointer-events-none absolute left-3 top-3 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm">
+      <span className="pointer-events-none absolute left-3 top-3 z-[1000] inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm">
         <Plane size={12} className="text-sky-300" />{describeAerial(metadata)}
       </span>
       {reports.length > 0 && (
-        <span className="pointer-events-none absolute bottom-8 left-3 z-[1000] rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[12px] font-semibold text-white backdrop-blur-sm">
+        <span className="pointer-events-none absolute bottom-8 left-3 z-[1000] rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-white backdrop-blur-sm">
           <span className="mr-1.5 inline-block size-2 rounded-full bg-green-400" />Click a green box to see the evidence
         </span>
       )}

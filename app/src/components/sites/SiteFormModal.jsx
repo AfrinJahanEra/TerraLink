@@ -15,9 +15,9 @@ const inputClass = 'mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white 
 function Field({ label, hint, error, className, children }) {
   return (
     <label className={cn('block', className)}>
-      <span className="text-[12px] font-semibold text-slate-700">{label}{hint && <span className="ml-1 font-normal text-slate-400">{hint}</span>}</span>
+      <span className="text-[11px] font-semibold text-slate-700">{label}{hint && <span className="ml-1 font-normal text-slate-400">{hint}</span>}</span>
       {children}
-      {error && <span role="alert" className="mt-1 block text-[12px] font-medium text-rose-600">{error}</span>}
+      {error && <span role="alert" className="mt-1 block text-[10.5px] font-medium text-rose-600">{error}</span>}
     </label>
   )
 }
@@ -25,8 +25,8 @@ function Field({ label, hint, error, className, children }) {
 function Group({ step, title, children }) {
   return (
     <section className="space-y-3">
-      <h3 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">
-        <span className="grid size-4 place-items-center rounded-full bg-brand-100 text-[12px] text-brand-800">{step}</span>{title}
+      <h3 className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+        <span className="grid size-4 place-items-center rounded-full bg-brand-100 text-[9px] text-brand-800">{step}</span>{title}
       </h3>
       {children}
     </section>
@@ -52,17 +52,17 @@ function BaselinePhoto({ photo, onChange }) {
       {photo ? (
         <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">
           <img src={photo.url} alt="Baseline" className="h-14 w-20 rounded-md object-cover" />
-          <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-700">{photo.file.name}</p><p className="text-[12px] text-slate-400">Shown as the “before” photo</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-slate-700">{photo.file.name}</p><p className="text-[10.5px] text-slate-400">Shown as the “before” photo</p></div>
           <button type="button" onClick={() => onChange(null)} aria-label="Remove photo" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-600"><X size={15} /></button>
         </div>
       ) : (
         <button type="button" onClick={() => input.current?.click()} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-left transition hover:border-brand-400 hover:bg-white">
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-slate-500 shadow-card"><ImagePlus size={16} /></span>
-          <span><span className="block text-xs font-semibold text-slate-700">Add a baseline photo</span><span className="block text-[12px] text-slate-400">The lake in a clean state · JPG, PNG or WebP</span></span>
+          <span><span className="block text-xs font-semibold text-slate-700">Add a baseline photo</span><span className="block text-[10.5px] text-slate-400">The lake in a clean state · JPG, PNG or WebP</span></span>
         </button>
       )}
       <input ref={input} type="file" accept={PHOTO_RULES.types.join(',')} className="sr-only" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = '' }} />
-      {problem && <p role="alert" className="mt-1 text-[12px] font-medium text-rose-600">{problem}</p>}
+      {problem && <p role="alert" className="mt-1 text-[10.5px] font-medium text-rose-600">{problem}</p>}
     </div>
   )
 }
@@ -179,12 +179,12 @@ export function SiteFormModal({ onClose, onCreated }) {
   return (
     <div className="fixed inset-0 z-[1100] grid place-items-center overflow-hidden bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="site-form-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
-      <form onSubmit={submit} noValidate className="animate-fade-in relative z-10 flex h-full max-h-[820px] w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-white shadow-pop">
+      <form onSubmit={submit} noValidate className="animate-fade-in relative z-10 flex h-full max-h-[820px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
         <header className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-5 py-3.5 text-white">
-          <span className="grid size-9 place-items-center rounded-md bg-white/10 text-cyan-200"><MapPinned size={18} /></span>
+          <span className="grid size-9 place-items-center rounded-xl bg-white/10 text-cyan-200"><MapPinned size={18} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="site-form-title" className="text-[15px] font-semibold">Add a water body</h2>
-            <p className="truncate text-[12px] text-brand-100">Trace the outline on the aerial map, then fill in the details.</p>
+            <p className="truncate text-[11px] text-brand-100">Trace the outline on the aerial map, then fill in the details.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-white/80 hover:bg-white/10 hover:text-white"><X size={17} /></button>
         </header>
@@ -200,17 +200,17 @@ export function SiteFormModal({ onClose, onCreated }) {
               <Button type="button" variant="secondary" onClick={goToPlace} disabled={search.busy} className="h-9 min-h-9 px-3 text-xs">{search.busy ? <LoaderCircle size={14} className="animate-spin" /> : 'Go'}</Button>
               <Button type="button" variant="secondary" onClick={useMyLocation} className="h-9 min-h-9 px-2.5" title="Go to my location" aria-label="Go to my location"><LocateFixed size={15} /></Button>
             </div>
-            {search.message && <p className="text-[12px] text-amber-700">{search.message}</p>}
+            {search.message && <p className="text-[11px] text-amber-700">{search.message}</p>}
 
-            <div className={cn('relative min-h-0 flex-1 overflow-hidden rounded-md ring-1', errors.outline ? 'ring-2 ring-rose-300' : 'ring-slate-200')}>
+            <div className={cn('relative min-h-0 flex-1 overflow-hidden rounded-xl ring-1', errors.outline ? 'ring-2 ring-rose-300' : 'ring-slate-200')}>
               <OutlineDrawer points={points} onChange={changePoints} sites={sites} target={target} className="absolute inset-0" />
 
-              <span className="pointer-events-none absolute left-1/2 top-3 z-[1000] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-950/80 px-3 py-1.5 text-[12px] font-semibold text-white shadow-lg backdrop-blur-sm">
+              <span className="pointer-events-none absolute left-1/2 top-3 z-[1000] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-950/80 px-3 py-1.5 text-[10.5px] font-semibold text-white shadow-lg backdrop-blur-sm">
                 <MousePointerClick size={13} className="text-green-300" />{hint}
               </span>
               <div className="absolute right-3 top-3 z-[1000] flex gap-1.5">
-                <button type="button" onClick={() => changePoints(points.slice(0, -1))} disabled={!points.length} title="Undo last point" className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[12px] font-semibold text-slate-700 shadow-card transition hover:bg-slate-50 disabled:opacity-40"><Undo2 size={13} />Undo</button>
-                <button type="button" onClick={() => changePoints([])} disabled={!points.length} title="Clear outline" className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[12px] font-semibold text-slate-700 shadow-card transition hover:bg-slate-50 disabled:opacity-40"><Eraser size={13} />Clear</button>
+                <button type="button" onClick={() => changePoints(points.slice(0, -1))} disabled={!points.length} title="Undo last point" className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-card transition hover:bg-slate-50 disabled:opacity-40"><Undo2 size={13} />Undo</button>
+                <button type="button" onClick={() => changePoints([])} disabled={!points.length} title="Clear outline" className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-slate-700 shadow-card transition hover:bg-slate-50 disabled:opacity-40"><Eraser size={13} />Clear</button>
               </div>
               <div className="pointer-events-none absolute bottom-6 left-3 z-[1000] flex flex-wrap gap-1.5">
                 {[
@@ -225,8 +225,8 @@ export function SiteFormModal({ onClose, onCreated }) {
                 ))}
               </div>
             </div>
-            {errors.outline && <p role="alert" className="text-[12px] font-medium text-rose-600">{errors.outline}</p>}
-            {small && <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-4 text-amber-900"><TriangleAlert size={13} className="mt-px shrink-0" />Under {SATELLITE_MIN_HA} ha the water is only a few 10 m satellite pixels wide, so it starts as “Insufficient data” and relies on field and community photos.</p>}
+            {errors.outline && <p role="alert" className="text-[11px] font-medium text-rose-600">{errors.outline}</p>}
+            {small && <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[10.5px] leading-4 text-amber-900"><TriangleAlert size={13} className="mt-px shrink-0" />Under {SATELLITE_MIN_HA} ha the water is only a few 10 m satellite pixels wide, so it starts as “Insufficient data” and relies on field and community photos.</p>}
           </section>
 
           {/* Details: the only scrolling area */}
@@ -262,14 +262,14 @@ export function SiteFormModal({ onClose, onCreated }) {
               <BaselinePhoto photo={photo} onChange={setPhoto} />
             </Group>
 
-            <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[12px] leading-4 text-slate-500"><Camera size={13} className="mt-px shrink-0" />The outline is recorded as drawn by you and unverified until checked in the field. Run the first satellite comparison from the site page after saving.</p>
+            <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[10.5px] leading-4 text-slate-500"><Camera size={13} className="mt-px shrink-0" />The outline is recorded as drawn by you and unverified until checked in the field. Run the first satellite comparison from the site page after saving.</p>
           </section>
         </div>
 
         <footer className="flex shrink-0 items-center gap-2 border-t border-slate-100 bg-white px-5 py-3">
           {errors.form
-            ? <p role="alert" className="mr-auto text-[12px] font-medium text-rose-600">{errors.form}</p>
-            : <p className="mr-auto hidden text-[12px] text-slate-400 sm:block">{geometry ? `${form.name.trim() || 'New site'} · ${geometry.areaHa.toFixed(2)} ha · ${SITE_TYPES[form.type].label}` : 'Draw the outline to continue'}</p>}
+            ? <p role="alert" className="mr-auto text-[11px] font-medium text-rose-600">{errors.form}</p>
+            : <p className="mr-auto hidden text-[11px] text-slate-400 sm:block">{geometry ? `${form.name.trim() || 'New site'} · ${geometry.areaHa.toFixed(2)} ha · ${SITE_TYPES[form.type].label}` : 'Draw the outline to continue'}</p>}
           <Button type="button" variant="secondary" onClick={onClose} className="h-9 min-h-9">Cancel</Button>
           <Button type="submit" disabled={saving} className="h-9 min-h-9">{saving ? <LoaderCircle size={15} className="animate-spin" /> : <Plus size={15} />}{saving ? 'Adding' : 'Add to register'}</Button>
         </footer>

@@ -64,7 +64,7 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
   return (
     <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="send-report-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" />
-      <section className="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-pop">
+      <section className="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-pop">
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-start gap-3"><span className="grid size-9 place-items-center rounded-lg bg-slate-100 text-slate-600"><Mail size={18} /></span><div><h2 id="send-report-title" className="text-sm font-semibold text-slate-900">Send report</h2><p className="mt-0.5 text-xs text-slate-500">{title}</p></div></div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={17} /></button>
@@ -76,11 +76,11 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
           )}
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">Email</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Email</p>
             <p className="mt-1 text-xs font-semibold text-slate-800">{subject}</p>
-            <p className="mt-1 text-[12px] leading-5 text-slate-500">The message has a summary table and the full report attached as a PDF.</p>
-            {emailSetup.from && <p className="mt-1 text-[12px] text-slate-500">Sent from <span className="font-medium text-slate-700">{emailSetup.from}</span></p>}
-            <p className={cn('mt-2 inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-[12px] ring-1 ring-inset', attachmentError ? 'text-rose-700 ring-rose-200' : 'text-slate-600 ring-slate-200')}>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">The message has a summary table and the full report attached as a PDF.</p>
+            {emailSetup.from && <p className="mt-1 text-[11px] text-slate-500">Sent from <span className="font-medium text-slate-700">{emailSetup.from}</span></p>}
+            <p className={cn('mt-2 inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-[11px] ring-1 ring-inset', attachmentError ? 'text-rose-700 ring-rose-200' : 'text-slate-600 ring-slate-200')}>
               {attachment ? <Paperclip size={12} className="text-slate-400" /> : attachmentError ? <AlertTriangle size={12} /> : <LoaderCircle size={12} className="animate-spin text-slate-400" />}
               {attachment ? `${attachment.filename} · ${Math.max(1, Math.round(attachment.bytes / 1024))} KB` : attachmentError || 'Preparing the PDF…'}
             </p>
@@ -96,10 +96,10 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
                 return (
                   <li key={person.id} className="px-3 py-2.5">
                     <div className="flex items-center gap-3">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-600">{person.extra ? <UserPlus size={14} /> : initialsOf(person.name)}</span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">{person.extra ? <UserPlus size={14} /> : initialsOf(person.name)}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold text-slate-800">{person.extra ? person.email : person.name}{person.you && <span className="ml-1.5 font-normal text-slate-400">(you)</span>}</p>
-                        <p className="truncate text-[12px] text-slate-500">{person.extra ? person.detail : `${person.detail} · ${person.email}`}</p>
+                        <p className="truncate text-[11px] text-slate-500">{person.extra ? person.detail : `${person.detail} · ${person.email}`}</p>
                       </div>
                       {result?.state === 'sent' ? (
                         <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700"><Check size={14} className="text-brand-700" />Sent</span>
@@ -110,7 +110,7 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
                         </Button>
                       )}
                     </div>
-                    {result?.state === 'failed' && <p role="alert" className="mt-1.5 pl-11 text-[12px] leading-4 text-rose-600">{result.detail || 'The email could not be sent.'}</p>}
+                    {result?.state === 'failed' && <p role="alert" className="mt-1.5 pl-11 text-[11px] leading-4 text-rose-600">{result.detail || 'The email could not be sent.'}</p>}
                   </li>
                 )
               })}
@@ -120,7 +120,7 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
               <input type="email" value={address} onChange={(event) => { setAddress(event.target.value); setAddressError('') }} placeholder="Add another email address" aria-label="Add another email address" className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" />
               <Button type="submit" variant="secondary" className="min-h-10 px-3 text-xs"><Plus size={14} />Add</Button>
             </form>
-            {addressError && <p role="alert" className="mt-1.5 text-[12px] font-medium text-rose-600">{addressError}</p>}
+            {addressError && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{addressError}</p>}
           </div>
         </div>
 

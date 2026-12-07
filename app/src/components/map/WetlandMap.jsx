@@ -50,23 +50,23 @@ function MapLegend({ simple, sites }) {
     return (
       <div className="pointer-events-none absolute bottom-5 left-4 z-[500] hidden rounded-lg border border-white/80 bg-white/95 px-3 py-2.5 shadow-card backdrop-blur sm:block">
         <div className="flex flex-col gap-1.5">
-          {Object.values(SITE_GROUP).map((group) => <span key={group.label} className="flex items-center gap-2 text-[12px] text-slate-600"><span className="size-2 rounded-sm" style={{ backgroundColor: group.color }} />{group.label}</span>)}
-          <span className="flex items-center gap-2 text-[12px] text-slate-600"><span className="size-2 rotate-45 border border-white bg-brand-600 shadow-[0_0_0_1px_rgba(15,23,42,0.5)]" />Community report</span>
+          {Object.values(SITE_GROUP).map((group) => <span key={group.label} className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: group.color }} />{group.label}</span>)}
+          <span className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 shrink-0 rotate-45 border border-white bg-brand-600 shadow-[0_0_0_1px_rgba(15,23,42,0.5)]" />Problem reported</span>
         </div>
       </div>
     )
   }
   return (
     <div className="pointer-events-none absolute bottom-5 left-4 z-[500] hidden rounded-lg sm:block border border-white/80 bg-white/95 px-3 py-2.5 shadow-card backdrop-blur">
-      <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-500">Monitoring status</p>
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">Monitoring status</p>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2 sm:gap-x-4">
         {statuses.map((status) => (
-          <span key={status} className="flex items-center gap-2 text-[12px] text-slate-600">
+          <span key={status} className="flex items-center gap-2 text-[10px] text-slate-600">
             <span className="size-2 rounded-sm" style={{ backgroundColor: SITE_STATUS[status].color }} />
             {SITE_STATUS[status].label}
           </span>
         ))}
-        <span className="flex items-center gap-2 text-[12px] text-slate-600"><span className="size-2 rotate-45 border border-white bg-slate-500 shadow-[0_0_0_1px_rgba(15,23,42,0.5)]" />Community report</span>
+        <span className="flex items-center gap-2 text-[10px] text-slate-600"><span className="size-2 rotate-45 border border-white bg-slate-500 shadow-[0_0_0_1px_rgba(15,23,42,0.5)]" />Community report</span>
       </div>
     </div>
   )
@@ -152,7 +152,7 @@ export function WetlandMap({
       </MapContainer>
 
       {tileError && (
-        <div role="status" className="absolute left-1/2 top-4 z-[600] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800 shadow-card">
+        <div role="status" className="absolute left-1/2 top-4 z-[600] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 shadow-card">
           <TriangleAlert size={14} />Some map imagery could not be loaded. Check your connection or switch layers.
         </div>
       )}

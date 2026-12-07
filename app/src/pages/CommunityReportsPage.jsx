@@ -30,7 +30,7 @@ function ReviewActions({ report, canReview, onReview }) {
   const [error, setError] = useState('')
 
   if (!canReview) {
-    return <p className="mt-5 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[12px] leading-5 text-slate-500"><ShieldCheck size={14} className="mt-0.5 shrink-0" />Only the project manager can change the review status of a report.</p>
+    return <p className="mt-5 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[11px] leading-5 text-slate-500"><ShieldCheck size={14} className="mt-0.5 shrink-0" />Only the project manager can change the review status of a report.</p>
   }
 
   function apply(step) {
@@ -49,7 +49,7 @@ function ReviewActions({ report, canReview, onReview }) {
         <span className="text-xs font-semibold text-slate-700">Reviewer note</span>
         <textarea value={note} onChange={(event) => { setNote(event.target.value); setError('') }} rows={3} placeholder="What did you check? A reason is required to reject." className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs leading-5 text-slate-700 outline-none focus:border-brand-400" />
       </label>
-      {error && <p role="alert" className="mt-1.5 text-[12px] font-medium text-rose-600">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {NEXT_STEPS[report.status].map((step) => <Button key={step.to} type="button" variant={step.variant} onClick={() => apply(step)} className="min-h-9 px-3 text-xs">{step.label}</Button>)}
         {report.status === 'verified' && report.siteId && (
@@ -104,9 +104,9 @@ export function CommunityReportsPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         {[['all', 'All'], ...Object.entries(REPORT_STATUS).map(([id, item]) => [id, item.label])].map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)} className={cn('rounded-full border px-3 py-1.5 text-[12px] font-semibold transition', statusFilter === id ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}>{label}</button>
+          <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)} className={cn('rounded-full border px-3 py-1.5 text-[11px] font-semibold transition', statusFilter === id ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}>{label}</button>
         ))}
-        <label className="ml-auto flex items-center gap-2 text-[12px] font-semibold text-slate-500">
+        <label className="ml-auto flex items-center gap-2 text-[11px] font-semibold text-slate-500">
           Water body
           <select value={siteFilter} onChange={(event) => setParam('site', event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-400">
             <option value="all">All water bodies</option>
@@ -116,7 +116,7 @@ export function CommunityReportsPage() {
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.8fr)]">
-        <section aria-label="Reports" className="overflow-hidden rounded-md border border-slate-200 bg-white shadow-card">
+        <section aria-label="Reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
           {visible.length ? (
             <div className="divide-y divide-slate-100">
               {visible.map((report) => <ReportCard key={report.id} report={report} siteName={siteName(report.siteId)} active={report.id === selectedId} onSelect={(id) => setParam('report', id)} />)}
@@ -126,7 +126,7 @@ export function CommunityReportsPage() {
           )}
         </section>
 
-        <section aria-label="Report detail" className="rounded-md border border-slate-200 bg-white p-5 shadow-card xl:sticky xl:top-4">
+        <section aria-label="Report detail" className="rounded-xl border border-slate-200 bg-white p-5 shadow-card xl:sticky xl:top-4">
           {selected ? (
             <ReportDetail report={selected} siteName={siteName(selected.siteId)} showPrivate>
               <ReviewActions key={`${selected.id}-${selected.status}`} report={selected} canReview={canReview} onReview={reviewReport} />

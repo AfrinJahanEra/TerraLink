@@ -11,9 +11,9 @@ import { PhotoImage } from '../community/PhotoImage'
 function Figure({ label, value, detail, strong }) {
   return (
     <div className="px-3 py-2.5">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</p>
       <p className={cn('mt-1 text-sm font-semibold tabular-nums', strong ? 'text-rose-700' : 'text-slate-900')}>{value}</p>
-      {detail && <p className="mt-0.5 text-[12px] text-slate-400">{detail}</p>}
+      {detail && <p className="mt-0.5 text-[10px] text-slate-400">{detail}</p>}
     </div>
   )
 }
@@ -61,20 +61,20 @@ export function TaskExpenses({ task, expenses, canAdd, canReview, canAddBudget =
       <div className="flex items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-800"><ReceiptText size={15} className="text-slate-500" />Costs and expenses</h3>
         <div className="flex items-center gap-1.5">
-          {canAddBudget && onAddBudget && <button type="button" onClick={() => setAdding((value) => !value)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"><CirclePlus size={13} />Add budget</button>}
-          {canAdd && <button type="button" onClick={onAdd} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={13} />Add expense</button>}
+          {canAddBudget && onAddBudget && <button type="button" onClick={() => setAdding((value) => !value)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"><CirclePlus size={13} />Add budget</button>}
+          {canAdd && <button type="button" onClick={onAdd} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"><Plus size={13} />Add expense</button>}
         </div>
       </div>
 
       {adding && (
         <form onSubmit={addBudget} className="mt-3 flex flex-wrap items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <label className="w-32"><span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-500">Amount (BDT)</span><input type="number" min="1" step="1" value={extra.amount} onChange={(event) => setExtra({ ...extra, amount: event.target.value, error: '' })} autoFocus className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs outline-none focus:border-slate-400" /></label>
-          <label className="min-w-[160px] flex-1"><span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-500">Note <span className="normal-case tracking-normal text-slate-400">(optional)</span></span><input value={extra.reason} onChange={(event) => setExtra({ ...extra, reason: event.target.value })} placeholder="Extra truck for the north bank" className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs outline-none focus:border-slate-400" /></label>
+          <label className="w-32"><span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Amount (BDT)</span><input type="number" min="1" step="1" value={extra.amount} onChange={(event) => setExtra({ ...extra, amount: event.target.value, error: '' })} autoFocus className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs outline-none focus:border-slate-400" /></label>
+          <label className="min-w-[160px] flex-1"><span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">Note <span className="normal-case tracking-normal text-slate-400">(optional)</span></span><input value={extra.reason} onChange={(event) => setExtra({ ...extra, reason: event.target.value })} placeholder="Extra truck for the north bank" className="mt-1 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-xs outline-none focus:border-slate-400" /></label>
           <div className="flex gap-1.5 self-end">
-            <button type="submit" className="h-8 rounded-md bg-slate-900 px-3 text-[12px] font-semibold text-white hover:bg-slate-800">Add to budget</button>
-            <button type="button" onClick={() => { setAdding(false); setExtra({ amount: '', reason: '', error: '' }) }} className="h-8 rounded-md px-2.5 text-[12px] font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
+            <button type="submit" className="h-8 rounded-md bg-slate-900 px-3 text-[11px] font-semibold text-white hover:bg-slate-800">Add to budget</button>
+            <button type="button" onClick={() => { setAdding(false); setExtra({ amount: '', reason: '', error: '' }) }} className="h-8 rounded-md px-2.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
           </div>
-          {extra.error && <p role="alert" className="w-full text-[12px] font-medium text-rose-600">{extra.error}</p>}
+          {extra.error && <p role="alert" className="w-full text-[11px] font-medium text-rose-600">{extra.error}</p>}
         </form>
       )}
 
@@ -99,46 +99,46 @@ export function TaskExpenses({ task, expenses, canAdd, canReview, canAddBudget =
               {photo && <span className="block size-10 shrink-0 overflow-hidden rounded-md bg-slate-100"><PhotoImage photoId={photo.id} alt="Receipt" onClick={setLightbox} /></span>}
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-slate-800">{expense.description}</p>
-                <p className="mt-0.5 text-[12px] text-slate-400">{EXPENSE_CATEGORIES[expense.category] ?? 'Other'} · {expense.date}{simple ? '' : ` · ${expense.createdBy}`}</p>
+                <p className="mt-0.5 text-[10px] text-slate-400">{EXPENSE_CATEGORIES[expense.category] ?? 'Other'} · {expense.date}{simple ? '' : ` · ${expense.createdBy}`}</p>
                 {expense.topUp && (
-                  <p className="mt-1.5 rounded-md bg-slate-50 px-2 py-1.5 text-[12px] leading-4 text-slate-700">
+                  <p className="mt-1.5 rounded-md bg-slate-50 px-2 py-1.5 text-[10.5px] leading-4 text-slate-700">
                     <strong className="font-semibold">Extra budget {pending ? 'requested' : expense.approvalStatus === 'approved' ? 'approved' : 'declined'}: {formatBdt(expense.topUp.amount)}</strong> · {expense.topUp.reason}
                   </p>
                 )}
-                {expense.reviewNote && !expense.autoApproved && <p className="mt-1 text-[12px] leading-4 text-slate-500">{expense.reviewedBy}: {expense.reviewNote}</p>}
+                {expense.reviewNote && !expense.autoApproved && <p className="mt-1 text-[10px] leading-4 text-slate-500">{expense.reviewedBy}: {expense.reviewNote}</p>}
                 {canReview && pending && (
                   rejecting === expense.id ? (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for rejecting" aria-label="Reason for rejecting" className="h-8 min-w-0 flex-1 rounded-md border border-slate-200 px-2 text-[12px] outline-none focus:border-slate-400" />
-                      <button type="button" disabled={reason.trim().length < 5} onClick={() => { onReview(expense.id, 'rejected', reason.trim()); setRejecting(null); setReason('') }} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40">Reject</button>
-                      <button type="button" onClick={() => { setRejecting(null); setReason('') }} className="rounded-md px-2 py-1.5 text-[12px] font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
+                      <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for rejecting" aria-label="Reason for rejecting" className="h-8 min-w-0 flex-1 rounded-md border border-slate-200 px-2 text-[11px] outline-none focus:border-slate-400" />
+                      <button type="button" disabled={reason.trim().length < 5} onClick={() => { onReview(expense.id, 'rejected', reason.trim()); setRejecting(null); setReason('') }} className="rounded-md bg-slate-900 px-2.5 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Reject</button>
+                      <button type="button" onClick={() => { setRejecting(null); setReason('') }} className="rounded-md px-2 py-1.5 text-[10px] font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
                     </div>
                   ) : (
                     <div className="mt-2 flex gap-1.5">
-                      <button type="button" onClick={() => onReview(expense.id, 'approved')} className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-slate-800"><Check size={11} />{expense.topUp ? `Approve + ${formatBdt(expense.topUp.amount)} budget` : 'Approve'}</button>
-                      <button type="button" onClick={() => setRejecting(expense.id)} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[12px] font-semibold text-slate-600 hover:bg-slate-50"><X size={11} />Reject</button>
+                      <button type="button" onClick={() => onReview(expense.id, 'approved')} className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"><Check size={11} />{expense.topUp ? `Approve + ${formatBdt(expense.topUp.amount)} budget` : 'Approve'}</button>
+                      <button type="button" onClick={() => setRejecting(expense.id)} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"><X size={11} />Reject</button>
                     </div>
                   )
                 )}
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-xs font-bold tabular-nums text-slate-900">{formatBdt(expense.amount)}</p>
-                <p className={cn('mt-1 text-[12px] font-semibold', pending ? 'text-slate-900' : expense.approvalStatus === 'rejected' ? 'text-slate-400 line-through' : 'text-slate-500')}>{statusLabel(expense)}</p>
+                <p className={cn('mt-1 text-[10px] font-semibold', pending ? 'text-slate-900' : expense.approvalStatus === 'rejected' ? 'text-slate-400 line-through' : 'text-slate-500')}>{statusLabel(expense)}</p>
               </div>
             </li>
           )
         })}
-        {!own.length && <li className="px-3 py-5 text-center text-[12px] text-slate-400">No expenses have been recorded for this task.</li>}
+        {!own.length && <li className="px-3 py-5 text-center text-[11px] text-slate-400">No expenses have been recorded for this task.</li>}
       </ul>
 
       {topUps.length > 0 && (
         <div className="mt-3">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">Budget changes</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">Budget changes</p>
           <ul className="mt-1.5 space-y-1">
             {topUps.map((item) => (
-              <li key={`${item.expenseId}-${item.at}`} className="flex items-baseline justify-between gap-3 text-[12px] text-slate-600">
+              <li key={`${item.expenseId}-${item.at}`} className="flex items-baseline justify-between gap-3 text-[11px] text-slate-600">
                 <span className="min-w-0 truncate">+{formatBdt(item.amount)} {item.expenseId ? 'approved' : 'added'} by {item.approvedBy} · {item.reason}</span>
-                <span className="shrink-0 text-[12px] text-slate-400">{formatShortDate(item.at)}</span>
+                <span className="shrink-0 text-[10px] text-slate-400">{formatShortDate(item.at)}</span>
               </li>
             ))}
           </ul>

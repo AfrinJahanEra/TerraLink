@@ -10,9 +10,9 @@ export const SITE_STATUS = {
 
 /** The public map groups the six review states into three: stable, needs attention, not enough data. */
 export const SITE_GROUP = {
-  stable: { label: 'Stable', tone: 'brand', color: '#7ccfcd' },
-  attention: { label: 'Needs attention', tone: 'amber', color: '#d97706' },
-  neutral: { label: 'Not enough data', tone: 'neutral', color: '#94a3b8' },
+  stable: { label: 'Stable', tone: 'brand', color: '#7ccfcd', meaning: 'No worrying change has been seen in recent satellite images.' },
+  attention: { label: 'Needs attention', tone: 'amber', color: '#d97706', meaning: 'A change was seen from space, or someone reported a problem. The team is checking it.' },
+  neutral: { label: 'Not enough data', tone: 'neutral', color: '#94a3b8', meaning: 'Too small or too few clear satellite images to tell yet. Photos from people nearby help most here.' },
 }
 
 export function siteGroup(status) {

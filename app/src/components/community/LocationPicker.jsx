@@ -27,6 +27,17 @@ function Focus({ sites, focusSite, value }) {
   return null
 }
 
+/** Leaflet only re-measures on window resize; this redraws the map when its own box changes size (for example in a stretching layout). */
+function KeepSized() {
+  const map = useMap()
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
+  return null
+}
+
 /** Small map where the reporter taps the exact spot of the problem. */
 export function LocationPicker({ sites, value, focusSite, onChange, className = 'h-72 sm:h-80' }) {
   return (
@@ -34,6 +45,7 @@ export function LocationPicker({ sites, value, focusSite, onChange, className = 
       <MapContainer center={[23.775, 90.395]} zoom={12} maxZoom={19} scrollWheelZoom={false} className="absolute inset-0 z-0 size-full" aria-label="Map for choosing the report location">
         <TileLayer attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxNativeZoom={18} />
         <ClickHandler onPick={onChange} />
+        <KeepSized />
         <Focus sites={sites} focusSite={focusSite} value={value} />
         {sites.map((site) => (
           <Polygon
@@ -45,7 +57,7 @@ export function LocationPicker({ sites, value, focusSite, onChange, className = 
         ))}
         {value && <CircleMarker center={value} radius={9} pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#0f172a', fillOpacity: 1 }} />}
       </MapContainer>
-      <p className="pointer-events-none absolute left-3 top-3 z-[500] rounded-md bg-white/95 px-2.5 py-1.5 text-[12px] font-medium text-slate-600 shadow-card">
+      <p className="pointer-events-none absolute right-3 top-3 z-[500] rounded-md bg-white/95 px-2.5 py-1.5 text-[10px] font-medium text-slate-600 shadow-card">
         {value ? 'Tap the map to move the pin' : 'Tap the map to mark where you saw the problem'}
       </p>
     </div>

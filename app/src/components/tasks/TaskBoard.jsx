@@ -13,7 +13,7 @@ import { Assignee, DueChip, PriorityPill, TaskCard } from './TaskCard'
 const PREVIEW_COUNT = 2
 
 function CountPill({ value }) {
-  return <span className="text-[12px] font-medium tabular-nums text-slate-400">{value}</span>
+  return <span className="text-[10.5px] font-medium tabular-nums text-slate-400">{value}</span>
 }
 
 export function TaskBoard({ tasks, focusStatus = null, onClearFocus, onOpenTask }) {
@@ -34,16 +34,16 @@ export function TaskBoard({ tasks, focusStatus = null, onClearFocus, onOpenTask 
             <section key={statusId} className="flex flex-col rounded-lg border border-slate-200 bg-slate-50">
               <header className="flex items-center gap-1.5 border-b border-slate-200 px-3 py-2">
                 <Icon size={12} aria-hidden="true" className="shrink-0 text-slate-400" />
-                <h2 className="min-w-0 flex-1 truncate text-[12px] font-semibold text-slate-700">{TASK_STATUS[statusId].label}</h2>
+                <h2 className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700">{TASK_STATUS[statusId].label}</h2>
                 <CountPill value={columnTasks.length} />
               </header>
               <div className="flex flex-1 flex-col gap-1.5 p-1.5">
                 {preview.length ? preview.map((task) => <TaskCard key={task.id} task={task} onOpen={onOpenTask} />) : (
-                  <p className="px-1.5 py-6 text-center text-[12px] text-slate-400">{STAGE_EMPTY[statusId]}</p>
+                  <p className="px-1.5 py-6 text-center text-[10.5px] text-slate-400">{STAGE_EMPTY[statusId]}</p>
                 )}
               </div>
               {extra > 0 && (
-                <button type="button" onClick={() => setOpenStage(statusId)} className="flex h-7 w-full items-center justify-between border-t border-slate-200 px-3 text-[12px] font-medium text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
+                <button type="button" onClick={() => setOpenStage(statusId)} className="flex h-7 w-full items-center justify-between border-t border-slate-200 px-3 text-[10.5px] font-medium text-slate-500 transition-colors hover:bg-white hover:text-slate-900">
                   <span>{extra} more</span><span className="inline-flex items-center gap-0.5">View all<ChevronRight size={12} /></span>
                 </button>
               )}
@@ -72,10 +72,10 @@ function FocusedStage({ statusId, tasks, onClear, onOpenTask }) {
     <section className="animate-fade-in rounded-lg border border-slate-200 bg-slate-50">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200 px-3 py-2">
         <Icon size={12} aria-hidden="true" className="text-slate-400" />
-        <h2 className="text-[12px] font-semibold text-slate-800">{TASK_STATUS[statusId]?.label}</h2>
+        <h2 className="text-[11.5px] font-semibold text-slate-800">{TASK_STATUS[statusId]?.label}</h2>
         <CountPill value={tasks.length} />
-        <span className="text-[12px] tabular-nums text-slate-400">· {formatBdt(stageTotal(tasks))} budget{overdue > 0 && <span className="text-rose-600"> · {overdue} overdue</span>}</span>
-        <button type="button" onClick={onClear} className="ml-auto inline-flex h-6 items-center gap-1 rounded border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"><X size={11} />Clear stage</button>
+        <span className="text-[10.5px] tabular-nums text-slate-400">· {formatBdt(stageTotal(tasks))} budget{overdue > 0 && <span className="text-rose-600"> · {overdue} overdue</span>}</span>
+        <button type="button" onClick={onClear} className="ml-auto inline-flex h-6 items-center gap-1 rounded border border-slate-200 bg-white px-2 text-[10.5px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"><X size={11} />Clear stage</button>
       </header>
       <div className="grid gap-1.5 p-1.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {tasks.map((task) => <TaskCard key={task.id} task={task} onOpen={onOpenTask} />)}
@@ -106,7 +106,7 @@ function StageTasksPanel({ statusId, tasks, onClose, onOpenTask }) {
           <Icon size={13} className="shrink-0 text-slate-400" />
           <div className="min-w-0 flex-1">
             <h2 id="stage-panel-title" className="text-[12px] font-semibold text-slate-900">{TASK_STATUS[statusId].label}</h2>
-            <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] tabular-nums text-slate-500">
+            <p className="flex flex-wrap items-center gap-x-1.5 text-[10.5px] tabular-nums text-slate-500">
               <span>{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}</span>
               <span aria-hidden="true" className="text-slate-300">•</span>
               <span>{formatBdt(stageTotal(tasks))} budget</span>
@@ -124,11 +124,11 @@ function StageTasksPanel({ statusId, tasks, onClose, onOpenTask }) {
           </div>
           <div className="hidden divide-y divide-slate-100 md:block">
             {tasks.map((task) => (
-              <button key={task.id} type="button" onClick={() => onOpenTask(task.id)} className={cn('grid w-full items-center gap-4 px-4 py-2 text-left text-[12px] transition hover:bg-slate-50 focus-visible:bg-slate-50', STAGE_COLUMNS)}>
-                <span className="text-[12px] tabular-nums text-slate-400">{task.id}</span>
+              <button key={task.id} type="button" onClick={() => onOpenTask(task.id)} className={cn('grid w-full items-center gap-4 px-4 py-2 text-left text-[11px] transition hover:bg-slate-50 focus-visible:bg-slate-50', STAGE_COLUMNS)}>
+                <span className="text-[10.5px] tabular-nums text-slate-400">{task.id}</span>
                 <span className="min-w-0">
-                  <span className={cn('block truncate text-[12px] font-medium text-slate-900', task.status === 'completed' && 'text-slate-500')}>{task.title}</span>
-                  <span className="block truncate text-[12px] text-slate-500">{task.site}{task.reportId ? ` · from ${task.reportId}` : ''}</span>
+                  <span className={cn('block truncate text-[11.5px] font-medium text-slate-900', task.status === 'completed' && 'text-slate-500')}>{task.title}</span>
+                  <span className="block truncate text-[10.5px] text-slate-500">{task.site}{task.reportId ? ` · from ${task.reportId}` : ''}</span>
                 </span>
                 <span><PriorityPill priority={task.priority} /></span>
                 <Assignee task={task} firstName />
@@ -156,13 +156,13 @@ export function TaskListView({ tasks, onOpenTask }) {
       </div>
       <div className="hidden divide-y divide-slate-100 md:block">
         {tasks.map((task) => (
-          <button key={task.id} type="button" onClick={() => onOpenTask(task.id)} className={cn('grid w-full items-center gap-4 px-4 py-2 text-left text-[12px] transition hover:bg-slate-50', LIST_COLUMNS)}>
-            <span className="text-[12px] tabular-nums text-slate-400">{task.id}</span>
-            <span className="min-w-0"><span className="block truncate text-[12px] font-medium text-slate-900">{task.title}</span><span className="block truncate text-[12px] text-slate-500">{task.site}</span></span>
+          <button key={task.id} type="button" onClick={() => onOpenTask(task.id)} className={cn('grid w-full items-center gap-4 px-4 py-2 text-left text-[11px] transition hover:bg-slate-50', LIST_COLUMNS)}>
+            <span className="text-[10.5px] tabular-nums text-slate-400">{task.id}</span>
+            <span className="min-w-0"><span className="block truncate text-[11.5px] font-medium text-slate-900">{task.title}</span><span className="block truncate text-[10.5px] text-slate-500">{task.site}</span></span>
             <span><PriorityPill priority={task.priority} /></span>
             <Assignee task={task} />
             <span><DueChip task={task} /></span>
-            <span><Badge tone={TASK_STATUS[task.status].tone} className="px-1.5 py-0 text-[12px]">{TASK_STATUS[task.status].label}</Badge></span>
+            <span><Badge tone={TASK_STATUS[task.status].tone} className="px-1.5 py-0 text-[10px]">{TASK_STATUS[task.status].label}</Badge></span>
             <span className="text-right font-medium tabular-nums text-slate-700">{formatBdt(taskBudget(task))}</span>
           </button>
         ))}

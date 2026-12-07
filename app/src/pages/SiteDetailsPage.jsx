@@ -25,13 +25,13 @@ import { assignableMembers, createActivity, formatTaskDate } from '../utils/task
 
 function ReadOnlyReview({ role, decision, siteId, onScheduleVisit }) {
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ShieldCheck size={18} /></span>
         <div><h2 className="text-sm font-semibold text-slate-900">Review decision</h2><p className="mt-1 text-xs leading-5 text-slate-500">Your {role.label.toLowerCase()} access is read-only for manager decisions.</p></div>
       </div>
       {decision ? (
-        <div className="mt-4 border-t border-slate-100 pt-4"><Badge tone={SITE_STATUS[decision.status].tone}>{SITE_STATUS[decision.status].label}</Badge><p className="mt-3 text-xs leading-5 text-slate-600">{decision.note}</p><p className="mt-3 text-[12px] text-slate-400">Saved by {decision.decidedBy} on {decision.displayDate}</p></div>
+        <div className="mt-4 border-t border-slate-100 pt-4"><Badge tone={SITE_STATUS[decision.status].tone}>{SITE_STATUS[decision.status].label}</Badge><p className="mt-3 text-xs leading-5 text-slate-600">{decision.note}</p><p className="mt-3 text-[10px] text-slate-400">Saved by {decision.decidedBy} on {decision.displayDate}</p></div>
       ) : (
         <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">No manager decision has been recorded for this site.</p>
       )}
@@ -43,12 +43,12 @@ function ReadOnlyReview({ role, decision, siteId, onScheduleVisit }) {
 
 function SourcePanel({ site }) {
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-5 shadow-card">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
       <div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Database size={17} /></span><div><h2 className="text-sm font-semibold text-slate-900">Observation record</h2><p className="mt-1 text-xs text-slate-500">Source, method, and interpretation context.</p></div></div>
       <dl className="mt-4 divide-y divide-slate-100 border-y border-slate-100 text-xs">
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Imagery</dt><dd className="text-right font-medium text-slate-700">{METHOD.source}</dd></div>
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Method</dt><dd className="text-right font-medium text-slate-700">NDWI above {METHOD.threshold}, 10 m pixels</dd></div>
-        <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Boundary</dt><dd className="text-right font-medium text-slate-700">{site.boundarySource}<span className="block text-[12px] font-normal text-slate-400">Community-mapped, not verified</span></dd></div>
+        <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Boundary</dt><dd className="text-right font-medium text-slate-700">{site.boundarySource}<span className="block text-[10px] font-normal text-slate-400">Community-mapped, not verified</span></dd></div>
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-400">Water-area change</dt><dd className="text-right font-medium text-slate-700">{site.measured ? 'Measured, see above' : 'Not yet measured'}</dd></div>
       </dl>
       <p className="mt-4 text-xs leading-5 text-slate-500">{site.reviewNote}</p>
@@ -58,7 +58,7 @@ function SourcePanel({ site }) {
 
 function SiteReports({ site, reports, onOpen }) {
   return (
-    <section className="rounded-md border border-slate-200 bg-white shadow-card">
+    <section className="rounded-xl border border-slate-200 bg-white shadow-card">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div><h2 className="text-sm font-semibold text-slate-900">Community reports</h2><p className="mt-0.5 text-xs text-slate-400">Photo evidence submitted for {site.name}</p></div>
         <Link to={`/community?site=${site.id}`} className="text-xs font-semibold text-brand-700 hover:text-brand-900">Open community reports</Link>
@@ -140,18 +140,15 @@ export function SiteDetailsPage() {
         {can('measurement.run') && <Button as={Link} to={`/compare/${site.id}`} variant="secondary"><Layers size={15} className="text-slate-600" />Satellite comparison</Button>}
       </header>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.85fr)]">
-        <div className="space-y-6">
-          <MeasuredComparison site={site} showActions={can('measurement.run')} />
-          <SourcePanel site={site} />
-        </div>
-        <div className="xl:sticky xl:top-[4.5rem]">
-          {can('sites.decide') ? (
-            <DecisionPanel key={site.id} site={site} existingDecision={existingDecision} onSave={handleDecision} onCreateTask={() => setTaskOpen(true)} onScheduleVisit={scheduleVisit} />
-          ) : (
-            <ReadOnlyReview role={role} decision={existingDecision} siteId={site.id} onScheduleVisit={scheduleVisit} />
-          )}
-        </div>
+      <MeasuredComparison site={site} showActions={can('measurement.run')} />
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
+        <SourcePanel site={site} />
+        {can('sites.decide') ? (
+          <DecisionPanel key={site.id} site={site} existingDecision={existingDecision} onSave={handleDecision} onCreateTask={() => setTaskOpen(true)} onScheduleVisit={scheduleVisit} />
+        ) : (
+          <ReadOnlyReview role={role} decision={existingDecision} siteId={site.id} onScheduleVisit={scheduleVisit} />
+        )}
       </div>
 
       {can('community.view') && <SiteReports site={site} reports={scope.communityReports.filter((report) => report.siteId === site.id)} onOpen={(id) => navigate(`/community?report=${id}`)} />}

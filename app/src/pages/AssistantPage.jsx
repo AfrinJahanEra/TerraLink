@@ -20,7 +20,7 @@ function AnswerPhoto({ photo, onOpen }) {
           ? <button type="button" onClick={() => onOpen(photo.url)} className="block size-full" aria-label={`Open ${photo.caption}`}><img src={photo.url} alt={photo.caption} className="size-full object-cover" /></button>
           : <PhotoImage photoId={photo.photoId} alt={photo.caption} onClick={onOpen} />}
       </div>
-      <figcaption className="mt-1 truncate text-[12px] text-slate-500">{photo.caption}</figcaption>
+      <figcaption className="mt-1 truncate text-[10.5px] text-slate-500">{photo.caption}</figcaption>
     </figure>
   )
 }
@@ -43,7 +43,7 @@ function AssistantMessage({ answer, last, busy, onAsk, onOpenPhoto }) {
             {answer.photos.map((photo) => <AnswerPhoto key={photo.photoId ?? photo.url} photo={photo} onOpen={onOpenPhoto} />)}
           </div>
         )}
-        <p className={cn('mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]', answer.access === 'denied' ? 'text-slate-700' : 'text-slate-400')}>
+        <p className={cn('mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]', answer.access === 'denied' ? 'text-slate-700' : 'text-slate-400')}>
           <span className="inline-flex items-center gap-1 font-medium"><Icon size={12} />{ACCESS[answer.access]?.label}</span>
           {answer.sources.length > 0 && <><span aria-hidden="true">·</span><span>{answer.sources.join(', ')}</span></>}
         </p>
@@ -112,7 +112,7 @@ export function AssistantPage() {
 
   const composer = (
     <form onSubmit={(event) => { event.preventDefault(); ask(input) }} className="w-full">
-      <div className="flex items-end gap-2 rounded-lg border border-slate-200 bg-white p-2 pl-5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] focus-within:border-slate-300">
+      <div className="flex items-end gap-2 rounded-3xl border border-slate-200 bg-white p-2 pl-5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] focus-within:border-slate-300">
         <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} placeholder="Message Copilot" aria-label="Message TerraLink Copilot" className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-slate-800 outline-none placeholder:text-slate-400" />
         <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-900 text-white transition hover:bg-slate-700 disabled:bg-slate-200 disabled:text-slate-400"><ArrowUp size={18} /></button>
       </div>
@@ -122,7 +122,7 @@ export function AssistantPage() {
   return (
     <div className="animate-fade-in flex h-[calc(100vh-6.5rem)] min-h-[520px] flex-col">
       <header className="flex items-center justify-between gap-3 pb-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Sparkles size={17} />TerraLink Copilot</h2>
+        <h1 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Sparkles size={17} />TerraLink Copilot</h1>
         <div className="flex items-center gap-2">
           <span className="hidden items-center gap-1.5 text-xs text-slate-500 sm:inline-flex"><Lock size={12} />{isManager ? 'Full access' : 'Your work and lake information'}</span>
           <button type="button" onClick={reset} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"><MessageSquarePlus size={14} />New chat</button>
@@ -140,7 +140,7 @@ export function AssistantPage() {
           <div className="thin-scroll -mx-4 flex-1 overflow-y-auto px-4" aria-live="polite">
             <div className="mx-auto max-w-3xl space-y-8 py-6">
               {messages.map((message) => (message.role === 'user' ? (
-                <div key={message.id} className="flex justify-end"><p className="max-w-[75%] rounded-lg bg-slate-100 px-5 py-2.5 text-[15px] leading-7 text-slate-900">{message.text}</p></div>
+                <div key={message.id} className="flex justify-end"><p className="max-w-[75%] rounded-3xl bg-slate-100 px-5 py-2.5 text-[15px] leading-7 text-slate-900">{message.text}</p></div>
               ) : (
                 <AssistantMessage key={message.id} answer={message.answer} last={message.id === lastAssistant} busy={busy} onAsk={ask} onOpenPhoto={setLightbox} />
               )))}
@@ -155,7 +155,7 @@ export function AssistantPage() {
           </div>
           <div className="mx-auto w-full max-w-3xl pt-3">
             {composer}
-            <p className="mt-2 text-center text-[12px] text-slate-400">Copilot answers from live workspace data. Check important figures before acting on them.</p>
+            <p className="mt-2 text-center text-[11px] text-slate-400">Copilot answers from live workspace data. Check important figures before acting on them.</p>
           </div>
         </>
       )}

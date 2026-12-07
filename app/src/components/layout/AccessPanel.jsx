@@ -25,7 +25,7 @@ export function AccessPanel({ open, role, onClose }) {
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><ShieldCheck size={20} /></span>
-            <div><p className="text-[12px] font-bold uppercase tracking-[0.12em] text-slate-400">Your role</p><h2 id="access-title" className="mt-0.5 text-lg font-semibold text-slate-900">{role.label}</h2><p className="mt-0.5 text-xs text-slate-500">{access.headline}</p></div>
+            <div><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Your role</p><h2 id="access-title" className="mt-0.5 text-lg font-semibold text-slate-900">{role.label}</h2><p className="mt-0.5 text-xs text-slate-500">{access.headline}</p></div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={18} /></button>
         </div>
@@ -57,7 +57,7 @@ export function AccessPanel({ open, role, onClose }) {
           </section>
         </div>
 
-        <p className="border-t border-slate-100 px-5 py-3 text-[12px] leading-5 text-slate-400">This prototype checks access in the app only. A real deployment would enforce the same rules on a server. To use a different role, sign out and sign in again.</p>
+        <p className="border-t border-slate-100 px-5 py-3 text-[11px] leading-5 text-slate-400">This prototype checks access in the app only. A real deployment would enforce the same rules on a server. To use a different role, sign out and sign in again.</p>
       </aside>
     </div>
   )
