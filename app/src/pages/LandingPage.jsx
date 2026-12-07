@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
+import { Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '../assets/bangladesh-wetland-hero.png'
@@ -62,13 +62,7 @@ export function LandingPage() {
               to="/login"
               className="inline-flex h-10 items-center rounded-full border border-white/25 px-4 text-sm font-semibold text-white transition hover:bg-white/10"
             >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-semibold text-brand-950 shadow-lg shadow-black/20 transition hover:bg-brand-50"
-            >
-              Register
+              Staff log in
             </Link>
           </div>
         </Reveal>
@@ -78,58 +72,40 @@ export function LandingPage() {
           style={{ opacity: heroOpacity }}
         >
           <Reveal>
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-cyan-100">From orbit to the field</p>
-          </Reveal>
-          <Reveal delay={90}>
             <h1 className="max-w-3xl text-4xl font-bold leading-[1.06] tracking-[-0.04em] text-white drop-shadow-sm sm:text-5xl lg:text-[3.75rem]">
               Turn wetland observations into accountable action.
             </h1>
           </Reveal>
-          <Reveal delay={180}>
-            <p className="mt-6 max-w-2xl text-[15px] leading-7 text-white/78 sm:text-base">
-              TerraLink connects satellite alerts, review decisions, field tasks, costs and reports in one workspace for teams protecting ponds and wetlands in Bangladesh.
+          <Reveal delay={120}>
+            <p className="mt-6 max-w-xl text-[15px] leading-7 text-white/78 sm:text-base">
+              See a problem at a pond or lake? Send a photo.
             </p>
           </Reveal>
-          <Reveal delay={270}>
-            <div className="mt-7 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
-                <span className="size-1.5 animate-pulse rounded-full bg-cyan-200" /> Sentinel-2 · 5-day revisit
-              </span>
-              <span className="rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">5 Dhaka water bodies</span>
-              <span className="rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">Community photo reports</span>
-            </div>
-          </Reveal>
-          <Reveal delay={360}>
+          <Reveal delay={240}>
             <div className="mt-9 flex flex-wrap items-center gap-4">
               <Link
-                to="/register"
+                to="/report"
                 className="inline-flex h-12 items-center gap-2 rounded-lg bg-white px-7 text-[15px] font-semibold text-brand-950 shadow-lg shadow-black/25 transition hover:bg-brand-50"
               >
-                Register <ArrowRight size={17} />
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex h-12 items-center rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
-              >
-                Log in
+                <Camera size={17} /> Report a problem
               </Link>
               <Link
                 to="/explore"
-                className="inline-flex h-12 items-center px-2 text-[15px] font-semibold text-white/90 underline-offset-4 transition hover:text-white hover:underline"
+                className="inline-flex h-12 items-center rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
               >
                 Explore the map
-              </Link>
-              <Link
-                to="/report"
-                className="inline-flex h-12 items-center gap-2 px-2 text-[15px] font-semibold text-white/90 underline-offset-4 transition hover:text-white hover:underline"
-              >
-                <Camera size={17} /> Report a problem
               </Link>
             </div>
           </Reveal>
         </div>
 
-        <div className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 text-white/35"><ChevronDown size={18} /></div>
+        <a
+          href="#satellite"
+          aria-label="Scroll down to see how it works"
+          className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center text-xs text-white/60 transition hover:text-white"
+        >
+          How it works <ChevronDown size={18} />
+        </a>
       </section>
 
       {/* Satellite monitoring story: the only white section between hero and workspace */}

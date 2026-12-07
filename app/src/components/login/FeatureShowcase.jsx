@@ -273,7 +273,7 @@ export function FeatureShowcase() {
                   <div>
                     <h3 className="max-w-md text-xl font-bold leading-tight tracking-[-0.025em] text-white sm:text-[1.65rem]">{activeFeature.title}</h3>
                     <p className="mt-3 max-w-lg text-sm leading-6 text-brand-100/65">{activeFeature.description}</p>
-                    <Link to="/register" className="group mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white px-4 text-xs font-bold text-brand-950 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-brand-50">
+                    <Link to="/login" className="group mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white px-4 text-xs font-bold text-brand-950 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-brand-50">
                       Access the workspace <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
                     </Link>
                   </div>
