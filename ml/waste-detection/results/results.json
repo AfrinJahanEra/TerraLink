@@ -1,0 +1,478 @@
+{
+  "mode": "full",
+  "config": {
+    "imgsz": 640,
+    "budget_h": 11.0,
+    "reserve_h": 0.9,
+    "yolo": [
+      [
+        "yolo26n",
+        "yolo26n.pt",
+        2.6,
+        32
+      ],
+      [
+        "yolo11n",
+        "yolo11n.pt",
+        2.2,
+        32
+      ],
+      [
+        "yolo11s",
+        "yolo11s.pt",
+        2.8,
+        24
+      ]
+    ],
+    "rfdetr": {
+      "hours": 1.9,
+      "epochs": 25,
+      "batch": 8,
+      "accum": 2
+    },
+    "epochs": 200,
+    "patience": 40,
+    "fraction": 1.0,
+    "background": 800,
+    "img_eval_cap": 1500,
+    "img_eval_neg": 400,
+    "bench_iters": 50,
+    "subset": null
+  },
+  "classes": [
+    "plastic",
+    "metal_glass",
+    "paper",
+    "other_waste",
+    "natural"
+  ],
+  "detectors": {
+    "yolo26n": {
+      "weights": "/kaggle/working/runs/yolo26n/weights/best.pt",
+      "params_m": 2.53583,
+      "gflops": 6.0380672,
+      "test": {
+        "map50": 0.6989444718204828,
+        "map50_95": 0.479547001284766,
+        "precision": 0.8299542527015745,
+        "recall": 0.6411382877672497,
+        "waste_map50": 0.6890677735483898,
+        "per_class": {
+          "plastic": {
+            "ap50": 0.8870149518475494,
+            "ap50_95": 0.6198184367725451
+          },
+          "metal_glass": {
+            "ap50": 0.7929089745032754,
+            "ap50_95": 0.6615538518962062
+          },
+          "paper": {
+            "ap50": 0.7621703280012173,
+            "ap50_95": 0.5310488362840949
+          },
+          "other_waste": {
+            "ap50": 0.314176839841517,
+            "ap50_95": 0.14340198182244873
+          },
+          "natural": {
+            "ap50": 0.7384512649088547,
+            "ap50_95": 0.4419118996485351
+          }
+        },
+        "gpu_ms_per_image": {
+          "preprocess": 0.9163978388452385,
+          "inference": 4.56567443165532,
+          "loss": 0.000651008625897552,
+          "postprocess": 0.8317540935167403
+        }
+      },
+      "test_by_source": {
+        "taco": {
+          "map50": 0.6046189310021244,
+          "map50_95": 0.4501168715217377
+        },
+        "riverrevive": {
+          "map50": 0.8272094961900051,
+          "map50_95": 0.6206258405269909
+        },
+        "rft": {
+          "map50": 0.8341082061343837,
+          "map50_95": 0.5183849257585987
+        }
+      },
+      "cpu_onnx": {
+        "median_ms": 36.365251000461285,
+        "p90_ms": 40.29707200061239,
+        "size_mb": 9.85626,
+        "threads": 4
+      }
+    },
+    "yolo11n": {
+      "weights": "/kaggle/working/runs/yolo11n/weights/best.pt",
+      "params_m": 2.605855,
+      "gflops": 6.5725184,
+      "test": {
+        "map50": 0.6714130974579311,
+        "map50_95": 0.4642289544137645,
+        "precision": 0.7836471296939601,
+        "recall": 0.6398745405480564,
+        "waste_map50": 0.6617426199659887,
+        "per_class": {
+          "plastic": {
+            "ap50": 0.8786626162850633,
+            "ap50_95": 0.6181983972629058
+          },
+          "metal_glass": {
+            "ap50": 0.7944102195153331,
+            "ap50_95": 0.6537901308204058
+          },
+          "paper": {
+            "ap50": 0.7234013978113074,
+            "ap50_95": 0.49564060469782484
+          },
+          "other_waste": {
+            "ap50": 0.250496246252251,
+            "ap50_95": 0.13571994639223656
+          },
+          "natural": {
+            "ap50": 0.7100950074257008,
+            "ap50_95": 0.4177956928954492
+          }
+        },
+        "gpu_ms_per_image": {
+          "preprocess": 0.8850332575616939,
+          "inference": 4.350186985617557,
+          "loss": 0.0006678129551369402,
+          "postprocess": 0.8402738374125684
+        }
+      },
+      "test_by_source": {
+        "taco": {
+          "map50": 0.575821755549258,
+          "map50_95": 0.43486924259392934
+        },
+        "riverrevive": {
+          "map50": 0.8147462663599581,
+          "map50_95": 0.6059517336580728
+        },
+        "rft": {
+          "map50": 0.8111468431540004,
+          "map50_95": 0.5035417719737725
+        }
+      },
+      "cpu_onnx": {
+        "median_ms": 55.96072399930563,
+        "p90_ms": 59.30002199966111,
+        "size_mb": 10.667356,
+        "threads": 4
+      }
+    },
+    "yolo11s": {
+      "weights": "/kaggle/working/runs/yolo11s/weights/best.pt",
+      "params_m": 9.429727,
+      "gflops": 21.6750592,
+      "test": {
+        "map50": 0.704994922017809,
+        "map50_95": 0.48975584272801176,
+        "precision": 0.8167361622640484,
+        "recall": 0.662417279276766,
+        "waste_map50": 0.7092239810364763,
+        "per_class": {
+          "plastic": {
+            "ap50": 0.8763955149846457,
+            "ap50_95": 0.6161996765195521
+          },
+          "metal_glass": {
+            "ap50": 0.8423823835547257,
+            "ap50_95": 0.6971515238348354
+          },
+          "paper": {
+            "ap50": 0.7757045307838736,
+            "ap50_95": 0.5270601365097025
+          },
+          "other_waste": {
+            "ap50": 0.3424134948226602,
+            "ap50_95": 0.1919970398181407
+          },
+          "natural": {
+            "ap50": 0.6880786859431396,
+            "ap50_95": 0.4163708369578286
+          }
+        },
+        "gpu_ms_per_image": {
+          "preprocess": 0.9335427956913996,
+          "inference": 11.53374785468298,
+          "loss": 0.0006068820079785216,
+          "postprocess": 0.7777133971260503
+        }
+      },
+      "test_by_source": {
+        "taco": {
+          "map50": 0.637374099271403,
+          "map50_95": 0.4790987986616151
+        },
+        "riverrevive": {
+          "map50": 0.8219259323508236,
+          "map50_95": 0.6256433707128348
+        },
+        "rft": {
+          "map50": 0.8105995271902798,
+          "map50_95": 0.49673781980439197
+        }
+      },
+      "cpu_onnx": {
+        "median_ms": 131.83016300172312,
+        "p90_ms": 139.7894459987583,
+        "size_mb": 37.934542,
+        "threads": 4
+      }
+    },
+    "rfdetr_nano": {
+      "weights": "/kaggle/working/runs/rfdetr_nano/checkpoint_best_ema.pth",
+      "predicted_class_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "test": {
+        "map50_95": 0.4920668898806694,
+        "map50": 0.6990606062261977,
+        "per_class": {
+          "plastic": {
+            "ap50": 0.8818428958309628
+          },
+          "metal_glass": {
+            "ap50": 0.8407199189749881
+          },
+          "paper": {
+            "ap50": 0.8051047104049072
+          },
+          "other_waste": {
+            "ap50": 0.2563686767503503
+          },
+          "natural": {
+            "ap50": 0.71126682916978
+          }
+        },
+        "waste_map50": 0.696009050490302
+      },
+      "onnx": [
+        "/kaggle/working/runs/rfdetr_nano/export/rfdetr-nano.onnx"
+      ],
+      "stopped": "time budget reached; evaluated the latest checkpoint",
+      "cpu_onnx": {
+        "median_ms": 182.17948099481873,
+        "p90_ms": 189.84706600167556,
+        "size_mb": 113.104346,
+        "threads": 4
+      }
+    }
+  },
+  "image_level": [
+    {
+      "method": "Current app heuristic (colour/texture)",
+      "auroc": 0.4349225322278037,
+      "average_precision": 0.4013791275887801,
+      "threshold": 0.04374999999999999,
+      "precision": 0.46466431095406363,
+      "recall": 0.9868667917448405,
+      "f1": 0.6318318318318318,
+      "external_recall": 1.0,
+      "clean_scene_false_alarm": 0.9675,
+      "cpu_ms_per_image": 30.57382447441452
+    },
+    {
+      "method": "CLIP ViT-B/32 zero-shot (current app)",
+      "auroc": 0.8913332929855353,
+      "average_precision": 0.8801626248699868,
+      "threshold": 0.3736434280872345,
+      "precision": 0.5908571428571429,
+      "recall": 0.9699812382739212,
+      "f1": 0.734375,
+      "external_recall": 1.0,
+      "clean_scene_false_alarm": 0.44,
+      "cpu_ms_per_image": 111.77010420001352
+    },
+    {
+      "method": "yolo26n detector",
+      "auroc": 0.9792183622828784,
+      "average_precision": 0.974170405456777,
+      "threshold": 0.06597010791301727,
+      "precision": 0.8815566835871405,
+      "recall": 0.9774859287054409,
+      "f1": 0.9270462633451957,
+      "external_recall": 0.9137931034482759,
+      "clean_scene_false_alarm": 0.0625,
+      "cpu_ms_per_image": 36.365251000461285
+    },
+    {
+      "method": "Hybrid: yolo26n + CLIP",
+      "auroc": 0.9862192095866368,
+      "average_precision": 0.9823252538717383,
+      "threshold": 0.26676971693180174,
+      "precision": 0.9,
+      "recall": 0.9793621013133208,
+      "f1": 0.9380053908355795,
+      "external_recall": 0.9310344827586207,
+      "clean_scene_false_alarm": 0.045,
+      "cpu_ms_per_image": 148.1353552004748,
+      "weights": {
+        "bias": -4.52610898674162,
+        "det_max": 5.084298358641448,
+        "log_box_count": 2.4530893407278938,
+        "clip_waste": 1.6975965906261572
+      }
+    },
+    {
+      "method": "yolo11n detector",
+      "auroc": 0.9776099981843491,
+      "average_precision": 0.974859584859593,
+      "threshold": 0.05676047131419182,
+      "precision": 0.8726968174204355,
+      "recall": 0.9774859287054409,
+      "f1": 0.9221238938053097,
+      "external_recall": 0.9482758620689655,
+      "clean_scene_false_alarm": 0.0875,
+      "cpu_ms_per_image": 55.96072399930563
+    },
+    {
+      "method": "Hybrid: yolo11n + CLIP",
+      "auroc": 0.9857199055861526,
+      "average_precision": 0.9831047133288942,
+      "threshold": 0.18505058772298058,
+      "precision": 0.8804713804713805,
+      "recall": 0.9812382739212008,
+      "f1": 0.9281277728482697,
+      "external_recall": 0.9482758620689655,
+      "clean_scene_false_alarm": 0.07,
+      "cpu_ms_per_image": 167.73082819931915,
+      "weights": {
+        "bias": -4.486262923537698,
+        "det_max": 4.632650325396102,
+        "log_box_count": 2.569637471816128,
+        "clip_waste": 1.8588482550972267
+      }
+    },
+    {
+      "method": "yolo11s detector",
+      "auroc": 0.9714730981056708,
+      "average_precision": 0.9621596913437255,
+      "threshold": 0.07124228775501251,
+      "precision": 0.9050966608084359,
+      "recall": 0.9662288930581614,
+      "f1": 0.9346642468239564,
+      "external_recall": 0.8620689655172413,
+      "clean_scene_false_alarm": 0.0525,
+      "cpu_ms_per_image": 131.83016300172312
+    },
+    {
+      "method": "Hybrid: yolo11s + CLIP",
+      "auroc": 0.9847212975851842,
+      "average_precision": 0.9829821448375119,
+      "threshold": 0.05817556981575049,
+      "precision": 0.8821548821548821,
+      "recall": 0.9831144465290806,
+      "f1": 0.929902395740905,
+      "external_recall": 0.9655172413793104,
+      "clean_scene_false_alarm": 0.0675,
+      "cpu_ms_per_image": 243.60026720173664,
+      "weights": {
+        "bias": -4.766142381535396,
+        "det_max": 4.665445489386987,
+        "log_box_count": 2.835588061829294,
+        "clip_waste": 2.0154834402139263
+      }
+    },
+    {
+      "method": "rfdetr_nano detector",
+      "auroc": 0.9910321975428191,
+      "average_precision": 0.9899583146264865,
+      "threshold": 0.21420975029468536,
+      "precision": 0.9422382671480144,
+      "recall": 0.9793621013133208,
+      "f1": 0.9604415823367065,
+      "external_recall": 0.9655172413793104,
+      "clean_scene_false_alarm": 0.015,
+      "cpu_ms_per_image": 182.17948099481873
+    },
+    {
+      "method": "Hybrid: rfdetr_nano + CLIP",
+      "auroc": 0.9912122495914786,
+      "average_precision": 0.990328993598867,
+      "threshold": 0.5420819941427643,
+      "precision": 0.9626865671641791,
+      "recall": 0.9681050656660413,
+      "f1": 0.9653882132834425,
+      "external_recall": 0.9827586206896551,
+      "clean_scene_false_alarm": 0.01,
+      "cpu_ms_per_image": 293.94958519483225,
+      "weights": {
+        "bias": -6.142996734165723,
+        "det_max": 7.509969227505189,
+        "log_box_count": 1.5292361706167419,
+        "clip_waste": 1.0360682877562275
+      }
+    }
+  ],
+  "notes": [
+    "CPU times are ONNX Runtime on Kaggle's CPU with all its threads, at batch 1; a recent laptop CPU is usually as fast or faster.",
+    "YOLO26 and YOLO11 are Ultralytics models under AGPL-3.0; RF-DETR is Apache-2.0.",
+    "The heuristic score is min(peak/22, clutter/0.4); the app's own rule is the same score >= 1."
+  ],
+  "dataset": {
+    "taco/train": {
+      "kept": 4200,
+      "near_duplicates_dropped": 0
+    },
+    "taco/val": {
+      "kept": 1546,
+      "near_duplicates_dropped": 158
+    },
+    "taco/test": {
+      "kept": 80,
+      "near_duplicates_dropped": 20
+    },
+    "riverrevive/train": {
+      "kept": 1693,
+      "near_duplicates_dropped": 0
+    },
+    "riverrevive/val": {
+      "kept": 188,
+      "near_duplicates_dropped": 24
+    },
+    "riverrevive/test": {
+      "kept": 186,
+      "near_duplicates_dropped": 26
+    },
+    "rft/train": {
+      "kept": 1680,
+      "near_duplicates_dropped": 0
+    },
+    "rft/val": {
+      "kept": 212,
+      "near_duplicates_dropped": 27
+    },
+    "rft/test": {
+      "kept": 429,
+      "near_duplicates_dropped": 52
+    },
+    "image_level": {
+      "val": {
+        "positive": 1500,
+        "negative": 560
+      },
+      "test": {
+        "positive": 533,
+        "negative": 620
+      }
+    },
+    "images": {
+      "train": 8373,
+      "val": 1946,
+      "test": 695
+    }
+  }
+}
