@@ -1,65 +1,125 @@
-import { isTaskClosed } from '../constants/status'
-import { ArrowRight, CalendarPlus, CircleCheck, Download, Plus, Satellite, Search, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { SiteFormModal } from '../components/sites/SiteFormModal'
-import { SitesViewSwitch } from '../components/sites/SitesViewSwitch'
 import { Badge } from '../components/ui/Badge'
-import { Button } from '../components/ui/Button'
-import { PageHeader } from '../components/ui/PageHeader'
-import { SummaryStrip } from '../components/ui/SummaryStrip'
+import { capsule } from '../components/ui/capsule'
 import { SITE_TYPES } from '../constants/sites'
-import { SITE_STATUS } from '../constants/status'
+import { SITE_STATUS, isTaskClosed } from '../constants/status'
 import { useApp } from '../hooks/useApp'
 import { buildSiteBudgetRows } from '../utils/budget'
 import { cn } from '../utils/cn'
 import { downloadCsv } from '../utils/csv'
 import { formatBdt } from '../utils/currency'
-import { useMeeting } from '../hooks/useMeeting'
 import { formatDateLabel, todayKey } from '../utils/schedule'
 
+// Columns on wide screens. Coordinators do not see budgets, so their rows have one column fewer.
+const COLUMNS = {
+  withBudget: 'lg:grid-cols-[minmax(0,1fr)_12rem_4.5rem_4.5rem_10rem_8.5rem]',
+  plain: 'lg:grid-cols-[minmax(0,1fr)_12rem_4.5rem_4.5rem_8.5rem]',
+}
+
+// A short list is quicker to scan than to search, so the search box appears only from this many sites.
+const SEARCH_FROM = 9
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+/** A dash for an empty cell, read out as "none". */
+function Empty() {
+  return <span className="text-slate-300"><span aria-hidden="true">—</span><span className="sr-only">none</span></span>
+}
+
+function Count({ label, value }) {
+  return <span className={cn('hidden text-right text-xs tabular-nums lg:block', value ? 'font-semibold text-slate-900' : 'text-slate-300')}><span className="sr-only">{label}: </span>{value}</span>
+}
+
+/** One lake. The whole row opens its page; on phones the number columns become one short line. */
+function SiteRow({ site, budget, openTasks, nextVisit, columns, showBudget }) {
+  const status = SITE_STATUS[site.status] ?? SITE_STATUS.inconclusive
+  const hasBudget = Boolean(budget?.planned || budget?.actual)
+  const summary = [
+    site.openReports > 0 && plural(site.openReports, 'open report'),
+    openTasks > 0 && plural(openTasks, 'open task'),
+    budget?.overBudget && 'Over budget',
+    nextVisit && `Visit ${formatDateLabel(nextVisit.date)}`,
+  ].filter(Boolean).join(' · ')
+
+  return (
+    <li>
+      <Link to={`/sites/${site.id}`} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3.5 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400', columns)}>
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-semibold text-slate-900">{site.name}</span>
+          <span className="mt-0.5 block truncate text-xs text-slate-500">{site.location} · {site.area}</span>
+        </span>
+        <span className="justify-self-end lg:justify-self-start"><Badge tone={status.tone} className="whitespace-nowrap">{status.label}</Badge></span>
+        <Count label="Open reports" value={site.openReports} />
+        <Count label="Open tasks" value={openTasks} />
+        {showBudget && (
+          <span className="hidden text-right text-xs tabular-nums lg:block">
+            <span className="sr-only">Budget used: </span>
+            {hasBudget
+              ? <><span className={budget.overBudget ? 'font-semibold text-amber-700' : 'text-slate-900'}>{formatBdt(budget.actual)}</span><span className="text-slate-400"> / {formatBdt(budget.planned)}</span></>
+              : <Empty />}
+          </span>
+        )}
+        <span className="hidden pl-4 text-xs lg:block">
+          <span className="sr-only">Next visit: </span>
+          {nextVisit ? <><span className="text-slate-900">{formatDateLabel(nextVisit.date)}</span><span className="text-slate-400"> · {nextVisit.startTime}</span></> : <Empty />}
+        </span>
+        {summary && <span className="col-span-2 text-xs text-slate-500 lg:hidden">{summary}</span>}
+      </Link>
+    </li>
+  )
+}
+
+/**
+ * The Sites tab: every lake the person works with, one row each; a row opens the lake's page.
+ * Managers also see budgets, can export the list and add a site. A field coordinator sees only the lakes they have tasks at.
+ */
 export function SitesRegisterPage() {
-  const { can, sites, tasks, siteBudgets, expenses, meetings } = useApp()
+  const { can, scope, siteBudgets } = useApp()
+  const { sites, tasks, expenses, meetings } = scope
   const [searchParams] = useSearchParams()
   const [search, setSearch] = useState('')
-  // Links such as "Sites to review" open the register already filtered.
+  // Links such as "Sites to review" open the list already filtered.
   const [status, setStatus] = useState(() => (SITE_STATUS[searchParams.get('status')] ? searchParams.get('status') : 'all'))
   const [adding, setAdding] = useState(false)
   const [addedId, setAddedId] = useState('')
-  const canSchedule = can('schedule.manage')
-  const { openMeeting } = useMeeting()
+  const showBudget = can('budget.view')
+  const canAdd = can('sites.add')
   const added = sites.find((site) => site.id === addedId)
   const today = todayKey()
 
   const rows = useMemo(() => {
-    const budgets = new Map(buildSiteBudgetRows(sites, tasks, siteBudgets, expenses).map((row) => [row.id, row]))
-    return sites.map((site) => {
-      const nextVisit = meetings
+    const budgets = new Map(showBudget ? buildSiteBudgetRows(sites, tasks, siteBudgets, expenses).map((row) => [row.id, row]) : [])
+    return sites.map((site) => ({
+      site,
+      budget: budgets.get(site.id),
+      openTasks: tasks.filter((task) => task.siteId === site.id && !isTaskClosed(task)).length,
+      nextVisit: meetings
         .filter((meeting) => meeting.siteId === site.id && meeting.status === 'scheduled' && meeting.date >= today)
-        .sort((a, b) => a.date.localeCompare(b.date))[0]
-      return {
-        site,
-        budget: budgets.get(site.id),
-        openTasks: tasks.filter((task) => task.siteId === site.id && !isTaskClosed(task)).length,
-        nextVisit,
-      }
-    })
-  }, [expenses, meetings, siteBudgets, sites, tasks, today])
+        .sort((a, b) => a.date.localeCompare(b.date) || String(a.startTime).localeCompare(String(b.startTime)))[0],
+    }))
+  }, [expenses, meetings, showBudget, siteBudgets, sites, tasks, today])
 
-  const filtered = rows.filter(({ site }) => {
-    const term = search.trim().toLowerCase()
-    const matchesSearch = !term || `${site.name} ${site.location}`.toLowerCase().includes(term)
-    return matchesSearch && (status === 'all' || site.status === status)
-  })
+  const filters = [
+    { id: 'all', label: 'All', count: sites.length },
+    ...Object.entries(SITE_STATUS)
+      .map(([id, item]) => ({ id, label: item.label, count: sites.filter((site) => site.status === id).length }))
+      .filter((filter) => filter.count > 0 || filter.id === status),
+  ]
+  // Filters only help when the lakes are in more than one state.
+  const showFilters = filters.length > 2 || status !== 'all'
+  const showSearch = sites.length >= SEARCH_FROM
+  const term = showSearch ? search.trim().toLowerCase() : ''
+  const shown = rows.filter(({ site }) => (status === 'all' || site.status === status) && (!term || `${site.name} ${site.location}`.toLowerCase().includes(term)))
+  const columns = showBudget ? COLUMNS.withBudget : COLUMNS.plain
+  const emptyText = sites.length ? 'No sites match.' : canAdd ? 'No sites yet.' : 'Lakes where you have tasks will show here.'
 
-  const reviewCount = sites.filter((site) => site.status === 'needs_review').length
-  const followUpCount = sites.filter((site) => site.status === 'confirmed').length
-  const overBudget = rows.filter((row) => row.budget?.overBudget).length
-
-  function exportRegister() {
+  function exportList() {
     downloadCsv(`terralink-sites-${today}.csv`, [
       ['Site', 'Location', 'Type', 'Responsible authority', 'Status', 'Mapped area', 'Open reports', 'Boundary source', 'Open tasks', 'Planned (BDT)', 'Actual (BDT)', 'Remaining (BDT)', 'Next scheduled visit'],
-      ...filtered.map(({ site, budget, openTasks, nextVisit }) => [
+      ...shown.map(({ site, budget, openTasks, nextVisit }) => [
         site.name, site.location, SITE_TYPES[site.type]?.label ?? 'Lake', site.authority ?? '', SITE_STATUS[site.status]?.label ?? site.status, site.area, site.openReports, site.boundarySource,
         openTasks, budget?.planned ?? 0, budget?.actual ?? 0, budget?.remaining ?? 0, nextVisit ? `${nextVisit.date} ${nextVisit.startTime}` : '',
       ]),
@@ -68,117 +128,52 @@ export function SitesRegisterPage() {
 
   return (
     <div className="animate-fade-in space-y-5 pb-8">
-      <PageHeader
-        description="Every lake with its status, reports, open work, budget and next visit."
-        actions={(
-          <div className="flex flex-wrap items-center gap-2">
-            <SitesViewSwitch />
-            <Button type="button" variant="secondary" onClick={exportRegister}><Download size={15} />Export CSV</Button>
-            {can('sites.add') && <Button type="button" onClick={() => setAdding(true)}><Plus size={15} />Add site</Button>}
+      {(showFilters || showSearch || showBudget || canAdd) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {showFilters && filters.map(({ id, label, count }) => (
+            <button key={id} type="button" aria-pressed={status === id} onClick={() => setStatus(id)} className={capsule(status === id, 'sm')}>
+              {label}<span className={cn('tabular-nums', status === id ? 'text-slate-500' : 'text-slate-400')}>{count}</span>
+            </button>
+          ))}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {showSearch && <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search lakes" aria-label="Search sites" className="h-9 w-52 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400" />}
+            {showBudget && <button type="button" onClick={exportList} className="hidden h-9 items-center rounded-lg px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:inline-flex">Export CSV</button>}
+            {canAdd && <button type="button" onClick={() => setAdding(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-800"><Plus size={15} />Add site</button>}
           </div>
-        )}
-      />
+        </div>
+      )}
 
       {added && (
-        <div className="animate-fade-in flex flex-col gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 sm:flex-row sm:items-center">
-          <CircleCheck size={18} className="shrink-0 text-green-600" />
-          <p className="flex-1 text-xs text-green-900"><strong className="font-semibold">{added.name}</strong> was added to the register ({added.area}). Run its first satellite comparison to measure the water area.</p>
-          <div className="flex shrink-0 items-center gap-2">
-            {can('measurement.run') && <Button as={Link} to={`/compare/${added.id}`} className="h-8 min-h-8 px-3 text-xs"><Satellite size={13} />Run comparison</Button>}
-            <Button as={Link} to={`/sites/${added.id}`} variant="secondary" className="h-8 min-h-8 px-3 text-xs">Open site</Button>
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-green-50 px-4 py-3 text-xs text-green-900">
+          <p className="min-w-0 flex-1"><strong className="font-semibold">{added.name}</strong> was added. Next, measure its water area.</p>
+          <div className="flex items-center gap-1">
+            {can('measurement.run') && <Link to={`/compare/${added.id}`} className="inline-flex h-8 items-center rounded-lg bg-brand-700 px-3 font-semibold text-white transition-colors hover:bg-brand-800">Run comparison</Link>}
             <button type="button" onClick={() => setAddedId('')} aria-label="Dismiss" className="grid size-8 place-items-center rounded-lg text-green-700 hover:bg-green-100"><X size={15} /></button>
           </div>
         </div>
       )}
 
-      <SummaryStrip
-        items={[
-          { label: 'monitored sites', value: sites.length },
-          { label: 'awaiting review', value: reviewCount, tone: reviewCount ? 'amber' : undefined },
-          { label: 'with a reported issue', value: sites.filter((site) => site.status === 'reported_issue').length },
-          { label: 'confirmed for follow-up', value: followUpCount, tone: followUpCount ? 'rose' : undefined },
-          { label: 'over budget', value: overBudget, tone: overBudget ? 'rose' : undefined },
-        ]}
-      />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="relative min-w-[220px] flex-1 sm:max-w-xs">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search water bodies or areas" aria-label="Search sites" className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-700 outline-none focus:border-brand-400" />
-        </label>
-        <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Status" className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400">
-          <option value="all">All statuses</option>
-          {Object.entries(SITE_STATUS).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
-        </select>
-        <p className="ml-auto text-xs text-slate-500"><strong className="font-semibold text-slate-800">{filtered.length}</strong> of {sites.length} sites</p>
-      </div>
-
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-xs">
-            <thead className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-              <tr>
-                <th className="px-5 py-3">Site</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3 text-right">Mapped area</th>
-                <th className="px-3 py-3 text-right">Open reports</th>
-                <th className="px-3 py-3 text-right">Open tasks</th>
-                <th className="px-3 py-3 text-right">Budget used</th>
-                <th className="px-3 py-3">Next visit</th>
-                <th className="px-5 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map(({ site, budget, openTasks, nextVisit }) => {
-                const statusInfo = SITE_STATUS[site.status] ?? SITE_STATUS.inconclusive
-                return (
-                  <tr key={site.id} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <Link to={`/sites/${site.id}`} className="font-semibold text-slate-800 hover:text-brand-700">{site.name}</Link>
-                        {site.custom && <span className="rounded bg-green-100 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-green-700">Added</span>}
-                      </div>
-                      <p className="mt-0.5 text-[10px] text-slate-400">{site.location}{site.type ? ` · ${SITE_TYPES[site.type]?.label}` : ''}{site.authority ? ` · ${site.authority}` : ''}</p>
-                    </td>
-                    <td className="px-3 py-3"><Badge tone={statusInfo.tone} className="px-2 py-0.5 text-[10px]">{statusInfo.label}</Badge></td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-600">{site.area}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-700">{site.openReports}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-700">{openTasks}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      <span className={cn('font-semibold', budget?.overBudget ? 'text-amber-700' : 'text-slate-700')}>{formatBdt(budget?.actual)}</span>
-                      <span className="text-slate-400"> / {formatBdt(budget?.planned)}</span>
-                    </td>
-                    <td className="px-3 py-3">
-                      {nextVisit
-                        ? <a href={nextVisit.meetUrl || nextVisit.calendarUrl || 'https://calendar.google.com/calendar/r'} target="_blank" rel="noreferrer" className="font-medium text-slate-700 hover:text-brand-700">{formatDateLabel(nextVisit.date)}<span className="text-slate-400"> · {nextVisit.startTime}</span></a>
-                        : <span className="text-slate-400">Not scheduled</span>}
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        {canSchedule && (
-                          <button
-                            type="button"
-                            onClick={() => openMeeting({ siteId: site.id, title: `${site.name} field verification visit` })}
-                            title="Schedule a meeting or visit"
-                            aria-label={`Schedule a meeting about ${site.name}`}
-                            className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                          >
-                            <CalendarPlus size={15} />
-                          </button>
-                        )}
-                        <Link to={`/sites/${site.id}`} className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-50">Open <ArrowRight size={13} className="text-slate-500" /></Link>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-              {!filtered.length && <tr><td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">No sites match the current filters.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+      <section aria-label="Sites" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+        {shown.length ? (
+          <>
+            <div aria-hidden="true" className={cn('hidden gap-x-4 border-b border-slate-100 px-5 py-2.5 text-[11px] font-medium text-slate-400 lg:grid', columns)}>
+              <span>Lake</span>
+              <span>Status</span>
+              <span className="text-right">Reports</span>
+              <span className="text-right">Tasks</span>
+              {showBudget && <span className="text-right">Budget used</span>}
+              <span className="pl-4">Next visit</span>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {shown.map((row) => <SiteRow key={row.site.id} {...row} columns={columns} showBudget={showBudget} />)}
+            </ul>
+          </>
+        ) : (
+          <p className="px-5 py-12 text-center text-xs text-slate-500">{emptyText}</p>
+        )}
       </section>
 
-      {adding && <SiteFormModal onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); setStatus('all'); setAddedId(id) }} />}
+      {adding && <SiteFormModal onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); setStatus('all'); setSearch(''); setAddedId(id) }} />}
     </div>
   )
 }

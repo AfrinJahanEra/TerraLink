@@ -1,5 +1,4 @@
 import { isTaskClosed } from '../constants/status'
-import { taskBudget } from './budget'
 import { addDays, todayInDhaka } from './reports'
 
 /** Team role that does field work. Tasks can only be assigned to people holding it. */
@@ -49,28 +48,21 @@ export function beforeReportFor(task, reports) {
   return onSite[0] ?? linked
 }
 
-const PRIORITY_RANK ={ Urgent: 0, High: 1, Medium: 2, Low: 3 }
+const PRIORITY_RANK = { Urgent: 0, High: 1, Medium: 2, Low: 3 }
 
-export const TASK_SORTS = { recent: 'Newest', due: 'Due date', priority: 'Priority', cost: 'Budget' }
-
-/** When the task reached its current assignee; reassigning counts as a new assignment. */
-export const assignedTime = (task) => task.assignedAt ?? task.createdAt ?? ''
-
-export function sortTasks(tasks, sort) {
-  const byDue = (a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '')
-  const list = [...tasks]
-  if (sort === 'priority') return list.sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || byDue(a, b))
-  if (sort === 'cost') return list.sort((a, b) => taskBudget(b) - taskBudget(a))
-  if (sort === 'recent') return list.sort((a, b) => assignedTime(b).localeCompare(assignedTime(a)) || byDue(a, b))
-  return list.sort(byDue)
+/**
+ * The order of the task list. Open work goes by deadline, so late tasks come first and higher priority breaks a tie;
+ * finished work goes newest first.
+ */
+export function orderTasks(tasks) {
+  const closedAt = (task) => task.resolution?.at ?? task.dueDate ?? ''
+  return [...tasks].sort((a, b) => {
+    const closedA = isTaskClosed(a)
+    if (closedA !== isTaskClosed(b)) return closedA ? 1 : -1
+    if (closedA) return closedAt(b).localeCompare(closedAt(a))
+    return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9)
+  })
 }
-
-/** One-click views over open work; they combine with the site, assignee and stage filters. */
-export const TASK_QUICK_VIEWS = [
-  { id: 'overdue', label: 'Overdue', test: isTaskOverdue },
-  { id: 'week', label: 'Due in 7 days', test: (task) => { const days = daysUntilDue(task.dueDate); return !isTaskClosed(task) && days !== null && days >= 0 && days <= 7 } },
-  { id: 'high', label: 'High priority', test: (task) => !isTaskClosed(task) && (task.priority === 'High' || task.priority === 'Urgent') },
-]
 
 /** Short deadline label that stays correct as days pass. */
 export function dueLabel(dueDate) {

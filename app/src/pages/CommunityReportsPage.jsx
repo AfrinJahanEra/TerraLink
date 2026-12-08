@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ReportCard } from '../components/community/ReportCard'
 import { ReportDetail } from '../components/community/ReportDetail'
@@ -7,13 +8,11 @@ import { ComparisonModal } from '../components/compare/ComparisonModal'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
 import { capsule } from '../components/ui/capsule'
+import { REFERENCE_PHOTOS } from '../data/referencePhotos'
 import { useApp } from '../hooks/useApp'
 import { useNotice } from '../hooks/useNotice'
 import { cn } from '../utils/cn'
 import { describeTaskFollowUp } from '../utils/communications'
-
-/** XL is where the list and the report sit side by side; below it the report follows the list. */
-const SIDE_BY_SIDE = '(min-width: 1280px)'
 
 // What needs the manager comes first. Pending and under review are both still waiting for a decision.
 const FILTERS = [
@@ -42,10 +41,12 @@ export function CommunityReportsPage() {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [communityReports, siteFilter, matchesStatus],
   )
-  // The newest report opens by itself, so the side panel is never empty.
-  const selected = communityReports.find((report) => report.id === selectedId) ?? visible[0] ?? null
+  // Nothing opens by itself: the list is the page until a report is clicked.
+  const selected = communityReports.find((report) => report.id === selectedId) ?? null
   const siteOf = (report) => sites.find((site) => site.id === report?.siteId) ?? null
   const selectedSite = siteOf(selected)
+  // The close button floats over the photo; without one, the report starts lower so the button has room.
+  const hasPicture = Boolean(selected?.photos.length || REFERENCE_PHOTOS[selected?.siteId])
   const comparing = sites.find((site) => site.id === comparingId) ?? null
 
   // Stable, so the floating page's Esc listener is not re-added on every render.
@@ -58,11 +59,16 @@ export function CommunityReportsPage() {
     setSearchParams(next, { replace: true })
   }
 
-  function openReport(id) {
-    setParam('report', id)
-    // On narrow screens the report is below the list: bring it into view.
-    if (!window.matchMedia(SIDE_BY_SIDE).matches) window.requestAnimationFrame(() => document.getElementById('report-side')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-  }
+  const openReport = (id) => setParam('report', id)
+  const closeReport = useCallback(() => setSearchParams((current) => { current.delete('report'); return current }, { replace: true }), [setSearchParams])
+
+  // Escape closes the open report, unless something (such as the satellite comparison) is open over it.
+  useEffect(() => {
+    if (!selected) return undefined
+    const onKeyDown = (event) => { if (event.key === 'Escape' && !document.querySelector('[role="dialog"][aria-modal="true"]')) closeReport() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [closeReport, selected])
 
   function reviewed(message, task = null) {
     showNotice(message)
@@ -83,7 +89,8 @@ export function CommunityReportsPage() {
         </select>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(400px,0.85fr)]">
+      {/* Wide screens: the open report sits beside the list. Narrower: it slides in from the right, over the list. */}
+      <div className={cn('grid items-start gap-5', selected && 'xl:grid-cols-[minmax(0,1fr)_minmax(400px,0.85fr)]')}>
         <section aria-label="Reports" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
           {visible.length ? (
             <div className="divide-y divide-slate-100">
@@ -94,23 +101,25 @@ export function CommunityReportsPage() {
           )}
         </section>
 
-        <section id="report-side" aria-label="Report" className="flex scroll-mt-20 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card xl:sticky xl:top-20 xl:max-h-[calc(100svh-10rem)]">
-          {selected ? (
-            // Keyed by report, so a newly opened report starts at the top with an empty review.
-            <div key={selected.id} className="min-h-0 flex-1 overflow-y-auto p-5">
-              <ReportDetail report={selected} siteName={selectedSite?.name} showPrivate>
-                {selectedSite && canCompare && <Button type="button" variant="secondary" onClick={() => setComparingId(selectedSite.id)} className="mt-5 h-10 w-full">View satellite comparison</Button>}
-                {canReview && (
-                  <div className="mt-5 border-t border-slate-100 pt-5">
-                    <ReportReview report={selected} site={selectedSite} onDone={reviewed} />
-                  </div>
-                )}
-              </ReportDetail>
-            </div>
-          ) : (
-            <p className="py-10 text-center text-xs text-slate-500">Select a report to see it here.</p>
-          )}
-        </section>
+        {selected && (
+          <>
+            <button type="button" aria-label="Close report" onClick={closeReport} className="fixed inset-0 z-[999] cursor-default bg-slate-950/40 xl:hidden" />
+            <section aria-label="Report" className="fixed inset-y-0 right-0 z-[1000] flex w-full max-w-lg animate-slide-in flex-col bg-white shadow-pop xl:sticky xl:top-20 xl:z-auto xl:max-h-[calc(100svh-10rem)] xl:w-auto xl:max-w-none xl:animate-fade-in xl:rounded-xl xl:border xl:border-slate-200 xl:shadow-card">
+              <button type="button" onClick={closeReport} aria-label="Close" className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-full bg-white/90 text-slate-600 shadow-card transition hover:bg-white hover:text-slate-950"><X size={17} /></button>
+              {/* Keyed by report, so a newly opened report starts at the top with an empty review. */}
+              <div key={selected.id} className={cn('thin-scroll min-h-0 flex-1 overflow-y-auto p-5', !hasPicture && 'pt-14')}>
+                <ReportDetail report={selected} siteName={selectedSite?.name} showPrivate>
+                  {selectedSite && canCompare && <Button type="button" variant="secondary" onClick={() => setComparingId(selectedSite.id)} className="mt-5 h-10 w-full">View satellite comparison</Button>}
+                  {canReview && (
+                    <div className="mt-5 border-t border-slate-100 pt-5">
+                      <ReportReview report={selected} site={selectedSite} onDone={reviewed} />
+                    </div>
+                  )}
+                </ReportDetail>
+              </div>
+            </section>
+          </>
+        )}
       </div>
 
       {comparing && <ComparisonModal site={comparing} onClose={closeComparison} />}

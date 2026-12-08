@@ -43,7 +43,7 @@ Core ideas:
 - **Every decision becomes accountable work.** Confirmed findings become field tasks with an assignee, priority, due date, estimated cost and activity history.
 - **Costs stay linked.** Each expense is tied to a task and a site, and rolls up into site budgets and programme totals. Over-budget situations are flagged straight away.
 - **Integrations sit where the work happens.** Calendar events and email are actions inside tasks, meetings, budgets and reports. There is no separate integrations or settings page.
-- **Residents can report what they see, without an account.** Anyone can explore the public map and send a photo report for a real Dhaka water body. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
+- **Residents can report what they see, without an account.** Anyone can send a photo report for a real Dhaka water body and follow every report's status under Explore. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
 - **Real outlines on real imagery.** Five Dhaka water bodies are drawn from their OpenStreetMap shorelines on satellite imagery.
 - **Measured change, not invented change.** Pick a water body and two dates. TerraLink finds real Sentinel-2 scenes, measures the water inside the outline on each date, and reports the difference with its uncertainty, or says plainly that the data does not support a measurement.
 - **Verified outcome.** A verified report becomes an assigned task with a deadline, costs that need approval, completion photos, and a manager's decision on whether the problem was resolved.
@@ -57,9 +57,9 @@ Core ideas:
 | Who | Need |
 |---|---|
 | **Project managers** at environmental NGOs | Review findings, assign and approve work, control budgets, brief stakeholders. They never do the field work they approve |
-| **Field coordinators** | See only their own tasks and the sites they are at, start work, submit completion photos, record field costs |
+| **Field coordinators** | See only their own tasks and a map of the lakes they need to go to, with directions; start work, submit completion photos, record field costs |
 | **Programme leads and donors** | Receive clear, sourced and honest progress reports |
-| **Residents and community members** (no account) | Explore the monitored water bodies, report a problem with a photo and a map pin, and follow the review status of the reports they sent from their device |
+| **Residents and community members** (no account) | Report a problem with a photo and a map pin, and explore every report and where it stands, their own marked Yours |
 
 ## 4. End-to-End Workflow
 
@@ -82,7 +82,7 @@ Core ideas:
 2. The manager opens the **Site review** page, compares the annual satellite composites, and records a decision with a reason.
 3. A **field verification task** is created and assigned. A field visit is scheduled and the assignee is notified.
 4. The field coordinator updates progress, adds notes and evidence, and records **actual costs**.
-5. Expenses update the **site budget** and **programme totals**. Overspending is highlighted and a budget review can be scheduled.
+5. Approved requests go on the lake's receipt and into the **total expense**. When a lake's budget runs out, approving a request adds the missing money to it.
 6. The manager generates a **report**, shares it by email, and schedules a briefing if needed.
 7. Each task and meeting keeps its own history of emails and calendar events.
 
@@ -92,18 +92,17 @@ The navigation is organised like an ERP, with each area of work in its own modul
 
 ### Navigation
 
-There is no dashboard and no sidebar. A top bar holds five tabs in the middle, in the order the work happens: **Reports**, **Sites**, **Tasks**, **Budget** and **Team**. The open tab has a pale capsule behind it. A role sees only its tabs: a coordinator sees Sites and Tasks. A small count beside a tab shows what is waiting there and hides at zero (the Sites count shows lakes waiting for a review decision). On phones the tabs move to their own row under the logo.
+There is no dashboard and no sidebar. A top bar holds five tabs in the middle, in the order the work happens: **Reports**, **Sites**, **Tasks**, **Budget** and **Team**. The open tab has a pale rounded square behind it, and the tabs sit well apart. They carry no numbers. A role sees only its tabs: a coordinator sees **Tasks** and **Map**. Map shows where they are (a blue dot) and the lakes where they have open work, nearest first, each with its distance and **Directions**, which opens Google Maps with the route from their location. Nothing else is shown there: no status, reports or budgets. What is waiting comes from the **bell** beside the profile. Its red number counts what arrived since the list was last opened, and opening it clears the number. The list groups everything still waiting (for the manager: reports to review, work to approve, money requests, late tasks and lakes to decide; for a coordinator: tasks sent back, late or due today). New items have a dot, each group shows three with **View all**, and each item opens the report, task, lake or budget it is about. On tablets the tabs move to a second row under the logo. On phones they move to a bar along the bottom of the screen, each tab an icon with a short label, and the Ask AI button sits just above it.
 
-The Reports tab handles a report without leaving the list. Opening a report shows it in a panel beside the list: photos, details, the place on the lake outline and the review history. Below them, **View satellite comparison** opens the lake's full satellite comparison as a floating page over the list: the before and after images on the left; the dates, the result with **Save to site record**, and **Summary**, **Water area** and **Data quality** tabs on the right; and the site PDF. Closing it returns to the report. Under that button is the review: a note, then **Verify and assign task** (task, field coordinator, deadline and budget, all required) or **Reject** with a reason. A verified report can be given another task, and a rejected one can be reopened. The **Sites** tab shows the lakes as a **Map** or a **List** (Add site is on the list); each lake still opens its full review and satellite comparison pages there.
+The Reports tab handles a report without leaving the list. The list fills the page until a report is clicked; the report then opens beside the list on wide screens, or slides in from the right on smaller ones, and × or Esc closes it. It shows a large photo at the top (the report's own, or else a credited photo of the lake, labelled as not from the report), the details and, folded away, the review history. Below them, **View satellite comparison** opens the lake's full satellite comparison as a floating page over the list: the before and after images on the left; the dates, the result with **Save to site record**, and **Summary**, **Water area** and **Data quality** tabs on the right; and the site PDF. Closing it returns to the report. Under that button is the review: a note, then **Verify and assign task** (task, field coordinator, deadline and budget, all required) or **Reject** with a reason. A verified report can be given another task, and a rejected one can be reopened. The **Sites** tab is one list of the lakes: name, status, open reports, open tasks, budget used and next visit, with status filters, **Add site** and **Export CSV**. A row opens the lake's review and satellite comparison pages. On phones each row shows the numbers as one short line. `/map` is the coordinator's map; the manager's map is on the public side (`/explore`).
 
-**Ask AI** (TerraLink Copilot) is a round button in the bottom-right corner of every workspace page. It opens a chat panel (full screen on phones) with three suggested questions, and the conversation stays while moving between pages. The account menu, opened from the avatar, holds Progress reports, My role and access, Reset sample data and Sign out. The project manager starts on Reports; a coordinator starts on **My tasks**, with their next meeting above the board.
+**Ask AI** (TerraLink Copilot) is a round button in the bottom-right corner of every workspace page. It opens a chat panel (full screen on phones) with three suggested questions, and the conversation stays while moving between pages. The account menu, opened from the avatar, holds **Report & settings** and **Sign out**. Report & settings opens one floating page over the current page (`?sheet=report` or `?sheet=settings`, so it works on any workspace page). It has two capsule tabs. **Progress report** is the manager's report (see Reports below). **Settings** is a staff card (name, email, role), what the role can and cannot do, and, for the manager, **Reset** for the sample data with a confirm step. A coordinator gets Settings only. The old `/reports` address opens the report over the Reports tab. The project manager starts on Reports; a coordinator starts on **My tasks**, with their next meeting above the board.
 
 ### Monitoring
 
 | Module | Description |
 |---|---|
-| **Wetland map** | Satellite map of the five monitored Dhaka water bodies, drawn as polygons from their mapped outlines, with status filters, a searchable directory, community report markers, and a street layer. |
-| **Sites register** | Tabular register of every site with location, mapped area, open community reports, status, open tasks and linked budget figures. |
+| **Sites list** | One row per lake: location, mapped area, status, open community reports, open tasks, budget used and the next visit. Manager only. |
 | **Community reports** | Review queue for photo reports from residents. Each report shows its photos, location, dates and review history, and a manager can start review, verify, or reject with a reason, then create a field task from a verified report. Each report also shows the AI waste detection: marked photos, severity and a PDF. |
 | **Satellite comparison** | Choose a water body and two dates. TerraLink picks the clearest Sentinel-2 scene near each date, draws both over the same extent with a swipe or side-by-side view, shows the water mask and mapped outline, and reports measured water area per date, the change, a verdict and the data quality. A manager or operator can save the result to the site record. |
 | **Site review** | The saved measurement (or an honest "not yet measured"), the observation record and the manager decision panel. |
@@ -113,39 +112,38 @@ The Reports tab handles a report without leaving the list. Opening a report show
 
 | Module | Description |
 |---|---|
-| **Tasks** | Board and list of assigned work. A task can come from a verified community report and keeps the link. Stages: Open, In progress, Blocked (reason required), Awaiting verification, Completed and Cancelled (reason required); overdue is a flag, not a stage. The task drawer shows the original report photo beside the completion photos, approved and pending costs against the estimate, and the manager's review. Follow-up actions: email reminder and Google Meet. The completion review includes the AI cleanup check (section 8.2). |
+| **Tasks** | One list of assigned work under capsule filters: **To review**, **Active**, **Overdue** and **Done** for the manager; **To do**, **Submitted** and **Done** for a field coordinator. The page opens on the first filter with something in it. Each row shows the task, its ID and lake, its stage when that is Blocked or In progress (with the reason when blocked), the person, the deadline ("2 days overdue" in red, "Due in 3 days") and the budget. Late work comes first, then by deadline; one search box finds a task by title, ID, lake or person, and a lake's page opens the list filtered to that lake. A task can come from a verified community report and keeps the link. Stages: Open, In progress, Blocked (reason required), Awaiting verification, Completed and Cancelled (reason required); overdue is a flag, not a stage. A task opens in a side panel with no step-by-step instructions. Under the description, a four-step bar (Open, In progress, Awaiting verification, Completed) shows at a glance where the task is, with "blocked" added to In progress when it is blocked. Below it is only what can happen next: one row of buttons (Start work, Mark as done, Report blocked or Resume work for the coordinator; Send reminder, Set up meeting and Cancel task for the manager), then the report photo beside the photos of the finished work, the review (Check photos with AI, the result, a note, Approve or Send back), the costs as one "spent of budget" line with each expense, the plan (person, deadline, budget), notes, and the history folded away. The completion review includes the AI cleanup check (section 8.2). |
 | **Schedule and meetings** | Month calendar and agenda views of meetings and task deadlines. Supports field visits, review meetings, report briefings, budget reviews and team syncs, with attendees, agenda, calendar sync and invitations. |
+| **Meetings** | One dialog, opened from **Meeting** on the Team page, **Set up meeting** in a task, a lake's page or a report. Tap team members to invite them (field team and office in two groups; a task's coordinator comes already picked), or type any other email. Then title, date, start, length and an optional agenda. **Create meeting** makes a Google Meet link from the manager's Google account: the meeting goes into the manager's Google Calendar and each guest's, and each guest is emailed the link. The dialog then shows the link with Copy, who was invited, and **Join now**. |
 
 ### Finance
 
 | Module | Description |
 |---|---|
-| **Budgets** | Planned allocation, actual cost, remaining and committed amounts per site or per task. Includes over-budget alerts, allocation editing for managers, and a one-click "Schedule budget review" action. |
+| **Budgets** | Built around one flow: each lake has a budget; when the field team needs money they send a request; the project manager approves or rejects it; an approved request goes on the lake's receipt and into the total expense. The page has three parts. **Total expense** at the top, with the total budget and what is left. **Requests**, one ticket each: the amount on the stub, then what it is for, the lake, who asked and what the lake will have left (or how much its budget is short), with **Approve** and **Reject** (a reason is needed). When the lake's budget cannot cover a request, the button reads **Approve + ৳X budget** and approving it also raises the lake's budget by that amount. **Lakes**, one paper receipt each: the budget (with **Edit**, and any money added on approval), every approved payment with its date and amount, then Spent and Left. A payment with a receipt photo opens it. |
 | **Expenses** | Ledger of costs by category with an optional receipt photo. An expense counts toward the task and site cost only after the project manager approves it; a rejected one needs a reason. |
 
 ### People
 
 | Module | Description |
 |---|---|
-| **Team** | Member directory with email, availability and live workload, calculated from open tasks. |
+| **Team** | **Field team**: one card per field coordinator. At the top: initials, name, availability (Available, Limited or On leave) and the number of late tasks. Then **Workload**, open tasks against their limit (**Max open tasks**, e.g. 3/4), with "Can take 1 more", "Full" or "1 over limit" and a bar with one segment per task they can hold: teal for a task, amber above the limit, grey while free. Under it, their open tasks, soonest first, each with its lake and due date ("Tomorrow", "11 Dec", or "2d late" in red; blocked tasks say so); three show, the rest behind "N more", and a task opens it. **Assign task** opens the new-task form with that person already chosen (not shown for someone on leave). **Office**: everyone else as plain rows with role, email and availability. **Meeting** opens the meeting dialog; **Add member** and **Edit** open one short form (name, email, role, availability, and max open tasks for field coordinators). |
 
 ### Reporting
 
 | Module | Description |
 |---|---|
-| **Reports** | Generates a report for a chosen site and date range: key figures, water bodies, decisions, community reports, tasks, cost variance, limitations and sources. **Download PDF** saves it to the device. **Send** opens a list of people (team members plus any extra address); each person has their own Send button, and the email carries a subject, a summary table and the PDF as an attachment. A report briefing can also be scheduled. |
+| **Reports** | Opens from the account menu (**Report & settings**) as a floating page over the current page. Generates a report for a chosen site and date range: key figures, water bodies, decisions, community reports, tasks, cost variance, limitations and sources. **Download PDF** saves it to the device. **Send** opens a list of people (team members plus any extra address); each person has their own Send button, and the email carries a subject, a summary table and the PDF as an attachment. A report briefing can also be scheduled. |
 | **TerraLink Copilot** | Free-text questions in English, Bangla or Banglish, answered from the current workspace state within the role's access, with source chips that show which records were used (section 10). When information is not available it says so instead of guessing. |
 
 ### Community pages (open to everyone, no account needed)
 
-The public header is deliberately minimal: the logo, **Map**, **Report a problem**, **My reports** once this device has sent a report, and **Staff log in**. The public map uses three calm states (stable, needs attention, not enough data) in the theme's teal and grey with one amber, instead of six status colours.
+Residents do two things: report a problem and explore every report. The public header has two square tabs, **Report a problem** and **Explore**, and **Staff log in**; on phones the two tabs move to a bar along the bottom, as on the staff side. There is no public map page any more: `/explore/:id` opens the report form with that lake already chosen, and the report form keeps its own location map. Old `/my-reports` links open Explore on the reports sent from this device.
 
 | Page | Description |
 |---|---|
-| **Monitoring map** (`/explore`) | One-screen satellite map with a side list in two tabs, water bodies and reports. Header tiles show water bodies, open, verified and resolved reports. A visitor who has sent reports from this device also sees a shortcut to them. |
-| **Water body page** (`/explore/:id`) | The status in one plain sentence (plus the saved measurement, in words, if there is one), the outline on satellite imagery, and the problems reported there with what is happening on each. |
 | **Report a problem** (`/report`) | Open to everyone. Two columns that fit one screen: on the left the form (photos, type of problem, date, what was seen, optional name and phone or email), on the right a lake picker and a large map for the pin. Required fields carry a red star; pressing **Send report** with one empty marks it in red with "This field is required." and scrolls to the first one. After sending, the person sees their report number and a link to follow it. |
-| **My reports** (`/my-reports`) | The reports sent from this device (remembered by the browser). Counts by status, filters, a progress tracker for each report (Submitted, Under review, Verified, Action taken, Resolved), the reviewer's reasons, and the action taken. |
+| **Explore** (`/explore`) | Every community report, newest first, across the full width. Five tiles count and filter them: All, Yours (sent from this device, remembered by the browser), In review, Confirmed and Fixed. A row opens in place: the report on the left (its photos, or the lake's photo labelled as such, what was seen, where and when, and any AI waste check), and where it stands on the right (the status in plain words, the progress steps Submitted, Under review, Verified, Action taken and Resolved, the work on it, and every update, newest first). Only reviewers see who sent a report: everyone else sees "Reporter", and the sender sees "You". The open report and the filter are kept in the address (`?report=` and `?show=`). |
 
 ### Administration
 
@@ -154,23 +152,24 @@ The public header is deliberately minimal: the logo, **Map**, **Report a problem
 
 ## 6. Roles and Permissions
 
-The prototype has two roles, both staff: **Project Manager** and **Field Coordinator**. Residents do not need an account; reporting and the public map are open to everyone. There is no role switcher: to use a different role, sign out and sign in again (the account menu says so). The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
+The prototype has two roles, both staff: **Project Manager** and **Field Coordinator**. Residents do not need an account; reporting and following reports are open to everyone. There is no role switcher: to use a different role, sign out and sign in again. The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
 
-Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/constants/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and **My role and access** (account menu) lists what you can and cannot do.
+Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/constants/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and the **Settings** tab of Report & settings (account menu) lists what you can and cannot do.
 
 **What each role is for**
 
 | | Project Manager | Field Coordinator |
 |---|---|---|
 | Purpose | Decides, assigns and approves | Does the field work on assigned tasks |
-| Sees | The whole programme | Only their own tasks, the sites those tasks are at, their schedule and their expenses |
+| Sees | The whole programme | Only their own tasks, where their lakes are, their schedule and their expenses |
 
 **Pages** (a page a role does not have is absent from its sidebar and blocked if opened by URL)
 
 | Page | Project Manager | Field Coordinator |
 |---|:---:|:---:|
-| Sites: Map | Yes | My sites only |
-| Sites: List, Site review | Yes | No (read-only record of a site they have a task at) |
+| Sites list | Yes | No |
+| Site review | Yes | No |
+| Map with directions to their lakes | No | Yes |
 | Satellite images | Yes | No |
 | Reports (from residents) | Yes | No |
 | Tasks | All | Own only |
@@ -178,7 +177,7 @@ Each role sees only what it needs, and can do only what it is responsible for. T
 | Budget | Yes | No |
 | Expenses | All | Own tasks only |
 | Team | Yes | No |
-| Progress reports (account menu) | Yes | No |
+| Progress report (Report & settings) | Yes | No |
 | Ask AI (corner button) | Yes | Own tasks, no budget figures |
 
 **Actions**
@@ -200,7 +199,7 @@ Each role sees only what it needs, and can do only what it is responsible for. T
 | Schedule meetings and field visits | Yes | No |
 | Manage team records | Yes | No |
 | Generate and share a programme report | Yes | No |
-| Reset the demo data (account menu) | Yes | No |
+| Reset the demo data (Report & settings) | Yes | No |
 
 Sample users: Nusrat Jahan (Project Manager), Rahim Uddin (Field Coordinator).
 
@@ -212,17 +211,16 @@ Residents and community members use TerraLink without an account. They see only 
 
 **Journey**
 
-1. **Explore.** `/explore` and `/explore/:siteId` are open to everyone, signed in or not. They show the five monitored Dhaka water bodies on satellite imagery with a calm three-state status (stable, needs attention, not enough data), the saved water-area measurement when there is one, and the public list of reports.
-2. **Report a problem** (`/report`). One screen, form on the left and map on the right:
+1. **Report a problem** (`/report`). One screen, form on the left and map on the right:
    - **Photo evidence:** up to 3 photos (JPG, PNG or WebP, 10 MB each). Each photo is scanned by the AI waste check as soon as it is added (see section 8). The report can only be submitted once at least one photo shows waste; otherwise the form asks for a closer photo of the waste.
    - **Details:** type of problem, the date it was seen (not in the future), and a short description.
    - **Location:** a map with a water-body selector and a pin. **Use my location** fills it from the device. A pin outside every outline is saved as a location-based report.
    - **Your details (optional):** a name and a phone number or email, seen only by reviewers. A report without them is shown to reviewers as Anonymous.
-3. **Follow it** (`/my-reports`). The browser remembers the reports it sent, so this works without an account, on the same device. Counts by status, filters, and a progress tracker for each report: Submitted, Under review, Verified, Action taken, Resolved. The reviewer's reasons and the action taken are shown.
+2. **Follow it** (`/explore`). Every report is listed there. The browser remembers the reports it sent, so **Yours** works without an account, on the same device. Opening a report shows its photo beside its progress: Submitted, Under review, Verified, Action taken, Resolved.
 
-**What a report stores:** the photos, the AI-marked copies of the photos, the AI summary and its PDF, the pin, the date, the description, and the reporter's name and contact if they gave them. Reviewers see the reporter; the public map shows only "Reporter".
+**What a report stores:** the photos, the AI-marked copies of the photos, the AI summary and its PDF, the pin, the date, the description, and the reporter's name and contact if they gave them. Reviewers see the reporter; nobody else does.
 
-**Privacy and limits.** Without an account, nobody can open a staff page; those routes send them to log in. Signed-in staff review reports and do not submit them. Reports start as **Pending**. A manager verifies or rejects each one with a recorded reason, and a rejected report is hidden from the public map but kept in the Community reports queue. A verified report becomes a field task, and the report is marked **Resolved** only when the manager completes that task with the outcome Resolved.
+**Privacy and limits.** Without an account, nobody can open a staff page; those routes send them to log in. Signed-in staff review reports and do not submit them. Reports start as **Pending**. A manager verifies or rejects each one with a recorded reason, and a rejected report stays in the Community reports queue. A verified report becomes a field task, and the report is marked **Resolved** only when the manager completes that task with the outcome Resolved.
 
 ## 8. AI Photo Checks
 
@@ -247,11 +245,11 @@ When a field coordinator finishes a task, the cleanup check compares the problem
 
 - **Model:** OpenAI's **CLIP ViT-B/32** (a Vision Transformer, not a convolutional network), run **in the browser** with Transformers.js. Photos never leave the device. The quantised vision half is about 89 MB, downloaded once and cached by the browser.
 - **How it decides:** each photo becomes an image embedding and is compared with text descriptions of waste (garbage pile, scattered litter, polluted bank, floating plastic) and of clean places (clean shoreline, clear water, clean green area, clean street). The description embeddings were computed once and saved in `app/src/data/clipLabels.json`. The **waste probability** is the share of probability that falls on the waste descriptions.
-- **Field coordinator side:** every after-photo is checked as soon as it is added. If the AI still sees waste (waste probability of 55% or more), **Submit for verification is locked** until the photo is replaced. If the model cannot run, the manager checks the photo instead.
-- **Manager side:** in *Review the completion*, **Run AI check on the after-photos** shows the report photo ("Before") and the after-photo side by side with waste percentages, then a verdict: **Cleared**, **Partly cleared** (30% to 55%) or **Not cleared** (55% or more), a confidence, the reduction in waste, and a location check against the report spot (a warning above 150 m). Any after-photo that still shows waste makes the verdict Not cleared.
-- **The AI suggests; the manager decides.** The verdict pre-fills the outcome and the review note, and it is saved with the decision. Only the project manager can approve and close the task.
+- **Field coordinator side:** every after-photo is checked as soon as it is added. If the AI still sees waste (waste probability of 55% or more), **Send for review** stays off until the photo is replaced. If the model cannot run, the manager checks the photo instead.
+- **Manager side:** under **Review**, **Check photos with AI** compares the report photo ("Before") with the after-photos and gives one line: the verdict, **Cleared**, **Partly cleared** (30% to 55%) or **Not cleared** (55% or more), how sure it is, the waste before and after, and how far from the report spot the work was sent (amber above 150 m). Any after-photo that still shows waste makes the verdict Not cleared.
+- **The AI suggests; the manager decides.** The verdict picks the matching result (Resolved, Partly resolved, Not resolved), which the manager can change, and it is saved with the decision. Only the project manager can approve and close the task.
 
-The "Before" photo is the report the task was opened from. For a task created from a site review, which has no report of its own, it is the newest photographed, non-rejected report on the same water body from before the work was submitted, and the caption says so.
+The "Before" photo is the report the task was opened from. For a task created from a site review, which has no report of its own, it is the newest photographed, non-rejected report on the same water body from before the work was submitted.
 
 ## 9. Satellite and Aerial Imagery
 
@@ -371,7 +369,7 @@ All sample content is labelled **Sample** in the interface. A prototype banner i
 | Maps | Leaflet with React Leaflet |
 | Satellite analysis | Earth Search STAC catalogue, geotiff.js (Cloud Optimized GeoTIFF range reads), proj4 (UTM projection); no backend |
 | Aerial imagery | Esri World Imagery tiles and its identify service for the capture date and sensor |
-| Charts | Recharts and lightweight SVG charts |
+| Charts | Lightweight SVG charts |
 | Icons | Lucide (monochrome) |
 | Email | Nodemailer over SMTP (Gmail) on the local data server or a Vercel function; EmailJS browser SDK as a fallback |
 | Calendar and meetings | Google Identity Services, Google Calendar API v3 (events and Google Meet conferences), iCalendar invitations |
@@ -390,7 +388,7 @@ TerraLink is a React single-page application. All analysis (satellite measuremen
 **State management**
 - A single `AppContext` uses `useReducer` to hold sites, review decisions, tasks, meetings, expenses, budgets, team members and notification logs.
 - Workspace state is saved to `localStorage` under `terralink.workspace.v3`, so work is kept across page reloads and screens. When the local data server is running it is also saved to `app/local-data/workspace.json` with a revision number: every action is applied to the newest saved copy and other users' changes are pulled every few seconds, so a manager and a coordinator on different browsers see the same data. Photos are kept in IndexedDB and uploaded to `app/local-data/uploads`.
-- Decisions recorded on a site override that site's sample status. Every module (map, sites list, review queue and reports) reads from the same state.
+- Decisions recorded on a site override that site's sample status. Every module (sites list, review queue, field map and reports) reads from the same state.
 
 **Services layer**
 - `services/email.js`: sends through the SMTP endpoint when it is configured, otherwise through EmailJS, with safe failure handling.
@@ -439,23 +437,22 @@ Prototype/
     ├── docs/
     │   ├── DEMO_SCRIPT.md
     │   └── copilot-test-questions.txt
-    ├── public/
+    ├── public/            Favicon, and the TerraLink logo in brand/ (SVG and transparent PNG, colour and white, full logo and pin)
     └── src/
         ├── assets/            Landing page imagery
         ├── components/
-        │   ├── brand/         Logo
+        │   ├── brand/         Logo component (colour on white backgrounds; white on dark ones: landing, sign-in, public header, report)
         │   ├── community/     Report form, location picker, report cards and detail
-        │   ├── budget/        Allocation and expense forms, planned vs actual chart
+        │   ├── budget/        Budget and expense forms, request tickets, lake receipts
         │   ├── communications/ Communication history
-        │   ├── layout/        Top bar, app and public layouts, access panel, restricted page
+        │   ├── layout/        Top bar, app and public layouts, Report & settings page, restricted page
         │   ├── login/         Landing and sign-in visuals
-        │   ├── map/           Wetland map, site panel, shared map explorer
-        │   ├── reports/       Report preview and share modal
+        │   ├── reports/       Progress report tab, report preview and share modal
         │   ├── compare/       Comparison viewer, measured-area summary, data-quality panel
         │   ├── site/          Measured comparison card, decision panel
-        │   ├── tasks/         Task board, cards, detail drawer, workflow, evidence, expenses, completion review
-        │   ├── team/          Member cards and forms
-        │   └── ui/            Button, Badge, PageHeader, SummaryStrip, Toast
+        │   ├── tasks/         Task list, detail drawer, workflow, evidence, expenses, completion review
+        │   ├── team/          Field team workload cards, office rows, member form
+        │   └── ui/            Button, Badge, PageHeader, capsule tabs, Toast
         ├── constants/         Navigation, roles, status definitions
         ├── context/           Application state and reducer
         ├── data/              Water-body outlines, sample sites, tasks, team, budgets, expenses, sample reports
@@ -547,7 +544,7 @@ Add the `SMTP_*` variables in Vercel too: the `app/api/email` function reads the
 A timed 5 to 7 minute walkthrough is available in [`app/docs/DEMO_SCRIPT.md`](app/docs/DEMO_SCRIPT.md). Recommended path:
 
 1. **Sidebar:** sign in as Project Manager and read the counts beside Resident reports, Tasks and Budget: they show what is waiting.
-2. **Public explorer and report form:** open `/explore` while signed out, select Dhanmondi Lake, choose **Report a problem here**, submit a photo report without signing in, and follow it under **My reports**. Watch the AI waste check mark the photo before the report can be sent.
+2. **Report form:** open `/report` while signed out, pick Dhanmondi Lake, submit a photo report without signing in, and follow it under **Explore**, where it is marked Yours. Watch the AI waste check mark the photo before the report can be sent.
 3. **Community reports:** sign in as Project Manager, check the evidence and verify the report.
 4. **Satellite comparison:** pick a water body and two dates, read the measured water area and its uncertainty, and save it to the site record.
 5. **Tasks:** from the verified report, create a task, assign it, and set the estimated cost.
@@ -557,7 +554,7 @@ A timed 5 to 7 minute walkthrough is available in [`app/docs/DEMO_SCRIPT.md`](ap
 9. **Reports:** generate the report, download the PDF and send it to a person by email.
 10. **Meeting:** from a task, create a Google Meet and show the invitation email and the Meet link in the task's history.
 
-Edge cases worth showing: Gol Talab (insufficient data because it is under one hectare), a report pinned outside every outline (saved as a location-based report), a rejected report (hidden from the public map, kept in the review queue), and a reduced budget allocation (over-budget state).
+Edge cases worth showing: Gol Talab (insufficient data because it is under one hectare), a report pinned outside every outline (saved as a location-based report), a rejected report (kept in the review queue), and a reduced budget allocation (over-budget state).
 
 ## 20. Design Principles
 
@@ -576,7 +573,7 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 - A change seen in imagery, or a photo from a resident, is **a reason to investigate**. It is not proof of encroachment, ecological loss or legal non-compliance. Field verification and human judgement are always required.
 - Optical satellite imagery is affected by cloud, shadow, seasonal water levels and resolution limits. TerraLink picks the clearest scene, leaves cloud and shadow pixels out, and reports how many usable pixels there were. A water body under one hectare, or a comparison whose dates are far apart in the seasonal cycle, is reported as not reliable.
 - Site classifications, tasks, budgets and team records in this prototype are **sample data**.
-- Data is kept in the browser (local storage and IndexedDB). When the local data server runs, the workspace and uploaded photos are also saved in `app/local-data` and shared by everyone using that server. On a static host such as Vercel, data stays in each browser and is not shared between devices. **Reset demo data** in the account menu restores the original sample workspace and removes uploaded photos.
+- Data is kept in the browser (local storage and IndexedDB). When the local data server runs, the workspace and uploaded photos are also saved in `app/local-data` and shared by everyone using that server. On a static host such as Vercel, data stays in each browser and is not shared between devices. **Reset** under Sample data in Report & settings restores the original sample workspace and removes uploaded photos.
 - Water-body outlines come from OpenStreetMap contributors and are simplified. They are not an official survey, so each boundary is marked unverified.
 - A water body under about one hectare is only a few 10 m satellite pixels wide. TerraLink marks such sites (Gol Talab) as Insufficient data and points to field evidence instead.
 - A verified community report means its evidence was reviewed. It does not by itself establish the condition of the whole water body.

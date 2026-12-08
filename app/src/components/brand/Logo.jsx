@@ -1,19 +1,16 @@
-import { Waves } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
-export function Logo({ compact = false, inverse = false, size = 'md' }) {
-  const large = size === 'lg'
-  return (
-    <div className="flex items-center gap-3">
-      <span className={cn('grid shrink-0 place-items-center rounded-xl', large ? 'size-10' : 'size-9', inverse ? 'bg-white/12 text-white' : 'bg-brand-700 text-white')}>
-        <Waves size={large ? 22 : 20} strokeWidth={2.2} />
-      </span>
-      {!compact && (
-        <div className="leading-none">
-          <div className={cn('font-bold tracking-tight', large ? 'text-[21px]' : 'text-[17px]', inverse ? 'text-white' : 'text-slate-900')}>TerraLink</div>
-          <div className={cn('mt-1 text-[10px] font-semibold uppercase tracking-[0.16em]', inverse ? 'text-brand-100' : 'text-slate-400')}>Wetland workspace</div>
-        </div>
-      )}
-    </div>
-  )
+// The logo files live in public/brand (SVG and transparent PNG), so emails and other sites can use them too.
+const SOURCES = {
+  full: ['/brand/terralink-logo.svg', '/brand/terralink-logo-white.svg'],
+  compact: ['/brand/terralink-mark.svg', '/brand/terralink-mark-white.svg'],
+}
+
+/**
+ * The TerraLink logo: a map pin holding a lake, and the name in IBM Plex Sans. `inverse` is the version for dark
+ * backgrounds; the colour version is for white ones. `compact` is the pin alone. Set the height with `className`.
+ */
+export function Logo({ inverse = false, compact = false, className = 'h-9' }) {
+  const src = SOURCES[compact ? 'compact' : 'full'][inverse ? 1 : 0]
+  return <img src={src} alt="TerraLink" draggable="false" className={cn('w-auto max-w-none select-none', className)} />
 }

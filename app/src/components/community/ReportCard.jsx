@@ -25,7 +25,7 @@ export function ReportCard({ report, siteName, active = false, onSelect }) {
       type="button"
       onClick={() => onSelect(report.id)}
       aria-current={active ? 'true' : undefined}
-      className={cn('block w-full px-4 py-3 text-left transition hover:bg-slate-50', active && 'bg-slate-50 shadow-[inset_3px_0_0_var(--color-slate-900)]')}
+      className={cn('block w-full px-4 py-3 text-left transition hover:bg-slate-50', active && 'bg-slate-50 shadow-[inset_3px_0_0_var(--color-brand-700)]')}
     >
       <span className="flex items-center justify-between gap-3">
         <span className="truncate text-[13px] font-semibold text-slate-900">{category.label}</span>

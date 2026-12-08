@@ -5,7 +5,7 @@ import { MeetingModal } from './MeetingModal'
 
 /** Lets any page open the Google Meet dialog with `openMeeting(prefill)`; the dialog itself is rendered once, here. */
 export function MeetingProvider({ children }) {
-  const { can, sites, teamMembers, scheduleMeeting } = useApp()
+  const { role, can, sites, teamMembers, scheduleMeeting } = useApp()
   const [request, setRequest] = useState(null)
   const canMeet = can('schedule.manage')
 
@@ -20,7 +20,8 @@ export function MeetingProvider({ children }) {
         <MeetingModal
           key={request.key}
           request={{ ...request, site }}
-          members={teamMembers}
+          // The organiser is always in the meeting, so only the others are offered.
+          members={teamMembers.filter((member) => member.name !== role?.user.name)}
           onClose={() => setRequest(null)}
           onCreate={(form) => scheduleMeeting({ ...form, task: request.task ?? null, siteId: site?.id ?? '' })}
         />
