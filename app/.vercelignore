@@ -2,6 +2,5 @@
 .env
 .env.*
 !.env.example
-local-data
 dist
 node_modules
