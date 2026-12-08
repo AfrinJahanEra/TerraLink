@@ -1,0 +1,17 @@
+# Secrets: copy .env.example to .env and fill it in locally
+.env
+.env.*
+!.env.example
+
+# Node backend: installed packages and runtime data (shared workspace, uploaded photos)
+node/node_modules/
+node/local-data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

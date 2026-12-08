@@ -1,16 +1,33 @@
-# React + Vite
+# TerraLink frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite + Tailwind CSS. The full project guide, including the folder tree, is in the [main README](../README.md#15-project-structure).
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install                 # in app/
+npm install --prefix ../server/node   # local backend: workspace and photo API, email, Discord bot
+npm run dev                 # http://localhost:5173 (also starts the local backend)
+npm run lint
+npm run build
+```
 
-## React Compiler
+Settings: copy `.env.example` to `app/.env` (browser settings, `VITE_` names) and `../server/.env.example` to `server/.env` (SMTP, Discord, Supabase).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Where code goes
 
-## Expanding the ESLint configuration
+| Folder | Put here | Rule |
+| --- | --- | --- |
+| `src/app/` | Routes and page layouts | Only `main.jsx` imports it |
+| `src/features/<name>/` | Everything for one feature. Pages at the folder root; `components/`, `hooks/`, `services/`, `utils/` inside | Other features may import only the files at its root |
+| `src/store/` | Shared workspace state (`useApp`) and email automations | No feature imports |
+| `src/shared/` | Building blocks used by several features | No feature or store imports |
+| `src/domain/` | Pure business rules (statuses, roles, budget, schedule) | No browser code: the Discord bot uses these files too |
+| `src/data/` | Seed data | Pure data |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Conventions:
+
+- Import with the `@` alias (`@/shared/components/Button`) across folders and with `./` inside a folder.
+- No `index.js` re-export files: they would stop Vite from splitting the code.
+- Pages are loaded lazily in `src/app/App.jsx`. Heavy libraries (jsPDF, transformers, three) are imported only where they are used, with dynamic `import()` where possible.
+- Components are PascalCase `.jsx` files; helpers and constants are camelCase `.js` files.
