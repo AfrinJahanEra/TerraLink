@@ -1,4 +1,5 @@
-import { createEmailHandler } from '../../emailServer.js'
+import nodemailer from 'nodemailer'
+import { createEmailHandler } from '../../../server/node/src/email/emailService.js'
 
 /**
  * Vercel counterpart of the local data server's GET /api/email/status, so the deployed demo
@@ -10,5 +11,5 @@ export default function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' })
   }
   res.setHeader('Cache-Control', 'no-store')
-  res.status(200).json(createEmailHandler(process.env).status())
+  res.status(200).json(createEmailHandler(process.env, nodemailer).status())
 }

@@ -1,8 +1,8 @@
-import dhanmondi from '../assets/reference/dhanmondi-lake.jpg'
-import golTalab from '../assets/reference/gol-talab.jpg'
-import gulshan from '../assets/reference/gulshan-baridhara-lake.jpg'
-import hatirjheel from '../assets/reference/hatirjheel.jpg'
-import ramna from '../assets/reference/ramna-lake.jpg'
+import dhanmondi from '@/assets/reference/dhanmondi-lake.jpg'
+import golTalab from '@/assets/reference/gol-talab.jpg'
+import gulshan from '@/assets/reference/gulshan-baridhara-lake.jpg'
+import hatirjheel from '@/assets/reference/hatirjheel.jpg'
+import ramna from '@/assets/reference/ramna-lake.jpg'
 
 /**
  * Ground-level baseline photo of each water body in a clean state, shown as "before" next to the latest

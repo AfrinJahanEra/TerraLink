@@ -1,0 +1,19 @@
+# Python dependencies of the FastAPI + Supabase backend (server/app).
+# No backend code is written yet: pin exact versions when it is.
+
+# Web framework and server
+fastapi
+uvicorn[standard]
+
+# Settings from server/.env
+pydantic-settings
+
+# Supabase: Postgres database, auth and file storage
+supabase
+
+# File uploads (report and evidence photos)
+python-multipart
+
+# Tests
+pytest
+httpx

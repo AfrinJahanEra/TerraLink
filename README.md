@@ -154,7 +154,7 @@ Residents do two things: report a problem and explore every report. The public h
 
 The prototype has two roles, both staff: **Project Manager** and **Field Coordinator**. Residents do not need an account; reporting and following reports are open to everyone. There is no role switcher: to use a different role, sign out and sign in again. The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
 
-Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/constants/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and the **Settings** tab of Report & settings (account menu) lists what you can and cannot do.
+Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/domain/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and the **Settings** tab of Report & settings (account menu) lists what you can and cannot do.
 
 **What each role is for**
 
@@ -237,7 +237,7 @@ When a resident adds a photo to a report, the **AI waste detection** window scan
 
 The result is saved on the report (`aiAnalysis`). Reviewers see the AI-marked photos with the report's photos, and the same data drives the waste hotspots on the satellite page (section 9).
 
-**What it is.** This is a **prototype detector**, not a trained neural network: `app/src/services/wasteDetection.js` is named *TerraLink WasteNet v0 (prototype)*. It reads the photo's colour and texture on a coarse grid, ignores areas that look like water, vegetation or open sky, and boxes the busiest, least natural-looking regions. For predictable demos, a file name that contains *waste, dump, garbage, trash, plastic, litter* or *debris* is treated as a positive and one that contains *clean* as a negative. The function keeps a fixed result shape so it can be replaced by a trained model (for example an object detector behind an API) without changing the rest of the app.
+**What it is.** This is a **prototype detector**, not a trained neural network: `app/src/features/community/services/wasteDetection.js` is named *TerraLink WasteNet v0 (prototype)*. It reads the photo's colour and texture on a coarse grid, ignores areas that look like water, vegetation or open sky, and boxes the busiest, least natural-looking regions. For predictable demos, a file name that contains *waste, dump, garbage, trash, plastic, litter* or *debris* is treated as a positive and one that contains *clean* as a negative. The function keeps a fixed result shape so it can be replaced by a trained model (for example an object detector behind an API) without changing the rest of the app.
 
 ### 8.2 Before-and-after cleanup check on task photos
 
@@ -265,7 +265,7 @@ Sentinel-2 true-colour pixels are 10 m wide, so the raw image looks soft. TerraL
 2. a small **saturation** lift (about 15%);
 3. an **unsharp mask** (each pixel plus 0.8 times its difference from the 3×3 neighbourhood mean).
 
-It runs in the browser on a canvas (`app/src/services/imageEnhance.js`). It is on by default in the satellite comparison viewer, with a **Sharpen** toggle, and is also used in the 5× zoom of a waste hotspot and in the site PDF. It is classic image processing: it only redistributes the brightness of pixels that were measured, **adds no detail and uses no AI**, and the images are captioned "contrast-stretched and sharpened". The NDWI water measurement is calculated from the raw bands and never from the sharpened picture.
+It runs in the browser on a canvas (`app/src/features/compare/services/imageEnhance.js`). It is on by default in the satellite comparison viewer, with a **Sharpen** toggle, and is also used in the 5× zoom of a waste hotspot and in the site PDF. It is classic image processing: it only redistributes the brightness of pixels that were measured, **adds no detail and uses no AI**, and the images are captioned "contrast-stretched and sharpened". The NDWI water measurement is calculated from the raw bands and never from the sharpened picture.
 
 ### 9.3 Waste hotspots on the satellite page
 
@@ -290,7 +290,7 @@ The **Site report PDF** collects the satellite images, the measurement, the hots
 - **Conversation:** it remembers the lake from the previous question (so "and what work is open there?" works), suggests follow-up questions, and can show the relevant photos in an answer.
 - **Honest by design:** when the information is not in the workspace it says so instead of guessing.
 
-**How it works.** The Copilot is a **rule-based engine that runs entirely in the browser** (`app/src/utils/assistantEngine.js`). It matches the intent of a question from English, Bangla and Banglish keywords, then builds the answer from the live workspace state. It does **not** call a language model or any external AI service, and it is not a general-purpose chatbot. Sample questions for testing are in `app/docs/copilot-test-questions.txt`.
+**How it works.** The Copilot is a **rule-based engine that runs entirely in the browser** (`app/src/features/assistant/engine/assistantEngine.js`). It matches the intent of a question from English, Bangla and Banglish keywords, then builds the answer from the live workspace state. It does **not** call a language model or any external AI service, and it is not a general-purpose chatbot. Sample questions for testing are in `app/docs/copilot-test-questions.txt`.
 
 A trained language model that answers in Bangla and is grounded on workspace records is on the roadmap (section 22).
 
@@ -310,7 +310,7 @@ Integrations appear as actions at the point of need, not as a standalone setting
 
 ### Email
 
-- Email is sent through **SMTP** (Gmail with an app password, or any SMTP host) by a small server endpoint: the local data server during `npm run dev` / `npm run preview`, or the `app/api/email.js` serverless function on Vercel. Both use the same code (`app/emailServer.js`, Nodemailer), so the SMTP credentials stay on the server and are never bundled into the browser.
+- Email is sent through **SMTP** (Gmail with an app password, or any SMTP host) by a small server endpoint: the local data server during `npm run dev` / `npm run preview`, or the `app/api/email.js` serverless function on Vercel. Both use the same code (`server/node/src/email/emailService.js`, Nodemailer), so the SMTP credentials stay on the server and are never bundled into the browser.
 - Every link in an email or calendar event (open the task, the budget page or the reports page) points to the deployed site, `https://terralink-probah.vercel.app` by default, even when the email is sent while running locally. Set `VITE_APP_URL` to use another domain.
 - If SMTP is not configured, TerraLink falls back to **EmailJS** from the browser. If neither is configured, the action shows "Email is not set up" and records a Failed entry.
 - Over SMTP, assignment emails carry an iCalendar `REQUEST` attachment, so the deadline appears in the assignee's calendar without anyone pressing "add to calendar" (EmailJS cannot attach one, so that fallback sends the email without the invitation). Report emails carry the PDF as an attachment.
@@ -383,11 +383,11 @@ All sample content is labelled **Sample** in the interface. A prototype banner i
 
 ## 14. Architecture
 
-TerraLink is a React single-page application. All analysis (satellite measurement, photo checks, the Copilot) runs in the browser. A small Node layer, started as a Vite plugin by `npm run dev` and `npm run preview`, adds three things: a shared workspace file, uploaded photo files and an SMTP email endpoint. On a static host such as Vercel only the email function (`app/api`) exists, and each browser keeps its own workspace.
+TerraLink is a React single-page application. All analysis (satellite measurement, photo checks, the Copilot) runs in the browser. A small Node backend in `server/node`, which `npm run dev` and `npm run preview` start as Vite plugins, adds three things: a shared workspace file, uploaded photo files and an SMTP email endpoint. A production build never includes it. On a static host such as Vercel only the email function (`app/api`) exists, and each browser keeps its own workspace. The planned FastAPI + Supabase backend has its folders in `server/app`, with no code yet (see [`server/README.md`](server/README.md)).
 
 **State management**
 - A single `AppContext` uses `useReducer` to hold sites, review decisions, tasks, meetings, expenses, budgets, team members and notification logs.
-- Workspace state is saved to `localStorage` under `terralink.workspace.v3`, so work is kept across page reloads and screens. When the local data server is running it is also saved to `app/local-data/workspace.json` with a revision number: every action is applied to the newest saved copy and other users' changes are pulled every few seconds, so a manager and a coordinator on different browsers see the same data. Photos are kept in IndexedDB and uploaded to `app/local-data/uploads`.
+- Workspace state is saved to `localStorage` under `terralink.workspace.v3`, so work is kept across page reloads and screens. When the local data server is running it is also saved to `server/node/local-data/workspace.json` with a revision number: every action is applied to the newest saved copy and other users' changes are pulled every few seconds, so a manager and a coordinator on different browsers see the same data. Photos are kept in IndexedDB and uploaded to `server/node/local-data/uploads`.
 - Decisions recorded on a site override that site's sample status. Every module (sites list, review queue, field map and reports) reads from the same state.
 
 **Services layer**
@@ -423,44 +423,62 @@ Results are cached in the browser, so a repeated comparison takes seconds. The f
 
 ## 15. Project Structure
 
+The frontend (`app/`) and the backend (`server/`) live side by side.
+
 ```
-Prototype/
+Terralink/
 ├── README.md
-└── app/
-    ├── index.html
-    ├── vite.config.js
-    ├── vercel.json
-    ├── api/                 Vercel functions that send email
-    ├── emailServer.js       SMTP delivery (Nodemailer), shared by the local server and api/
-    ├── localDataServer.js   Shared workspace, photo uploads and email for dev and preview
-    ├── discordBot.js        Discord bot started with the dev server
-    ├── docs/
-    │   ├── DEMO_SCRIPT.md
-    │   └── copilot-test-questions.txt
-    ├── public/            Favicon, and the TerraLink logo in brand/ (SVG and transparent PNG, colour and white, full logo and pin)
-    └── src/
-        ├── assets/            Landing page imagery
-        ├── components/
-        │   ├── brand/         Logo component (colour on white backgrounds; white on dark ones: landing, sign-in, public header, report)
-        │   ├── community/     Report form, location picker, report cards and detail
-        │   ├── budget/        Budget and expense forms, request tickets, lake receipts
-        │   ├── communications/ Communication history
-        │   ├── layout/        Top bar, app and public layouts, Report & settings page, restricted page
-        │   ├── login/         Landing and sign-in visuals
-        │   ├── reports/       Progress report tab, report preview and share modal
-        │   ├── compare/       Comparison viewer, measured-area summary, data-quality panel
-        │   ├── site/          Measured comparison card, decision panel
-        │   ├── tasks/         Task list, detail drawer, workflow, evidence, expenses, completion review
-        │   ├── team/          Field team workload cards, office rows, member form
-        │   └── ui/            Button, Badge, PageHeader, capsule tabs, Toast
-        ├── constants/         Navigation, roles, status definitions
-        ├── context/           Application state and reducer
-        ├── data/              Water-body outlines, sample sites, tasks, team, budgets, expenses, sample reports
-        ├── hooks/             useApp, useNotice, useClickOutside, useLocalStorage
-        ├── pages/             One page per module
-        ├── services/          Email, calendar and Meet automation, report PDF, photo storage, Sentinel-2 analysis, AI photo checks, image sharpening
-        └── utils/             Formatting, schedule, report and communications helpers
+├── app/                        Frontend: React + Vite (Vercel deploys with app/ as the root)
+│   ├── index.html
+│   ├── vite.config.js          Also starts the local backend from server/node during `npm run dev`
+│   ├── jsconfig.json           The @ import alias (@ = src/)
+│   ├── vercel.json
+│   ├── api/                    Vercel functions for email (they reuse server/node/src/email)
+│   ├── docs/                   DEMO_SCRIPT.md, copilot-test-questions.txt
+│   ├── public/                 Favicon and the TerraLink logos (brand/)
+│   └── src/
+│       ├── main.jsx, index.css, assets/
+│       ├── app/                App shell: routes (App.jsx) and layouts (top bar, phone tab bar, public layout)
+│       ├── store/              Shared workspace state (AppProvider, useApp), server sync, email automations
+│       ├── features/           One folder per feature. Pages sit at the folder root;
+│       │   │                   components/, hooks/, services/ and utils/ inside are private to the feature.
+│       │   ├── assistant/      Copilot chat and its answer engine
+│       │   ├── auth/           Sign-in and registration
+│       │   ├── budget/         Budget page, allocations and expenses
+│       │   ├── community/      Report a problem, Explore, community reports, AI waste check
+│       │   ├── compare/        Satellite and aerial comparison, site PDF
+│       │   ├── field-map/      Coordinator map
+│       │   ├── landing/        Landing page and its 3D scenes
+│       │   ├── meetings/       Meeting scheduling
+│       │   ├── notifications/  Notification bell and communication history
+│       │   ├── progress-report/ Progress report preview, PDF and sharing
+│       │   ├── settings/       Report & settings page, account settings
+│       │   ├── sites/          Sites register and site details
+│       │   ├── tasks/          Task list, task drawer, workflow, AI cleanup check
+│       │   └── team/           Team page and member form
+│       ├── domain/             Pure business rules: statuses, roles and access, budget, schedule, waste severity
+│       │                       (no browser code, so the Discord bot can use them too)
+│       ├── data/               Seed data: water bodies, pilot sites, tasks, team, meetings, sample reports
+│       └── shared/             Reusable building blocks used by every feature
+│           ├── components/     Button, Badge, Logo, Toast, Lightbox, photo picker
+│           ├── hooks/          useNotice, useClickOutside, useLocalStorage, usePhoto
+│           ├── services/       Email, calendar, aerial imagery, photo storage, local server client, CSV and downloads
+│           └── utils/          Dates, currency, maps and directions, links
+└── server/                     Backend
+    ├── node/                   Runs today with `npm run dev`: workspace and photo API, SMTP email, Discord bot
+    │   ├── index.js            Entry point used by app/vite.config.js
+    │   ├── src/                localDataServer.js, discordBot.js, email/emailService.js, paths.js
+    │   └── local-data/         Saved workspace and uploaded photos (git-ignored)
+    ├── app/                    FastAPI + Supabase backend (structure only, no code yet):
+    │                           api/v1/routes, core, db, schemas, services, repositories, integrations
+    ├── supabase/migrations/    Database migrations
+    ├── tests/
+    ├── requirements.txt
+    ├── .env.example            SMTP, Discord and Supabase settings (copy to server/.env)
+    └── README.md
 ```
+
+Imports flow one way: `app` → `features` → `store` / `shared` → `domain` / `data`. A feature uses another feature only through files at that feature's root (for example, tasks opens `features/budget/ExpenseFormModal`), never through its private folders.
 
 ## 16. Getting Started
 
@@ -475,11 +493,16 @@ Prototype/
 git clone <repository-url>
 cd app
 npm install
+cd ../server/node
+npm install
 ```
+
+The second install is for the local backend (shared workspace, photo uploads, email, Discord bot). Without it the app still runs, but each browser keeps its own data.
 
 ### Run locally
 
 ```bash
+cd app
 npm run dev
 ```
 
@@ -497,7 +520,10 @@ The application works without any environment variables. Integrations then fail 
 
 ## 17. Environment Configuration
 
-Create a file named `.env` inside `app/` and add the values you need. It is ignored by git and is not uploaded to Vercel. Variables without a `VITE_` prefix are read only by the local server and the Vercel function; they are never sent to the browser.
+Settings live in two files, both ignored by git and never uploaded to Vercel. Copy the example next to each and fill in what you need:
+
+- `app/.env` (from `app/.env.example`): the `VITE_` variables. They are built into the browser code, so none of them is a secret.
+- `server/.env` (from `server/.env.example`): the backend's `SMTP_*`, `DISCORD_*` and `APP_URL`. Only the local backend and the Vercel function read them; they are never sent to the browser. Older setups that put them in `app/.env` keep working.
 
 | Variable | Needed for | Description |
 |---|---|---|
@@ -537,7 +563,7 @@ The project deploys to Vercel as a static single-page application.
 
 `vercel.json` contains the rewrite rule that sends every route to `index.html`, so direct links such as `/tasks?task=TL-104` work.
 
-Add the `SMTP_*` variables in Vercel too: the `app/api/email` function reads them on the server. The deployed demo has no shared-workspace server, so each browser keeps its own data and uploaded photos (section 14).
+Add the `SMTP_*` variables in Vercel too: the `app/api/email` function reads them on the server. That function shares its SMTP code with the local backend in `server/node`, outside the `app` root directory, so keep Vercel's **Include files outside the root directory in the Build Step** option on (it is on by default). The deployed demo has no shared-workspace server, so each browser keeps its own data and uploaded photos (section 14).
 
 ## 19. Demonstration Guide
 
@@ -573,7 +599,7 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 - A change seen in imagery, or a photo from a resident, is **a reason to investigate**. It is not proof of encroachment, ecological loss or legal non-compliance. Field verification and human judgement are always required.
 - Optical satellite imagery is affected by cloud, shadow, seasonal water levels and resolution limits. TerraLink picks the clearest scene, leaves cloud and shadow pixels out, and reports how many usable pixels there were. A water body under one hectare, or a comparison whose dates are far apart in the seasonal cycle, is reported as not reliable.
 - Site classifications, tasks, budgets and team records in this prototype are **sample data**.
-- Data is kept in the browser (local storage and IndexedDB). When the local data server runs, the workspace and uploaded photos are also saved in `app/local-data` and shared by everyone using that server. On a static host such as Vercel, data stays in each browser and is not shared between devices. **Reset** under Sample data in Report & settings restores the original sample workspace and removes uploaded photos.
+- Data is kept in the browser (local storage and IndexedDB). When the local data server runs, the workspace and uploaded photos are also saved in `server/node/local-data` and shared by everyone using that server. On a static host such as Vercel, data stays in each browser and is not shared between devices. **Reset** under Sample data in Report & settings restores the original sample workspace and removes uploaded photos.
 - Water-body outlines come from OpenStreetMap contributors and are simplified. They are not an official survey, so each boundary is marked unverified.
 - A water body under about one hectare is only a few 10 m satellite pixels wide. TerraLink marks such sites (Gol Talab) as Insufficient data and points to field evidence instead.
 - A verified community report means its evidence was reviewed. It does not by itself establish the condition of the whole water body.
