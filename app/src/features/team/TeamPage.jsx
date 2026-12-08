@@ -1,0 +1,92 @@
+import { Plus, Video } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { CrewCard, StaffRow } from '@/features/team/components/MemberViews'
+import { MemberModal } from '@/features/team/components/MemberModal'
+import { Toast } from '@/shared/components/Toast'
+import { isTaskClosed } from '@/domain/status'
+import { useApp } from '@/store/useApp'
+import { useMeeting } from '@/features/meetings/useMeeting'
+import { useNotice } from '@/shared/hooks/useNotice'
+import { isFieldCoordinator, orderTasks } from '@/domain/tasks'
+
+const count = (value) => <span className="ml-1.5 font-normal tabular-nums text-slate-400">{value}</span>
+const heading = 'text-sm font-semibold text-slate-900'
+
+/**
+ * The field team, each person's workload against their limit with their open tasks, then everyone else.
+ * Meeting creates a Google Meet with whichever team members are picked.
+ */
+export function TeamPage() {
+  const { can, tasks, teamMembers, addTeamMember, updateTeamMember } = useApp()
+  const { openMeeting, canMeet } = useMeeting()
+  const [editingMember, setEditingMember] = useState(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [modalVersion, setModalVersion] = useState(0)
+  const [notice, showNotice] = useNotice(2600)
+  const canManage = can('team.manage')
+
+  const openTasks = useMemo(() => {
+    const byPerson = new Map()
+    for (const task of orderTasks(tasks.filter((item) => !isTaskClosed(item)))) byPerson.set(task.assignee, [...(byPerson.get(task.assignee) ?? []), task])
+    return byPerson
+  }, [tasks])
+
+  const crew = teamMembers.filter(isFieldCoordinator)
+  const staff = teamMembers.filter((member) => !isFieldCoordinator(member))
+
+  function openForm(member = null) {
+    setEditingMember(member)
+    setModalVersion((value) => value + 1)
+    setModalOpen(true)
+  }
+
+  function saveMember(changes) {
+    const duplicate = teamMembers.some((member) => (
+      member.id !== editingMember?.id
+      && (member.email.toLowerCase() === changes.email.toLowerCase() || member.name.toLowerCase() === changes.name.toLowerCase())
+    ))
+    if (duplicate) {
+      showNotice('A team member with this name or email already exists.')
+      return
+    }
+    if (editingMember) {
+      updateTeamMember(editingMember.id, changes)
+      showNotice(`${changes.name} updated.`)
+    } else {
+      addTeamMember({ ...changes, id: `member-${Date.now()}` })
+      showNotice(`${changes.name} added.`)
+    }
+    setModalOpen(false)
+  }
+
+  return (
+    <div className="animate-fade-in space-y-8 pb-8">
+      <section aria-label="Field team">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className={heading}>Field team{count(crew.length)}</h2>
+          <div className="flex items-center gap-2">
+            {canMeet && <button type="button" onClick={() => openMeeting({ title: 'Team meeting' })} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Video size={15} className="text-slate-500" />Meeting</button>}
+            {canManage && <button type="button" onClick={() => openForm()} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-800"><Plus size={15} />Add member</button>}
+          </div>
+        </div>
+        {crew.length ? (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {crew.map((member) => <CrewCard key={member.id} member={member} tasks={openTasks.get(member.name) ?? []} canEdit={canManage} canAssign={can('tasks.create')} onEdit={openForm} />)}
+          </div>
+        ) : <p className="mt-3 rounded-xl border border-dashed border-slate-300 px-5 py-10 text-center text-xs text-slate-500">No field coordinators yet.</p>}
+      </section>
+
+      {staff.length > 0 && (
+        <section aria-label="Office">
+          <h2 className={heading}>Office{count(staff.length)}</h2>
+          <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+            {staff.map((member) => <StaffRow key={member.id} member={member} canEdit={canManage} onEdit={openForm} />)}
+          </ul>
+        </section>
+      )}
+
+      <MemberModal key={`${editingMember?.id ?? 'new'}-${modalVersion}`} open={modalOpen} member={editingMember} onClose={() => setModalOpen(false)} onSave={saveMember} />
+      <Toast message={notice} />
+    </div>
+  )
+}
