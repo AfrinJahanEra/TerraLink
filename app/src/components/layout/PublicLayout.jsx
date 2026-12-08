@@ -1,56 +1,42 @@
-import { FileText, LogOut } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { homePathFor } from '../../constants/roles'
-import { useApp } from '../../hooks/useApp'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '../../utils/cn'
 import { Logo } from '../brand/Logo'
+import { MobileTabBar } from './MobileTabBar'
 
-const navClass = ({ isActive }) => cn(
-  'inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold transition sm:px-3',
-  isActive ? 'bg-white/14 text-white' : 'text-brand-100/80 hover:bg-white/8 hover:text-white',
-)
+const TABS = [
+  { path: '/report', label: 'Report a problem', short: 'Report' },
+  { path: '/explore', label: 'Explore', short: 'Explore' },
+]
 
-const initialsOf = (name) => name.split(' ').map((part) => part[0]).slice(0, 2).join('')
-
-/** Shell for the community pages. Anyone can look at the map and send a report without an account. */
+/**
+ * Shell for residents, who need no account: two tabs, report a problem and explore every report, and Staff log in.
+ * As on the staff side, the tabs sit in the top bar on wide screens and along the bottom on phones.
+ */
 export function PublicLayout() {
-  const { role, signOut, myReportIds } = useApp()
-  const navigate = useNavigate()
-
-  function handleSignOut() {
-    signOut()
-    navigate('/explore')
-  }
+  const { pathname } = useLocation()
+  const tabs = TABS.map((tab) => ({ tab, active: pathname.startsWith(tab.path) }))
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100">
+    <div className="flex min-h-screen flex-col bg-slate-100 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <header className="sticky top-0 z-[900] border-b border-brand-800 bg-brand-700 text-white shadow-[0_1px_0_rgba(0,0,0,0.12)]">
-        <div className="mx-auto flex h-14 max-w-[1480px] items-center gap-3 px-3 sm:px-5">
-          <Link to="/" aria-label="TerraLink home" className="flex shrink-0 items-center gap-2.5">
-            <Logo inverse compact />
-            <span className="hidden text-[15px] font-bold tracking-tight text-white sm:block">TerraLink</span>
-          </Link>
-
-          <nav aria-label="Community pages" className="ml-1 flex items-center gap-0.5 sm:ml-4">
-            <NavLink to="/explore" end className={navClass}>Map</NavLink>
-            <NavLink to="/report" className={navClass}>Report a problem</NavLink>
-            {myReportIds.length > 0 && <NavLink to="/my-reports" className={navClass}><FileText size={15} />My reports</NavLink>}
+        <div className="mx-auto grid h-14 max-w-[1480px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-5">
+          <Link to="/" aria-label="TerraLink home" className="flex shrink-0 items-center"><Logo inverse className="h-8" /></Link>
+          <nav aria-label="Main" className="hidden justify-center gap-3 md:flex">
+            {tabs.map(({ tab, active }) => (
+              <Link
+                key={tab.path}
+                to={tab.path}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'inline-flex h-9 items-center whitespace-nowrap rounded-lg px-4 text-[13.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+                  active ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white',
+                )}
+              >
+                {tab.label}
+              </Link>
+            ))}
           </nav>
-
-          <div className="ml-auto flex items-center gap-2">
-            {role ? (
-              <>
-                {role.staff && <Link to={homePathFor(role.id)} className="inline-flex h-9 items-center rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Workspace</Link>}
-                <span className="hidden items-center gap-2.5 pl-1 md:flex">
-                  <span className="grid size-8 place-items-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-900">{initialsOf(role.user.name)}</span>
-                  <span className="text-left leading-tight"><span className="block text-xs font-semibold text-white">{role.user.name}</span><span className="block text-[10px] text-brand-100/85">{role.label}</span></span>
-                </span>
-                <button type="button" onClick={handleSignOut} aria-label="Sign out" title="Sign out" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/20 px-2.5 text-[13px] font-semibold text-white transition hover:bg-white/10 sm:px-3"><LogOut size={15} /><span className="hidden sm:inline">Sign out</span></button>
-              </>
-            ) : (
-              <Link to="/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Staff log in</Link>
-            )}
-          </div>
+          <Link to="/login" className="col-start-3 inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Staff log in</Link>
         </div>
       </header>
 
@@ -63,6 +49,8 @@ export function PublicLayout() {
           Lake outlines © OpenStreetMap contributors · Satellite images © Esri
         </p>
       </footer>
+
+      <MobileTabBar items={tabs.map(({ tab, active }) => ({ tab: { ...tab, label: tab.short }, active }))} />
     </div>
   )
 }

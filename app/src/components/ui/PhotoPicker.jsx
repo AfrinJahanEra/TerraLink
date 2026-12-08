@@ -58,7 +58,7 @@ export function PhotoPicker({ photos, onChange, max = PHOTO_RULES.maxFiles, erro
           </label>
         )}
       </div>
-      <p className="mt-2 text-[11px] text-slate-400">{hint}</p>
+      {hint && <p className="mt-2 text-[11px] text-slate-400">{hint}</p>}
       {shown && <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">{shown}</p>}
     </div>
   )

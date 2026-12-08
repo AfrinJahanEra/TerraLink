@@ -56,7 +56,7 @@ export function LandingPage() {
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,25,27,0.56)_0%,transparent_28%,transparent_70%,rgba(4,25,27,0.48)_100%)]" />
 
         <Reveal className="relative z-10 flex items-center justify-between px-5 pt-6 sm:px-10 lg:px-16">
-          <Link to="/" aria-label="TerraLink home"><Logo inverse /></Link>
+          <Link to="/" aria-label="TerraLink home"><Logo inverse className="h-9 sm:h-11" /></Link>
           <div className="flex items-center gap-3">
             <Link
               to="/login"
@@ -93,7 +93,7 @@ export function LandingPage() {
                 to="/explore"
                 className="inline-flex h-12 items-center rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
               >
-                Explore the map
+                Explore reports
               </Link>
             </div>
           </Reveal>

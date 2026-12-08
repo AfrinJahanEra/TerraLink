@@ -1,34 +1,37 @@
-import {
-  ArrowRight,
-  ClipboardCheck,
-  LayoutGrid,
-  List,
-  Plus,
-  ScanSearch,
-} from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { ExpenseFormModal } from '../components/budget/ExpenseFormModal'
 import { NextMeeting } from '../components/tasks/NextMeeting'
-import { TaskBoard, TaskListView } from '../components/tasks/TaskBoard'
 import { TaskDetailDrawer } from '../components/tasks/TaskDetailDrawer'
-import { TaskFilters, TaskQuickViews } from '../components/tasks/TaskFilters'
 import { TaskFormModal } from '../components/tasks/TaskFormModal'
-import { TaskPipeline } from '../components/tasks/TaskPipeline'
+import { TaskList } from '../components/tasks/TaskList'
 import { Toast } from '../components/ui/Toast'
-import { BOARD_STATUSES } from '../constants/status'
+import { capsule, capsuleRow } from '../components/ui/capsule'
+import { isTaskClosed } from '../constants/status'
 import { useApp } from '../hooks/useApp'
-import { useLocalStorage } from '../hooks/useLocalStorage'
 import { useNotice } from '../hooks/useNotice'
 import { cn } from '../utils/cn'
 import { describeEmailResult, describeTaskFollowUp } from '../utils/communications'
 import { formatBdt } from '../utils/currency'
-import { assignableMembers, beforeReportFor, createActivity, formatTaskDate, isTaskOverdue, sortTasks, TASK_QUICK_VIEWS, TASK_SORTS } from '../utils/tasks'
+import { assignableMembers, beforeReportFor, createActivity, formatTaskDate, isTaskOverdue, orderTasks } from '../utils/tasks'
 
-const emptyFilters = { search: '', site: 'all', status: 'all', assignee: 'all', quick: 'all' }
+const isActive = (task) => ['open', 'in_progress', 'blocked'].includes(task.status)
+const isAwaiting = (task) => task.status === 'awaiting_verification'
 
-const TASK_NOTES = {
-  coordinator: 'Showing your assignments only',
+// The filters at the top, in the order the work needs each person. The manager signs work off; the coordinator does it.
+const TABS = {
+  manager: [
+    { id: 'review', label: 'To review', match: isAwaiting, empty: 'Nothing to review right now.' },
+    { id: 'active', label: 'Active', match: isActive, empty: 'No open tasks.' },
+    { id: 'overdue', label: 'Overdue', match: isTaskOverdue, empty: 'Nothing is overdue.' },
+    { id: 'done', label: 'Done', match: isTaskClosed, empty: 'No finished tasks yet.' },
+  ],
+  coordinator: [
+    { id: 'todo', label: 'To do', match: isActive, empty: 'Nothing to do right now.' },
+    { id: 'submitted', label: 'Submitted', match: isAwaiting, empty: 'Nothing waiting for review.' },
+    { id: 'done', label: 'Done', match: isTaskClosed, empty: 'No finished tasks yet.' },
+  ],
 }
 
 export function TasksPage() {
@@ -38,11 +41,11 @@ export function TasksPage() {
     emailTaskReminder, addTaskBudget,
   } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [view, setView] = useLocalStorage('terralink.tasks.view', 'board')
-  const [sort, setSort] = useLocalStorage('terralink.tasks.sort.v2', 'recent')
-  const [filters, setFilters] = useState(() => ({ ...emptyFilters, site: !searchParams.get('new') && searchParams.get('site') ? searchParams.get('site') : 'all' }))
   const [notice, showNotice] = useNotice(3500)
   const [expenseFormOpen, setExpenseFormOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  // A lake's page links here with ?site= to show only that lake's tasks; it shows as a chip that clears the filter.
+  const [siteId, setSiteId] = useState(() => (!searchParams.get('new') && searchParams.get('site')) || null)
   const canCreate = can('tasks.create')
   const selectedTaskId = searchParams.get('task')
   const createOpen = canCreate && searchParams.get('new') === 'task'
@@ -51,50 +54,29 @@ export function TasksPage() {
 
   // A coordinator's scope already contains only their own tasks; the manager sees them all.
   const roleTasks = scope.tasks
-
-  // Search, site and assignee narrow the scope; quick views and the stage then slice it, so the counts on each control stay meaningful.
-  const scopedTasks = useMemo(() => {
-    const search = filters.search.trim().toLowerCase()
-    return roleTasks.filter((task) => {
-      const matchesSearch = !search || `${task.id} ${task.title} ${task.site}`.toLowerCase().includes(search)
-      const matchesSite = filters.site === 'all' || task.siteId === filters.site
-      const matchesAssignee = filters.assignee === 'all' || task.assignee === filters.assignee
-      return matchesSearch && matchesSite && matchesAssignee
-    })
-  }, [filters.search, filters.site, filters.assignee, roleTasks])
-
-  const quickCounts = useMemo(
-    () => Object.fromEntries([['all', scopedTasks.length], ...TASK_QUICK_VIEWS.map((item) => [item.id, scopedTasks.filter(item.test).length])]),
-    [scopedTasks],
-  )
-
-  const pipelineTasks = useMemo(() => {
-    const quick = TASK_QUICK_VIEWS.find((item) => item.id === filters.quick)
-    return quick ? scopedTasks.filter(quick.test) : scopedTasks
-  }, [filters.quick, scopedTasks])
-
-  const filteredTasks = useMemo(
-    () => sortTasks(filters.status === 'all' ? pipelineTasks : pipelineTasks.filter((task) => task.status === filters.status), TASK_SORTS[sort] ? sort : 'recent'),
-    [filters.status, pipelineTasks, sort],
-  )
-
+  const tabs = TABS[role.id] ?? TABS.manager
   const selectedTask = roleTasks.find((task) => task.id === selectedTaskId) ?? null
+  // Open on the tab of a task opened by link; otherwise on the first tab with something in it (the tabs are in order of need).
+  const [tabId, setTabId] = useState(() => {
+    const startTasks = siteId ? roleTasks.filter((task) => task.siteId === siteId) : roleTasks
+    return (tabs.find((tab) => selectedTask && tab.match(selectedTask)) ?? tabs.find((tab) => startTasks.some(tab.match)) ?? tabs.find((tab) => tab.match({ status: 'open' }))).id
+  })
+  const tab = tabs.find((item) => item.id === tabId) ?? tabs[0]
+  const site = scope.sites.find((item) => item.id === siteId) ?? null
+
+  const searched = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return roleTasks.filter((task) => (!site || task.siteId === site.id) && (!term || `${task.id} ${task.title} ${task.site} ${task.assignee}`.toLowerCase().includes(term)))
+  }, [roleTasks, search, site])
+  const counts = Object.fromEntries(tabs.map((item) => [item.id, searched.filter(item.match).length]))
+  const shown = useMemo(() => orderTasks(searched.filter(tab.match)), [searched, tab])
+
   const selectedLogs = useMemo(
     () => selectedTask ? notificationLogs.filter((log) => log.taskId === selectedTask.id) : [],
     [notificationLogs, selectedTask],
   )
   const assignees = useMemo(() => assignableMembers(teamMembers), [teamMembers])
-  const filterMembers = useMemo(() => teamMembers.filter((member) => roleTasks.some((task) => task.assignee === member.name)), [roleTasks, teamMembers])
-  const awaitingCount = roleTasks.filter((task) => task.status === 'awaiting_verification').length
-  const needsReviewFromYou = can('tasks.review') ? awaitingCount : 0
-  const reviewCount = can('sites.review') ? sites.filter((site) => site.status === 'needs_review').length : 0
-  const filtersActive = filters.search || filters.site !== 'all' || filters.status !== 'all' || filters.assignee !== 'all' || filters.quick !== 'all'
-  const focusStatus = BOARD_STATUSES.includes(filters.status) ? filters.status : null
-  const activeTasks = roleTasks.filter((task) => ['open', 'in_progress', 'blocked'].includes(task.status))
-  const overdueTasks = roleTasks.filter(isTaskOverdue)
-  const viewButton = (id, Icon, label) => (
-    <button type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors', view === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900')}><Icon size={14} />{label}</button>
-  )
+  const isManager = role.id !== 'coordinator'
 
   function openTask(taskId) {
     setSearchParams({ task: taskId })
@@ -122,6 +104,8 @@ export function TasksPage() {
       activityHistory: [createActivity(task.reportId ? `Task created from verified report ${task.reportId}` : 'Task created', role.user.name)],
     })
     setSearchParams({ task: id }, { replace: true })
+    // A new task is active work: show the list it is in.
+    setTabId(tabs.find((item) => item.match({ status: 'open' }))?.id ?? tabId)
     showNotice(`${id} created and added to the TerraLink schedule.`)
     followUp.then((logs) => showNotice(describeTaskFollowUp(id, logs)))
   }
@@ -166,55 +150,45 @@ export function TasksPage() {
   }
 
   return (
-    <div className="animate-fade-in space-y-4 pb-8">
-      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{role.id === 'coordinator' ? 'My tasks' : 'Tasks'}</h1>
-          <p className="mt-1 text-xs text-slate-500">
-            {activeTasks.length} active
-            <span className="mx-1.5 text-slate-300">·</span>{overdueTasks.length} overdue
-            <span className="mx-1.5 text-slate-300">·</span>{awaitingCount} awaiting review
-          </p>
-          {role.id === 'coordinator' && <NextMeeting meetings={scope.meetings} className="mt-2" />}
-        </div>
-        <div className="flex items-center gap-2">
-          <div role="group" aria-label="Task view" className="flex rounded-lg border border-slate-200 bg-white p-0.5">
-            {viewButton('board', LayoutGrid, 'Board')}
-            {viewButton('list', List, 'List')}
-          </div>
-          {canCreate && <button type="button" onClick={openTaskForm} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"><Plus size={15} />New task</button>}
-        </div>
-      </header>
+    <div className="animate-fade-in space-y-5 pb-8">
+      {!isManager && <NextMeeting meetings={scope.meetings} />}
 
-      <TaskPipeline tasks={pipelineTasks} activeStatus={filters.status} reviewCount={needsReviewFromYou} onSelect={(status) => setFilters((current) => ({ ...current, status }))} />
-
-      <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-4 pt-3">
-        <TaskFilters filters={filters} sites={scope.sites} members={filterMembers} showAssignee={role.id !== 'coordinator'} sort={sort} onSortChange={setSort} onChange={setFilters} onReset={() => setFilters(emptyFilters)} />
-        <TaskQuickViews value={filters.quick} counts={quickCounts} onChange={(quick) => setFilters((current) => ({ ...current, quick }))}>
-          {filtersActive && <span className="text-[11px] text-slate-500"><strong className="font-semibold text-slate-900">{filteredTasks.length}</strong> {filteredTasks.length === 1 ? 'task' : 'tasks'} shown</span>}
-          {TASK_NOTES[role.id] && <span className="text-[11px] text-slate-400">{TASK_NOTES[role.id]}</span>}
-          {reviewCount > 0 && (
-            <Link to="/sites?status=needs_review" className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 transition-colors hover:text-slate-900">
-              <ScanSearch size={12} className="text-slate-400" />{reviewCount} {reviewCount === 1 ? 'site' : 'sites'} to review<ArrowRight size={12} />
-            </Link>
-          )}
-        </TaskQuickViews>
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Show tasks" className={cn(capsuleRow, 'gap-1')}>
+          {tabs.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={tab.id === id} onClick={() => setTabId(id)} className={capsule(tab.id === id, 'sm')}>
+              {label}<span className={cn('tabular-nums', tab.id === id ? 'text-slate-500' : 'text-slate-400')}>{counts[id]}</span>
+            </button>
+          ))}
+        </div>
+        {site && (
+          <button type="button" onClick={() => setSiteId(null)} aria-label={`Show tasks at every lake, not only ${site.name}`} className={capsule(true, 'sm')}>
+            {site.name}<X size={13} className="text-slate-500" />
+          </button>
+        )}
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tasks" aria-label="Search tasks" className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-brand-400 sm:w-56 sm:flex-none" />
+          {canCreate && <button type="button" onClick={openTaskForm} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-800"><Plus size={15} />New task</button>}
+        </div>
       </div>
 
-      {filteredTasks.length ? (
-        view === 'board'
-          ? <TaskBoard tasks={filteredTasks} focusStatus={focusStatus} onClearFocus={() => setFilters((current) => ({ ...current, status: 'all' }))} onOpenTask={openTask} />
-          : <TaskListView tasks={filteredTasks} onOpenTask={openTask} />
-      ) : (
-        <section className="rounded-lg border border-slate-200 bg-white px-6 py-14 text-center"><ClipboardCheck size={20} className="mx-auto text-slate-300" /><h2 className="mt-3 text-sm font-semibold text-slate-800">No matching tasks</h2><p className="mt-1 text-xs text-slate-500">Clear or adjust the current filters to see more work.</p><button type="button" onClick={() => setFilters(emptyFilters)} className="mt-4 inline-flex h-8 items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:text-slate-900">Reset filters</button></section>
-      )}
+      <section aria-label={tab.label} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+        {shown.length ? (
+          <TaskList tasks={shown} selectedId={selectedTask?.id} showPerson={isManager} showStage={tab.id !== 'review' && tab.id !== 'submitted'} onOpen={openTask} />
+        ) : search.trim() ? (
+          <p className="px-5 py-12 text-center text-xs text-slate-500">No tasks match. <button type="button" onClick={() => setSearch('')} className="font-semibold text-slate-700 hover:text-slate-900">Clear search</button></p>
+        ) : (
+          <p className="px-5 py-12 text-center text-xs text-slate-500">{tab.empty}</p>
+        )}
+      </section>
 
-      <TaskFormModal key={searchParams.toString()} open={createOpen} sites={sites} members={assignees} initialSiteId={initialSiteId} report={sourceReport} onClose={closePanel} onCreate={handleCreate} />
+      <TaskFormModal key={searchParams.toString()} open={createOpen} sites={sites} members={assignees} initialSiteId={initialSiteId} initialAssignee={searchParams.get('assignee')} report={sourceReport} onClose={closePanel} onCreate={handleCreate} />
       {selectedTask && (
         <TaskDetailDrawer
           key={selectedTask.id}
           task={selectedTask}
           report={beforeReportFor(selectedTask, scope.evidenceReports)}
+          site={sites.find((item) => item.id === selectedTask.siteId)}
           expenses={scope.expenses}
           role={role}
           members={assignees}

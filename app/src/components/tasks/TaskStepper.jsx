@@ -19,9 +19,9 @@ export function TaskStepper({ status, className }) {
         return (
           <li key={id} className="flex flex-1 flex-col items-center text-center">
             <div className="flex w-full items-center">
-              <span className={cn('h-0.5 flex-1', position === 0 ? 'bg-transparent' : reached ? 'bg-slate-800' : 'bg-slate-200')} />
-              <span className={cn('grid size-6 shrink-0 place-items-center rounded-full border-2 text-[10px] font-bold', reached ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-400')} aria-current={index === position ? 'step' : undefined}>{position + 1}</span>
-              <span className={cn('h-0.5 flex-1', position === STEPS.length - 1 ? 'bg-transparent' : live && index > position ? 'bg-slate-800' : 'bg-slate-200')} />
+              <span className={cn('h-0.5 flex-1', position === 0 ? 'bg-transparent' : reached ? 'bg-brand-700' : 'bg-slate-200')} />
+              <span className={cn('grid size-6 shrink-0 place-items-center rounded-full border-2 text-[10px] font-bold', reached ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-400')} aria-current={index === position ? 'step' : undefined}>{position + 1}</span>
+              <span className={cn('h-0.5 flex-1', position === STEPS.length - 1 ? 'bg-transparent' : live && index > position ? 'bg-brand-700' : 'bg-slate-200')} />
             </div>
             <span className={cn('mt-1.5 px-1 text-[10px] leading-3', live && index === position ? 'font-semibold text-slate-900' : 'text-slate-400')}>
               {label}{status === 'blocked' && id === 'in_progress' ? ' · blocked' : ''}

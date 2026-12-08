@@ -9,9 +9,9 @@ const COORDINATOR = 'coordinator'
 
 export const PERMISSIONS = {
   // Pages
-  'sites.view': [MANAGER, COORDINATOR], // the Sites list; a coordinator sees only the sites they have tasks at
+  'sites.view': [MANAGER], // the Sites list and each lake's record
   'sites.review': [MANAGER],
-  'sites.assigned': [COORDINATOR], // read-only record of a site they have a task at
+  'map.directions': [COORDINATOR], // a map of the lakes they have open work at, with directions from where they are
   'measurement.run': [MANAGER],
   'community.view': [MANAGER],
   'tasks.view': [MANAGER, COORDINATOR], // coordinator sees own tasks only
@@ -38,43 +38,44 @@ export const PERMISSIONS = {
   'schedule.manage': [MANAGER], // create Google Calendar meetings with a Meet link
   'team.manage': [MANAGER],
   'reports.share': [MANAGER],
-  'workspace.reset': [MANAGER], // restore the sample data, from the account menu
+  'workspace.reset': [MANAGER], // restore the sample data, from Report & settings
 }
 
 export function can(roleId, permission) {
   return Boolean(PERMISSIONS[permission]?.includes(roleId))
 }
 
-/** Plain-language summary shown in the "My role and access" panel. Keep it in step with PERMISSIONS above. */
+/** Plain-language summary shown on the Settings tab of Report & settings. Keep it in step with PERMISSIONS above. */
 export const ROLE_ACCESS = {
   manager: {
     headline: 'Decides, assigns and approves',
     can: [
-      'Review satellite evidence and record a decision for each site',
+      'Record a decision for each lake',
       'Verify or reject community reports',
-      'Create tasks and assign or reassign them',
-      'Approve finished work and close tasks, or send it back',
-      'Approve or reject expenses and edit budget allocations',
-      'Manage the team, send reports by email, and reset the sample data',
+      'Create and assign tasks',
+      'Approve finished work, or send it back',
+      'Approve expenses and set lake budgets',
+      'Manage the team, send reports and reset sample data',
     ],
     cannot: [
-      'Do the field work. Starting, blocking and submitting a task belongs to its assignee, so the person who approves is never the person who did the work',
-      'Assign a task to anyone who is not a field coordinator',
-      'Submit community reports. Those come from the public.',
+      'Start or submit field work; that is the assignee’s job',
+      'Assign tasks to anyone but field coordinators',
+      'Submit community reports',
     ],
   },
   coordinator: {
     headline: 'Does the field work on assigned tasks',
     can: [
-      'See and work on the tasks assigned to you, and the sites they are at',
-      'Start work, mark a task blocked, and submit completion photos for review',
-      'Record expenses on your own tasks; the project manager approves them',
-      'Ask TerraLink Copilot about your tasks, budget and any lake',
+      'Work on your tasks',
+      'Start, block and submit tasks with photos',
+      'Record expenses on your tasks',
+      'Get directions to your lakes',
+      'Ask TerraLink Copilot',
     ],
     cannot: [
-      'Create, assign or reassign tasks, or see anyone else’s tasks',
-      'Close a task, approve expenses or work, verify reports or record site decisions',
-      'See budgets, the team directory or programme reports',
+      'Create or assign tasks, or see other people’s tasks',
+      'Approve work or expenses, or verify reports',
+      'See lake records, reports, budgets or the team',
     ],
   },
 }

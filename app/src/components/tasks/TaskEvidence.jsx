@@ -1,71 +1,68 @@
-import { Camera } from 'lucide-react'
 import { useState } from 'react'
-import { REPORT_CATEGORIES } from '../../constants/reports'
 import { formatDateTime, formatShortDate } from '../../utils/reports'
 import { Lightbox } from '../community/Lightbox'
 import { PhotoImage } from '../community/PhotoImage'
+import { TaskSection } from './TaskSection'
 
-function Gallery({ photos, alt, onOpen, emptyText }) {
-  if (!photos.length) return <p className="grid min-h-28 place-items-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 text-center text-[11px] leading-5 text-slate-400">{emptyText}</p>
+const firstName = (name) => name?.split(' ')[0] ?? ''
+
+/** A large first photo with its label on it, and any others as small thumbnails underneath. */
+function Photos({ photos, label, alt, onOpen }) {
+  const [first, ...more] = photos
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {photos.map((photo, index) => <div key={photo.id} className="aspect-square overflow-hidden rounded-lg bg-slate-100"><PhotoImage photoId={photo.id} alt={`${alt} ${index + 1}`} onClick={onOpen} /></div>)}
+    <div className="min-w-0">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-slate-100">
+        <PhotoImage photoId={first.id} alt={`${alt} 1`} onClick={onOpen} />
+        {label && <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-slate-950/60 px-2 py-0.5 text-[10px] font-semibold text-white">{label}</span>}
+      </div>
+      {more.length > 0 && (
+        <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          {more.map((photo, index) => <div key={photo.id} className="aspect-square overflow-hidden rounded-md bg-slate-100"><PhotoImage photoId={photo.id} alt={`${alt} ${index + 2}`} onClick={onOpen} /></div>)}
+        </div>
+      )}
     </div>
   )
 }
 
 /**
- * The report photos (see `beforeReportFor`) next to the latest completion photos, so a reviewer sees what changed.
- * Before anything is submitted it shows only the problem photo, which is what the field team needs.
- * `detailed` adds earlier submissions for the manager.
+ * The report photo (see `beforeReportFor`) beside the photos of the finished work, and what the coordinator wrote.
+ * Before anything is sent it shows only the report photo. `detailed` adds earlier submissions for the manager.
  */
 export function TaskEvidence({ task, report, detailed = false }) {
   const [lightbox, setLightbox] = useState('')
   const submissions = task.submissions ?? []
-  const latest = submissions[submissions.length - 1] ?? null
+  const latest = submissions.at(-1) ?? null
   const reportPhotos = report?.photos ?? []
+  const afterPhotos = latest?.photos ?? []
   if (!latest && !reportPhotos.length) return null
   const shown = detailed ? submissions.slice().reverse() : latest ? [latest] : []
-  // A task from a site review has no report of its own; the lake's latest report photo stands in as the "before".
-  const borrowed = report && report.id !== task.reportId
-  const reportCaption = report && `${report.id} · ${REPORT_CATEGORIES[report.category]?.label ?? 'Report'} · seen ${formatShortDate(report.observedAt)}${borrowed ? ' · latest report on this lake' : ''}`
+  // Only photos that exist get a tile; before and after sit side by side when there are both.
+  const columns = [
+    reportPhotos.length > 0 && { key: 'before', photos: reportPhotos, label: latest ? 'Before' : null, alt: 'Report photo' },
+    afterPhotos.length > 0 && { key: 'after', photos: afterPhotos, label: reportPhotos.length ? 'After' : null, alt: 'Photo of the finished work' },
+  ].filter(Boolean)
 
   return (
-    <section className="mt-5 border-t border-slate-100 pt-5" aria-label="Evidence">
-      <h3 className="flex items-center gap-2 text-xs font-semibold text-slate-800"><Camera size={15} className="text-slate-500" />{latest ? 'Before and after' : 'Problem photo'}</h3>
-      {latest ? (
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">Before</p>
-            <div className="mt-2"><Gallery photos={reportPhotos} alt="Report photo" onOpen={setLightbox} emptyText={report ? 'The report has no photo.' : 'No report with a photo exists for this lake yet.'} /></div>
-            {reportCaption && <p className="mt-2 text-[10px] leading-4 text-slate-400">{reportCaption}</p>}
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">After</p>
-            <div className="mt-2"><Gallery photos={latest.photos} alt="Completion photo" onOpen={setLightbox} emptyText="No completion photos." /></div>
-            <p className="mt-2 text-[10px] leading-4 text-slate-400">Finished {formatShortDate(latest.completedOn)} · {latest.submittedBy}</p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-3 max-w-sm">
-          <Gallery photos={reportPhotos} alt="Report photo" onOpen={setLightbox} />
-          <p className="mt-2 text-[10px] leading-4 text-slate-400">{reportCaption}</p>
+    <TaskSection title={latest ? 'Work done' : 'Report photo'}>
+      {columns.length > 0 && (
+        <div className={columns.length === 2 ? 'grid grid-cols-2 gap-3' : 'max-w-xs'}>
+          {columns.map((column) => <Photos key={column.key} photos={column.photos} label={column.label} alt={column.alt} onOpen={setLightbox} />)}
         </div>
       )}
+      {report && reportPhotos.length > 0 && <p className="mt-1.5 text-[11px] text-slate-400">{report.id} · {formatShortDate(report.observedAt)}</p>}
 
-      {shown.length > 0 && (
-        <ol className="mt-4 space-y-2.5">
-          {shown.map((item, index) => (
-            <li key={item.id} className="rounded-lg bg-slate-50 px-3 py-2.5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">{index === 0 ? 'What was done' : 'Earlier submission'} · {formatDateTime(item.submittedAt)}</p>
-              <p className="mt-1.5 text-xs leading-5 text-slate-700">{item.summary}</p>
-              {item.followUp && <p className="mt-1.5 text-[11px] leading-5 text-slate-500"><strong className="font-semibold text-slate-600">Still to do:</strong> {item.followUp}</p>}
-              {detailed && item.expensesStatus !== 'recorded' && <p className="mt-1.5 text-[10px] text-amber-700">More expenses to come</p>}
-            </li>
-          ))}
-        </ol>
-      )}
+      {shown.map((item, index) => (
+        <div key={item.id} className={columns.length || index > 0 ? 'mt-4' : ''}>
+          <p className="text-xs leading-5 text-slate-700">{item.summary}</p>
+          {item.followUp && <p className="mt-1 text-xs leading-5 text-slate-500">Still to do: {item.followUp}</p>}
+          <p className="mt-1 text-[11px] text-slate-400">
+            {firstName(item.submittedBy)} · {formatDateTime(item.submittedAt)}
+            {index > 0 && ' · earlier'}
+            {detailed && item.expensesStatus !== 'recorded' && ' · more expenses to come'}
+          </p>
+        </div>
+      ))}
       {lightbox && <Lightbox url={lightbox} onClose={() => setLightbox('')} />}
-    </section>
+    </TaskSection>
   )
 }
