@@ -1,15 +1,12 @@
 import { ArrowLeft, Lock } from 'lucide-react'
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PERMISSIONS } from '../../constants/access'
 import { getNavigationForRole, pageForPath } from '../../constants/navigation'
 import { homePathFor, ROLES } from '../../constants/roles'
 import { Button } from '../ui/Button'
-import { AccessPanel } from './AccessPanel'
 
 /** Shown instead of a page the current role does not have. It says why and where to go, rather than redirecting silently. */
 export function RestrictedPage({ role, pathname }) {
-  const [panelOpen, setPanelOpen] = useState(false)
   const page = pageForPath(pathname)
   const owners = (PERMISSIONS[page?.permission] ?? []).map((id) => ROLES[id].label)
   const yours = getNavigationForRole(role.id)
@@ -31,9 +28,8 @@ export function RestrictedPage({ role, pathname }) {
 
       <div className="mt-6 flex flex-col gap-2 border-t border-slate-100 pt-5 sm:flex-row">
         <Button as={Link} to={home}><ArrowLeft size={15} />Back to {pageForPath(home)?.label ?? 'my workspace'}</Button>
-        <Button type="button" variant="secondary" onClick={() => setPanelOpen(true)}>See what my role can do</Button>
+        <Button as={Link} to={`${pathname}?sheet=settings`} variant="secondary">See what my role can do</Button>
       </div>
-      <AccessPanel open={panelOpen} role={role} onClose={() => setPanelOpen(false)} />
     </div>
   )
 }

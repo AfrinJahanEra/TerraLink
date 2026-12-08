@@ -81,7 +81,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
         {/* A light wash keeps the photo visible; the darker bottom edge keeps the text readable. */}
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand-950/90 via-brand-950/35 to-brand-950/30" />
         <div className="relative flex flex-1 flex-col justify-between px-10 pb-10 pt-5 xl:px-14 xl:pb-14 xl:pt-6">
-          <Link to="/" className="w-fit" aria-label="TerraLink home"><Logo inverse /></Link>
+          <Link to="/" className="w-fit" aria-label="TerraLink home"><Logo inverse className="h-10" /></Link>
 
           <div className="max-w-lg">
             <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">Protect Dhaka's ponds and lakes, together.</h2>
@@ -92,7 +92,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
 
       <section className="flex flex-col bg-slate-50 lg:bg-white">
         <div className="flex items-center justify-between bg-brand-950 px-5 py-3.5 lg:hidden">
-          <Link to="/" aria-label="TerraLink home"><Logo inverse /></Link>
+          <Link to="/" aria-label="TerraLink home"><Logo inverse className="h-8" /></Link>
           <Link to="/" className="text-xs font-semibold text-brand-100/80 hover:text-white">Back to home</Link>
         </div>
         <div className="hidden justify-end px-10 pt-5 lg:flex">
