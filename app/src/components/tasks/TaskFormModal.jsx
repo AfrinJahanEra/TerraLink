@@ -5,11 +5,12 @@ import { TASK_PRIORITIES } from '../../constants/actions'
 import { addDays, todayInDhaka } from '../../utils/reports'
 import { Button } from '../ui/Button'
 
-export function TaskFormModal({ open, sites, members, initialSiteId, report = null, onClose, onCreate }) {
+export function TaskFormModal({ open, sites, members, initialSiteId, initialAssignee, report = null, onClose, onCreate }) {
   const [title, setTitle] = useState(report ? `Respond to ${REPORT_CATEGORIES[report.category].label.toLowerCase()} (${report.id})` : '')
   const [description, setDescription] = useState(report ? `Report ${report.id}: ${report.description}\n\nVisit the site, photograph the problem and the work done, and record the cost.` : '')
   const [siteId, setSiteId] = useState(report?.siteId ?? initialSiteId ?? sites[0]?.id ?? '')
-  const [assignee, setAssignee] = useState(members[0]?.name ?? '')
+  // `initialAssignee` comes from Assign task on the Team page; anyone who cannot take field work falls back to the first.
+  const [assignee, setAssignee] = useState((members.some((member) => member.name === initialAssignee) ? initialAssignee : members[0]?.name) ?? '')
   const [dueDate, setDueDate] = useState(addDays(todayInDhaka(), 7))
   const [estimatedCost, setEstimatedCost] = useState('')
   const [priority, setPriority] = useState(report ? 'High' : 'Medium')

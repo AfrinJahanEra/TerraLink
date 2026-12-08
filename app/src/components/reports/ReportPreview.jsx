@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, FileText, MapPin } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, MapPin } from 'lucide-react'
+import { Logo } from '../brand/Logo'
 import { TASK_STATUS } from '../../constants/status'
 import { taskBudget } from '../../utils/budget'
 import { formatBdt } from '../../utils/currency'
@@ -11,7 +12,7 @@ import { buildReportTables } from '../../utils/reportDocument'
 import { Badge } from '../ui/Badge'
 
 function SectionTitle({ number, children }) {
-  return <h3 className="mb-2.5 flex items-center gap-2 border-b border-slate-200 pb-2 text-sm font-bold text-slate-900"><span className="grid size-6 place-items-center rounded-full bg-slate-800 text-[10px] text-white">{number}</span>{children}</h3>
+  return <h3 className="mb-2.5 flex items-center gap-2 border-b border-slate-200 pb-2 text-sm font-bold text-slate-900"><span className="grid size-6 place-items-center rounded-full bg-brand-700 text-[10px] text-white">{number}</span>{children}</h3>
 }
 
 function EmptyRow({ colSpan, children }) {
@@ -29,7 +30,7 @@ export function ReportPreview({ report }) {
     <article id="report-preview" className="mx-auto max-w-[980px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
       <header className="bg-brand-800 px-6 py-6 text-white sm:px-10">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-white/15 text-white"><FileText size={20} /></span><div><p className="text-base font-bold tracking-tight">TerraLink</p><p className="text-[10px] uppercase tracking-[0.15em] text-brand-200">Wetland monitoring workspace</p></div></div>
+          <Logo inverse className="h-8 sm:h-9" />
           <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em]">Sample data</span>
         </div>
         <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-200">Monitoring report</p>

@@ -33,6 +33,7 @@ export async function createReportPdf(report) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const tables = buildReportTables(report)
   const cleanups = await Promise.all(report.cleanups.map(async (item) => ({ ...item, images: await Promise.all([loadImage(item.before), loadImage(item.after)]) })))
+  const logo = await loadImage({ imageUrl: '/brand/terralink-logo-white.png' })
   const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true })
   const width = doc.internal.pageSize.getWidth()
   const height = doc.internal.pageSize.getHeight()
@@ -45,8 +46,13 @@ export async function createReportPdf(report) {
   doc.setFillColor(...BRAND)
   doc.rect(0, 0, width, 104, 'F')
   doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold').setFontSize(20).text('TerraLink', MARGIN, 52)
-  doc.setFont('helvetica', 'normal').setFontSize(8.5).text('WETLAND MONITORING WORKSPACE', MARGIN, 68, { charSpace: 1 })
+  // The white logo, 28 pt tall; the name in plain text if it cannot be read.
+  if (logo) {
+    const { width: logoWidth, height: logoHeight } = doc.getImageProperties(logo)
+    doc.addImage(logo, 'PNG', MARGIN, 28, (28 * logoWidth) / logoHeight, 28)
+  }
+  else doc.setFont('helvetica', 'bold').setFontSize(20).text('TerraLink', MARGIN, 52)
+  doc.setFont('helvetica', 'normal').setFontSize(8.5).text('WETLAND MONITORING WORKSPACE', MARGIN, 74, { charSpace: 1 })
   doc.setFontSize(10).text('Monitoring report', width - MARGIN, 52, { align: 'right' })
   doc.setFontSize(8.5).text(tables.period, width - MARGIN, 68, { align: 'right' })
 

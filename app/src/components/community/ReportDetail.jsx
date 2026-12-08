@@ -8,7 +8,6 @@ import { formatDateTime, formatShortDate } from '../../utils/reports'
 import { Badge } from '../ui/Badge'
 import { Lightbox } from './Lightbox'
 import { PhotoImage } from './PhotoImage'
-import { ReportProgress } from './ReportProgress'
 import { WasteAnalysis } from './WasteAnalysis'
 
 /**
@@ -16,12 +15,12 @@ import { WasteAnalysis } from './WasteAnalysis'
  * tasks and, folded away, the history. Without a photo of its own it shows the lake's photo, labelled as such.
  * `showPrivate` adds the reporter's contact details, for reviewers only.
  */
-export function ReportDetail({ report, siteName, showPrivate = false, ownReport = false, children }) {
+export function ReportDetail({ report, siteName, showPrivate = false, children }) {
   const [lightbox, setLightbox] = useState('')
   const category = REPORT_CATEGORIES[report.category]
   const status = REPORT_STATUS[report.status]
-  // Public viewers see 'Reporter' instead of the reporter's name; reviewers and the reporter see the name.
-  const actorName = (name) => (showPrivate || ownReport || name !== report.reporter.name ? name : 'Reporter')
+  // Without private access the reporter shows as 'Reporter'; reviewers see the name.
+  const actorName = (name) => (showPrivate || name !== report.reporter.name ? name : 'Reporter')
   const contact = [report.reporter.email, report.reporter.contact].filter(Boolean).join(' · ')
   const [first, ...more] = report.photos
   const lakePhoto = first ? null : REFERENCE_PHOTOS[report.siteId]
@@ -61,8 +60,6 @@ export function ReportDetail({ report, siteName, showPrivate = false, ownReport 
         </div>
         <Badge tone={status.tone} className="shrink-0">{status.label}</Badge>
       </div>
-
-      {ownReport && <div className="mt-4 rounded-lg bg-slate-50 px-3 py-3"><ReportProgress report={report} /></div>}
 
       <p className="mt-4 text-sm leading-6 text-slate-700">{report.description}</p>
 

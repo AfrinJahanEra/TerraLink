@@ -476,20 +476,23 @@ export function AppProvider({ children }) {
     const at = new Date().toISOString()
     // Approving an expense that came with an extra-budget request also raises the task's budget by that amount.
     const topUp = approved && expense.topUp ? { amount: expense.topUp.amount, reason: expense.topUp.reason, expenseId, approvedBy: role.user.name, at } : null
+    // A request the lake's budget can no longer cover: approving it gives the lake the missing money.
+    const lake = siteBudgetRows.find((item) => item.id === expense.siteId)
+    const lakeBudgetAdded = approved && expense.approvalStatus !== 'approved' && lake ? Math.max(0, lake.actual + Number(expense.amount || 0) - lake.planned) : 0
+    if (lakeBudgetAdded > 0) dispatch({ type: 'SET_SITE_BUDGET', payload: { siteId: expense.siteId, amount: lake.planned + lakeBudgetAdded } })
     dispatch({
       type: 'REVIEW_EXPENSE',
       payload: {
         expenseId,
         taskId: expense.taskId,
         topUp,
-        changes: { approvalStatus: decision, reviewedBy: role.user.name, reviewedAt: at, reviewNote: note },
+        changes: { approvalStatus: decision, reviewedBy: role.user.name, reviewedAt: at, reviewNote: note, ...(lakeBudgetAdded > 0 ? { lakeBudgetAdded } : {}) },
         activity: createActivity(topUp
           ? `Extra budget of ${formatBdt(topUp.amount)} approved with expense ${expenseId}${note ? `: ${note}` : ''}`
           : `Expense ${expenseId} ${approved ? 'approved' : 'rejected'}${expense.topUp && !approved ? ` with its extra-budget request` : ''}${note ? `: ${note}` : ''}`, role.user.name),
       },
     })
-    if (approved && expense.approvalStatus !== 'approved') warnIfOverBudget(expense.siteId, Number(expense.amount || 0))
-  }, [dispatch, role, warnIfOverBudget, workspace.expenses])
+  }, [dispatch, role, siteBudgetRows, workspace.expenses])
 
   /** Moves a task between workflow stages. Reasons are required to block or cancel. */
   const setTaskStatus = useCallback((taskId, status, reason = '') => {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64.00 72" role="img" aria-label="TerraLink">
+<title>TerraLink</title>
+<defs>
+<linearGradient id="tm-white-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20787d"/><stop offset="1" stop-color="#1e4f53"/></linearGradient>
+</defs>
+<path d="M32 70C26.2 62.2 6 47.6 6 30a26 26 0 0 1 52 0c0 17.6-20.2 32.2-26 40Z" fill="#ffffff"/>
+<circle cx="42.5" cy="18.5" r="6.2" fill="#e8b04b"/>
+<g fill="none" stroke="#1e4f53" stroke-linecap="round">
+<path d="M19.5 40.4V22" stroke-width="2.2"/>
+<path d="M19.5 13V8.6" stroke-width="1.6"/>
+<path d="M25.9 43.4 28.6 26" stroke-width="2.2"/>
+<path d="M29.4 20.6 30 17.4" stroke-width="1.6"/>
+<path d="M19.4 40.2C18 33.6 14.6 29 10.4 27.4" stroke-width="2.2"/>
+</g>
+<rect x="16.8" y="12" width="5.4" height="13.5" rx="2.7" fill="#1e4f53"/>
+<rect x="26.9" y="19.6" width="4.8" height="10.4" rx="2.4" fill="#1e4f53" transform="rotate(9 29.3 24.8)"/>
+<g fill="none" stroke-linecap="round" stroke-width="3.4">
+<path d="M11 41c2.625 -3.6 7.875 -3.6 10.5 0s7.875 3.6 10.5 0s7.875 -3.6 10.5 0s7.875 3.6 10.5 0" stroke="#20787d"/>
+<path d="M17 50.5c2.5 -3.6 7.5 -3.6 10 0s7.5 3.6 10 0s7.5 -3.6 10 0" stroke="#7ccfcd"/>
+</g>
+</svg>
