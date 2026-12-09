@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ServiceUnavailable, register_error_handlers
 from app.core.security import TokenVerifier
 from app.db.pool import create_pool
+from app.integrations.supabase_auth import SupabaseAuthAdmin
 
 API_VERSION = "0.1.0"
 
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
             opened = app.state.pool = await create_pool(settings)
         yield
         await app.state.verifier.close()
+        await app.state.auth_admin.close()
         if opened:
             await opened.close()
 
@@ -33,6 +35,7 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
     app.state.settings = settings
     app.state.pool = pool
     app.state.verifier = TokenVerifier(settings)
+    app.state.auth_admin = SupabaseAuthAdmin(settings)
     register_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,
