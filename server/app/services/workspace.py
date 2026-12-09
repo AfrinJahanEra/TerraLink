@@ -22,7 +22,7 @@ from app.schemas.meetings import MeetingOut
 from app.schemas.reports import StaffReportOut
 from app.schemas.sites import SiteOut
 from app.schemas.tasks import TaskOut
-from app.schemas.team import Member, RosterMember
+from app.schemas.team import Member
 from app.services.inbox import short_date
 from app.services.sites import SitesService
 
@@ -182,7 +182,7 @@ def meeting_record(m: MeetingOut) -> dict:
     }
 
 
-def team_record(m: RosterMember, viewer: Member) -> dict:
+def team_record(m: Member, viewer: Member) -> dict:
     record = {
         "id": str(m.id),
         "name": m.name,
@@ -191,6 +191,11 @@ def team_record(m: RosterMember, viewer: Member) -> dict:
         "email": m.email,
         "availability": m.availability,
         "capacity": m.capacity,
+        # Who may be given work (a field coordinator who can sign in), and what the admin set up for them.
+        "canBeAssigned": m.app_role == "coordinator" and m.can_sign_in and not m.deactivated,
+        "appRole": m.app_role,
+        "canSignIn": m.can_sign_in,
+        "hasLogin": m.auth_user_id is not None,
     }
     if viewer.app_role == "coordinator" and m.id != viewer.id:
         record["email"] = ""  # a coordinator needs colleagues' names, not their addresses

@@ -529,3 +529,17 @@ async def test_the_communication_history_is_newest_first_and_a_coordinator_sees_
     assert (await get(api, t.coord, f"/communications?task={theirs}")).json() == []
     snapshot = (await get(api, t.manager, "/workspace")).json()["notificationLogs"]
     assert {x["taskId"] for x in snapshot} >= {mine, theirs} and snapshot[0]["status"] in ("Sent", "Failed")
+
+
+async def test_team_records_say_who_can_be_given_work(api):
+    """The assignee pickers list only people the server would accept, so a manager is never offered someone it will refuse."""
+    t = await team(api)
+    body = (await get(api, t.manager, "/workspace")).json()
+    by_id = {m["id"]: m for m in body["teamMembers"]}
+    coordinator = by_id[str(t.coord_id)]
+    assert coordinator["canBeAssigned"] is True
+    assert (
+        coordinator["appRole"] == "coordinator" and coordinator["canSignIn"] is True and coordinator["hasLogin"] is True
+    )
+    manager = by_id[str(t.manager_id)]
+    assert manager["canBeAssigned"] is False and manager["appRole"] == "manager"
