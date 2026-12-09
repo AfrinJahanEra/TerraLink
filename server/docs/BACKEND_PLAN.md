@@ -17,7 +17,7 @@ The frontend (`app/`) is designed and works. The backend is not built yet:
 - owns the data, the permission rules and the side effects (email, alerts);
 - serves the trained phone-photo waste model;
 - runs the satellite water-change analysis;
-- has a slot ready for the satellite waste model being built in the other session;
+- runs the trained satellite waste model (SegFormer-B0) on each new satellite observation;
 - hosts a grounded AI assistant.
 
 The frontend changes as little as possible.
@@ -30,6 +30,7 @@ The frontend changes as little as possible.
 |---|---|
 | Hosting | One Docker image on a container host (Render, Railway, Fly.io or Cloud Run) runs FastAPI plus a worker. Supabase provides Postgres (with PostGIS), Auth and Storage. The frontend stays on Vercel. |
 | Phone waste model | **RF-DETR Nano**, Apache-2.0 licensed, served with onnxruntime. Wrap it behind a `WasteDetector` interface so YOLO26n stays a drop-in alternative. |
+| Satellite waste model | **SegFormer-B0**, trained on MARIDA + MADOS (11 Sentinel-2 bands, 5 classes), served with onnxruntime behind a `SatelliteWasteSegmenter` interface so U-Net (ResNet-34) stays a drop-in alternative. Its findings are leads for the manager to confirm or dismiss, never automatic status changes. See §4c. |
 | Water measurement | Port the existing NDWI + SCL pipeline to Python now. Add Dynamic World through Google Earth Engine as a third water estimate once GEE access is approved. |
 | Office operator | **No new role.** The manager and coordinator keep their roles. The manager enters reports for residents who have no smartphone, through a staff endpoint (§2a, §3). Those reports are marked `submitted_via = 'staff'` with `entered_by`. They may have no photo, so they are flagged for a field check before they can be verified. |
 | Staff access | **Invite-only.** Nobody can register. Only an email the admin has added to the team, with sign-in turned on, can log in. A new **admin** role manages who can sign in. A seeded admin account (`user123@iut-dhaka.edu`, password `123`) works as soon as the local Docker stack is up. See §1a. Residents still need no account. |
@@ -45,7 +46,7 @@ Vercel (React SPA) ──HTTPS + Supabase JWT──► FastAPI (container)
                                               ├── services/*           business rules (ported from AppProvider.jsx and domain/)
                                               ├── repositories/*       SQL through asyncpg / Supabase
                                               ├── integrations/*       SMTP, Discord, GEE, STAC, Anthropic, Storage
-                                              ├── ml/                  WasteDetector (ONNX), satellite-waste adapter
+                                              ├── ml/                  WasteDetector (RF-DETR, ONNX), SatelliteWasteSegmenter (SegFormer-B0, ONNX)
                                               └── worker.py            job runner (satellite runs, scheduled monitoring, emails)
 Supabase: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (photos, rasters, PDFs)
 ```
@@ -58,13 +59,13 @@ Supabase: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (phot
 - No Redis or Celery yet.
 - Scheduled monitoring runs as a cron entry that inserts a job: the host's cron, or Supabase `pg_cron`.
 
-**Recommended packages** (pin exact versions): fastapi, uvicorn, pydantic-settings, asyncpg, sqlalchemy[asyncio] or plain asyncpg, supabase, python-multipart, pyjwt[crypto], onnxruntime, pillow, numpy, pystac-client, rasterio, pyproj, shapely, earthengine-api (phase 5b), anthropic, aiosmtplib, pytest, httpx.
+**Recommended packages** (pin exact versions; both models need only onnxruntime, not PyTorch or transformers): fastapi, uvicorn, pydantic-settings, asyncpg, sqlalchemy[asyncio] or plain asyncpg, supabase, python-multipart, pyjwt[crypto], onnxruntime, pillow, numpy, pystac-client, rasterio, pyproj, shapely, earthengine-api (phase 5b), anthropic, aiosmtplib, pytest, httpx.
 
 **Rules to port once to Python** (each file is pure, with no browser code):
 
 | JS source | Python target | What it holds |
 |---|---|---|
-| `app/src/domain/access.js` | `core/permissions.py` | `PERMISSIONS`, the single permission table, plus the new `admin` role (§1a) and `community.enter` (§2a) |
+| `app/src/domain/access.js` | `core/permissions.py` | `PERMISSIONS`, the single permission table, plus the new `admin` role (§1a), `community.enter` (§2a) and `satellite_waste.review` (§4c) |
 | `domain/siteState.js` | SQL views, or `services/derive.py` | task budget and actual cost, report resolved, site status precedence |
 | `domain/budget.js` | Python | site rows, summary, over-budget |
 | `domain/tasks.js` | Python | `beforeReportFor`, overdue logic, `orderTasks` |
@@ -139,15 +140,15 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 | `report_history` | status, by, at, note |
 | `media` | id, bucket, path, kind (report, annotated, completion, receipt, baseline, sat_rgb, sat_mask, pdf), mime, bytes, sha256, width, height, exif_lat/lon, uploaded_by, linked record, attached_at. A resident's photos are uploaded and scanned **before** the report exists, so they start unattached; a daily job deletes unattached public uploads older than 24 h. |
 | `waste_analyses` | media_id, model, model_version, has_waste, score, detections jsonb (label, confidence, box), coverage, severity, types, summary, recommendation, annotated_media_id |
-| `tasks` | id, title, description, site_id, report_id, origin (report, site_review, manual), assignee_id, assigned_by_id, assigned_at, due_date, priority, estimated_cost, status, blocked_reason, cancel_reason, notify_email, notify_calendar, resolution jsonb, last_return jsonb, completed_at |
+| `tasks` | id, title, description, site_id, report_id, origin (report, site_review, satellite_waste, manual), satellite_detection_id (nullable), assignee_id, assigned_by_id, assigned_at, due_date, priority, estimated_cost, status, blocked_reason, cancel_reason, notify_email, notify_calendar, resolution jsonb, last_return jsonb, completed_at |
 | `task_activity`, `task_comments`, `task_submissions` (+ media), `task_budget_topups`, `cleanup_checks` | an append-only audit trail of every workflow event |
 | `expenses` | id, task_id (nullable), site_id, category, amount `numeric(12,2)` in BDT, date, description, receipt_media_id, receipt_note, approval_status, auto_approved, topup_amount, topup_reason, reviewed_by, reviewed_at, review_note, lake_budget_added, created_by |
 | `meetings`, `meeting_attendees`, `meeting_guests` | type, date, start, duration, site_id, task_id, meet_url, calendar_url, status |
 | `notification_logs` | channel (email, calendar, meet, discord), status (sent, failed), reason, related task / meeting / report, recipients, subject. This is the "communication history". |
 | `user_inbox_state` | member_id, last_opened_at. Drives the unread number on the notification bell. |
-| `satellite_scenes`, `satellite_observations` | one row per site + scene: all fields of the `observe()` result, plus `dw_water_area_m2` (null until phase 5b) and rgb/mask media ids |
+| `satellite_scenes`, `satellite_observations` | one row per site + scene: all fields of the `observe()` result, plus `dw_water_area_m2` (null until phase 5b), rgb/mask media ids, and `waste_summary` jsonb (share of usable lake pixels per class, model version; null until scanned) |
 | `comparisons` | id CMP-###, site_id, earlier_obs, later_obs, delta_m2, percent, uncertainty_m2, verdict, reliable, season_gap_days, warnings, saved_by, saved_at |
-| `satellite_waste_detections` | placeholder for the other session's model: site_id, observation/scene id, geometry, score, class, model_version, status (new, reviewed, dismissed) |
+| `satellite_waste_detections` | one row per finding (§4c): id, site_id, observation_id, class (`debris` \| `floating_vegetation` \| `oil`), geometry `geometry(Polygon,4326)`, area_m2, pixel_count, mean_prob, max_prob, model_version, status (`new` \| `confirmed` \| `dismissed`), reviewed_by, reviewed_at, review_note, task_id |
 | `saved_reports` | the brief's "save a report with images, tasks, costs and sources": params, snapshot jsonb, pdf media_id, created_by, sent_to |
 | `assistant_sources` | official guide PDFs: title, publisher, url, media_id, anthropic_file_id |
 | `assistant_conversations`, `assistant_messages` | the conversation, with citations jsonb |
@@ -215,6 +216,16 @@ These come from the user flow ([`docs/userflow.md`](../../docs/userflow.md)) and
 | Manager approves a pending request | Counted. The task budget rises by the top-up. If the lake budget can't cover it, the lake budget rises by the missing amount (`lake_budget_added`, logged in `site_budget_changes`). |
 | Manager rejects a pending request | `rejected`, not counted. |
 
+**Satellite waste finding** (§4c)
+
+| From | To | Who | Guard |
+|---|---|---|---|
+| (new) | `new` | System | Created by the `satellite_waste_scan` job. |
+| `new` | `confirmed` or `dismissed` | Manager | A note is required to dismiss. |
+| `new`, `confirmed` | (task created) | Manager | The task gets `origin = 'satellite_waste'`; the finding keeps `task_id`. |
+
+A finding never changes a lake's status or a report by itself.
+
 **Lake status**
 
 - The precedence stays: decision > latest comparison > open reports > starting status.
@@ -245,9 +256,9 @@ These come from the user flow ([`docs/userflow.md`](../../docs/userflow.md)) and
 | Team | `GET /team`, `PATCH /team/{id}` (availability and max open tasks only; adding people and sign-in go through Accounts) | `team.view`, `team.manage` (admin, manager) |
 | Meetings | `GET /meetings`, `POST /meetings` (stores the Meet link the browser created; see §5) | `schedule.manage` |
 | Media | `POST /media/upload-url` (signed upload), `GET /media/{id}` (signed download, access-checked) | depends on the linked record. A coordinator may also fetch the photos of the report used as a task's "before" picture (`beforeReportFor`), even when the task isn't linked to it. |
-| Satellite | `POST /satellite/observations` (enqueue a job, or return the cached row), `GET /satellite/jobs/{id}`, `POST /satellite/comparisons` (save), `GET /sites/{id}/comparisons`, `GET /sites/{id}/satellite-waste` | `measurement.run`, `measurement.save` |
+| Satellite | `POST /satellite/observations` (enqueue a job, or return the cached row), `GET /satellite/jobs/{id}`, `POST /satellite/comparisons` (save), `GET /sites/{id}/comparisons`, `GET /sites/{id}/satellite-waste` (findings and the latest summary; oil hidden unless asked for), `POST /satellite-waste/{id}/review` (confirm or dismiss, with a note), a task from a finding through `POST /tasks` with `satellite_detection_id` | `measurement.run`, `measurement.save`, `satellite_waste.review` (new, manager), `tasks.create` |
 | Reports | `POST /reports/progress` (snapshot data), `POST /saved-reports`, `POST /saved-reports/{id}/send` | `reports.view`, `reports.share` |
-| Notifications | `GET /inbox` (grouped like `notificationGroups.js`, plus a coordinator group "Money requests decided"), `POST /inbox/opened`, `GET /communications?task=&meeting=` | signed in, scoped |
+| Notifications | `GET /inbox` (grouped like `notificationGroups.js`, plus a coordinator group "Money requests decided" and a manager group "Satellite findings to check"), `POST /inbox/opened`, `GET /communications?task=&meeting=` | signed in, scoped |
 | Assistant | `POST /assistant/ask` (streamed answer with citations), `GET /assistant/conversations/{id}` | `assistant.use` |
 | Admin | `POST /admin/reset-demo` (only when `DEMO_MODE=true`) | `workspace.reset` |
 
@@ -270,7 +281,7 @@ The browser no longer sends these. Today they come from whichever browser makes 
 
 ### 4a. Phone-photo waste detection (phase 3, mostly unblocked)
 
-1. Publish the RF-DETR Nano `model.onnx` and its threshold from `results.json` (val-chosen) to a versioned location: a Supabase `models` bucket or a Hugging Face model repo. **Blocker B1:** the weights exist only in the Kaggle output of `terralink-waste-detection`, and RF-DETR stopped at its 1.9 h budget, so run `./push.sh full --resume` first if more training is wanted.
+1. Publish the RF-DETR Nano `model.onnx` and its threshold from `results.json` (val-chosen) to a versioned location: a Supabase `models` bucket or a Hugging Face model repo. The weights are now downloaded to `ml/waste-detection/models/rfdetr_nano/` in the ML worktree, but that folder is git-ignored, so they exist on one machine only (**blocker B1**). RF-DETR stopped at its 1.9 h budget; run `./push.sh full --resume` first if more training is wanted.
 2. `ml/waste_detector.py`:
    - loads the model once at startup;
    - preprocessing and decoding of the outputs match the export (input 384, per the pipeline's `benchmark_onnx(..., 384)` call);
@@ -287,7 +298,7 @@ The browser no longer sends these. Today they come from whichever browser makes 
 
 - **5a. Python port of `sentinel.js` + `observation.js`:**
   - pystac-client against Earth Search;
-  - rasterio windowed COG reads of B03, B08, SCL and visual;
+  - rasterio windowed COG reads of B03, B08, SCL and visual; for the waste scan (§4c), the same reader also fetches the 11 bands the model needs, once per scene;
   - pyproj for UTM;
   - the same NDWI > 0 rule, 10 m buffer, SCL validity, reflectance-offset detection, edge-pixel uncertainty and quality thresholds;
   - writes `satellite_observations` and the rgb/mask PNGs to Storage, so every user sees the same images;
@@ -302,15 +313,62 @@ The browser no longer sends these. Today they come from whichever browser makes 
   - **Blocker B2:** GEE Cloud project registration (noncommercial) and a service-account key.
 - Missing data stays explicit: `quality`, `validPercent`, and the "no scene" suggestion are returned as now.
 
-### 4c. Satellite waste model (phase 6, blocked on the other session)
+### 4c. Satellite waste model (phase 6): SegFormer-B0
 
-- Write down an interface contract now, so both sessions build against it:
-  - `detect(site_id, observation_id | scene_id, raster window) → [{geometry (GeoJSON), score, class, model_version}]`;
-  - batch-callable from the worker;
-  - CPU or GPU stated.
-- The backend side: `satellite_waste_detections` table, job type `satellite_waste_scan` that runs after each new observation, `GET /sites/{id}/satellite-waste`, and a manager review status.
-- The frontend's `SatelliteWasteLayer.jsx` today draws ground-report hotspots. It gets a second layer source.
-- **Blocker B3:** the model's input (sensor and resolution: Sentinel-2 10 m or higher-resolution imagery?), its output format, and where the weights live.
+The model is trained. The pipeline is `ml/satellite-waste/terralink_satellite_pipeline.py` (results in `ml/satellite-waste/results/report_part_a.md` and `report_part_b.md`, on the `ml/waste-detection` branch).
+
+**Why SegFormer-B0.** Of the twelve Sentinel-2 models compared on the MARIDA + MADOS test sets, it has:
+
+- the best macro F1 over all five classes: **0.893**;
+- debris F1 **0.712** (precision 0.603, recall 0.868, AP 0.706);
+- almost no open water flagged as debris (0.03%);
+- the smallest size (3.7 M parameters, 15 MB) and the fastest CPU speed (**28 ms** per 224 px tile with ONNX Runtime, 4 threads).
+
+The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0.768), but not overall (0.670). It is also 246 MB, takes 188 ms per tile, and is weak on oil (F1 0.428). U-Net (ResNet-34) is the fallback with the same input and output: macro F1 0.863, 57 ms per tile.
+
+**Model contract** (from the pipeline's `build_network` and its ONNX export):
+
+| | |
+|---|---|
+| File | `segformer_b0.onnx` (opset 17), 15 MB. The PyTorch state dict `segformer_b0.pt` is kept beside it. |
+| Input | `x`: float32, fixed shape **1 × 11 × 224 × 224**. There are no dynamic axes, so tiles are scored one at a time. |
+| Bands, in order | B1 B2 B3 B4 B5 B6 B7 B8 B8A B11 B12. Earth Search assets: `coastal, blue, green, red, rededge1, rededge2, rededge3, nir, nir08, swir16, swir22`. All resampled to 10 m (bilinear). |
+| Pixel values | Raw L2A reflectance: `DN × 1e-4 + offset`, where the offset is −0.1 only when the scene is not already harmonised (the same `detectOffset` rule as `sentinel.js`). No-data becomes 0; values are clipped to −0.1…1.5. **Normalisation (mean/std) is built into the model**, so the backend must not normalise again. |
+| Output | `logits`: 1 × 5 × 224 × 224. Softmax over the classes `debris, floating_vegetation, oil, water, other`, in that order. |
+| Tiling | As in training: overlapping 224 px windows (32 px overlap), with probabilities averaged where they overlap. |
+
+**How the backend runs it** (`ml/satellite_waste.py`, behind a `SatelliteWasteSegmenter` interface so U-Net can be swapped in):
+
+1. **When:** a `satellite_waste_scan` job runs after each new `satellite_observations` row (manual run, comparison or monthly monitoring).
+2. **Read the bands:** the §4b reader fetches the 11 bands for the same scene and the lake's bounding box plus a 10 m margin. The scan reuses the observation's scene, offset and SCL, so the water area and the waste scan always describe the same image.
+3. **Score** each 224 px tile with onnxruntime. A Dhaka lake covers a handful of tiles, so a scan takes under a second on CPU.
+4. **Mask:** keep pixels inside the lake outline, buffered 10 m inward like the NDWI area. Drop cloud, cloud shadow and no-data pixels (SCL 3, 8, 9, 10).
+   - **Do not** mask to SCL water (class 6). A lake covered by water hyacinth is classified as vegetation by SCL, and that is exactly what the floating-vegetation class should find.
+5. **Turn pixels into findings:** for debris, floating vegetation and oil, group touching pixels (`rasterio.features.shapes`, then shapely). Keep groups of at least `SAT_WASTE_MIN_PIXELS` (default 3 pixels, 300 m²) whose mean probability is at least that class's threshold. Each becomes a `satellite_waste_detections` row.
+6. **Summarise:** the share of usable lake pixels in each class is stored on the observation (`waste_summary`), for the Data quality tab and the progress report.
+
+**Class thresholds** (configuration, starting values):
+
+| Class | Shown by default | Starting threshold | Why |
+|---|---|---|---|
+| `floating_vegetation` | Yes | argmax | The most useful class for Dhaka lakes. It stands in for water hyacinth, which has no open labels. |
+| `debris` | Yes | argmax | Debris was under 1% of training pixels. Floating rubbish in a small lake is often smaller than a 10 m pixel, so expect few findings, mostly large mats. |
+| `oil` | **No** | mean probability ≥ 0.8 | Trained on sea oil spills. In a lake, dark water is the likely false alarm (Gulshan Lake: 2.9% of its water flagged as oil in the preview). Stored for review, hidden from the map until checked on real lakes. |
+
+**Where findings go in the flow.** A detection never changes a lake's status or a report on its own; it is a lead for the manager.
+
+- New detections show in the manager's bell as "Satellite findings to check" and on `SatelliteWasteLayer.jsx` as a second layer, next to the ground-report hotspots.
+- The manager marks each one **confirmed** or **dismissed** (with a note), or creates a task from it. Such a task has `origin = 'satellite_waste'` and the detection id, and then follows the normal task flow (§2a).
+- Confirmed and dismissed detections, and resolved community reports at the same place, are the labelled Dhaka examples the model doesn't have yet (below).
+
+**Known limits** (from the pipeline's caveats):
+
+- **Domain gap.** It was trained on sea scenes with ACOLITE-corrected reflectance. TerraLink reads Sen2Cor L2A from Earth Search, and the lakes are small inland waters. The Bangladesh preview is only a visual check; there are no Dhaka labels yet.
+- **Size limit.** At 10 m a pixel is 100 m². Lakes under about 1 ha (Gol Talab is 0.6 ha) get "insufficient data", as the water measurement already does.
+- **Licence.** The encoder starts from `nvidia/mit-b0`, which NVIDIA releases under its SegFormer licence for non-commercial use. Confirm that TerraLink's NGO use qualifies (blocker B3). If it doesn't, U-Net (ResNet-34) is the drop-in fallback.
+- **First field check.** Before findings are shown to the public, compare the first months of detections with the manager's confirm/dismiss decisions and with ground reports. Publish precision per class in the model card, and re-tune the thresholds.
+
+**Publishing the weights.** `ml/satellite-waste/models/` is git-ignored, so the files exist only in the ML worktree. Upload `segformer_b0.onnx` to the `models` bucket as `satellite-waste/segformer_b0-v1.onnx`, with a model card holding the band order, classes, thresholds, metrics and pipeline commit. The backend loads it from `SAT_WASTE_MODEL_URI`.
 
 ### 4d. AI assistant (phase 7)
 
@@ -363,6 +421,7 @@ The browser no longer sends these. Today they come from whichever browser makes 
    - The Team page shows the open-task list when a deactivation is refused.
    - `ReportProgress.jsx` and Explore's *My reports* read `stage` from the server instead of working it out.
    - The coordinator's bell gains "Money requests decided" (`notificationGroups.js`).
+10. Satellite waste (§4c): `SatelliteWasteLayer.jsx` gains the findings as a second layer beside the ground-report hotspots, with confirm, dismiss and create-task actions for the manager. The manager's bell gains "Satellite findings to check". The Data quality tab shows the per-class summary.
    - `app/docs/DEMO_SCRIPT.md` is rewritten: it still has residents signing in to report, which the app no longer asks for.
 
 ---
@@ -374,13 +433,13 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
                        │                 ├─► P3 waste inference (needs B1) ───────────┘
                        │                 ├─► P4 automations + Discord (after P2)
                        │                 ├─► P5a satellite NDWI port ─► P5b Dynamic World (needs B2)
-                       │                 │                            └─► P6 satellite waste (needs B3)
+                       │                 │                            └─► P6 satellite waste (SegFormer-B0 trained; needs B3)
                        │                 └─► P7 assistant (after P2; needs B4)
 ```
 
 | Phase | Contents | Depends on |
 |---|---|---|
-| **P0** | Supabase project (PostGIS on). Container host account. Pull model weights (B1). Apply for GEE (B2, takes days to weeks, start now). Agree the satellite-waste contract with the other session (B3). Pick the guides and get an API key (B4). | none |
+| **P0** | Supabase project (PostGIS on). Container host account. Pull model weights (B1). Apply for GEE (B2, takes days to weeks, start now). Publish the SegFormer-B0 weights and confirm the `mit-b0` licence (B3). Pick the guides and get an API key (B4). | none |
 | **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `MODEL_URI`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker locally; P0 Supabase only for the hosted deploy |
 | **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
 | **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
@@ -388,7 +447,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 | **P4 Automations** | Server-side emails, including the two new ones (sent back for more work; money request decided). Budget-overrun detection under a row lock. Reminders, and the optional due-date job. Discord rewire. | P2 |
 | **P5a Satellite** | §4b port, jobs, storage of images, monthly monitoring. | P1 |
 | **P5b Dynamic World** | §4b. | P5a; B2 |
-| **P6 Satellite waste** | §4c. | P5a; B3 |
+| **P6 Satellite waste** | §4c: `ml/satellite_waste.py` with the model contract, the `satellite_waste_scan` job after each observation, findings and summary, review endpoint, task from a finding, the manager's bell group, the second map layer. | P5a (shares its band reader); B3 |
 | **P7 Assistant** | §4d. | P2; B4 |
 | **P8 Hardening** | Rate limits + Cloudflare Turnstile on public endpoints. Upload validation (magic bytes, 10 MB, 3 photos). PII redaction tests. Structured logging. Backups. Deploy, and update the README "Real services" table and `server/README.md`. | all |
 
@@ -398,9 +457,9 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | # | Blocker | Blocks | Who unblocks |
 |---|---|---|---|
-| B1 | RF-DETR ONNX weights + threshold live only in the Kaggle output; training was cut short | P3 | ML owner: download (optionally resume the run), publish versioned |
+| B1 | RF-DETR ONNX weights + threshold are downloaded but only on the ML machine (git-ignored); training was cut short | P3 | ML owner: publish to the `models` bucket, versioned (optionally resume the run first) |
 | B2 | Google Earth Engine noncommercial project + service account | P5b | Team lead applies; approval lead time |
-| B3 | Satellite waste model I/O contract, sensor/resolution, weights location | P6 | Other session |
+| B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) publish `segformer_b0.onnx` + model card (only on the ML machine now, git-ignored); (2) confirm the `nvidia/mit-b0` non-commercial licence covers NGO use, or switch to U-Net; (3) merge the `ml/waste-detection` branch, which holds `ml/satellite-waste`, into `main` | P6 | ML owner; product owner for the licence |
 | B4 | Official guide list + redistribution rights; Anthropic API key for the server | P7 | Product owner |
 | B5 | Supabase project + container host account (billing) | P1+ | Team lead |
 | B6 | Real staff emails to add, and a real admin account with a strong password in place of the seeded `user123@iut-dhaka.edu` / `123` | Public go-live | Product owner; the admin then adds the staff |
@@ -435,4 +494,9 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
   - the resident's tracker moves Submitted → Verified → Action taken → Resolved;
   - a staff-entered report with no photo can't be verified until its field-check task is completed;
   - a saved comparison shows in the other browser with its images.
+- **Satellite waste model:**
+  - Contract test: the loaded ONNX takes `x` 1×11×224×224 and returns `logits` 1×5×224×224.
+  - Preprocessing parity: for the Gulshan Lake scene used in the pipeline's Bangladesh preview (same item id), the backend's per-class shares match `results_part_a.json` within 0.5 percentage points. This catches a wrong band order, a missing offset, or normalising twice.
+  - Masking: a test lake whose surface SCL marks as vegetation still gets scanned (hyacinth case).
+  - Only the manager can confirm or dismiss a finding; a new finding leaves the lake status unchanged.
 - **Assistant:** the questions in `app/docs/copilot-test-questions.txt` as a small eval. A coordinator asking for budget figures must be declined. Every answer that uses a guide has a page citation.
