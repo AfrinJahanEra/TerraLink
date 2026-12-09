@@ -86,6 +86,29 @@ def test_a_missing_source_is_reported(tmp_path):
     assert len(problems) == 1 and "not found" in problems[0]
 
 
+def test_a_flat_models_folder_works_and_extra_models_are_ignored(tmp_path):
+    manifest, source = make_manifest(tmp_path)
+    flat = tmp_path / "models"
+    for folder, model in manifest["models"].items():
+        for name, spec in model["files"].items():
+            target = flat / folder.split("/")[-1] / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / spec["source"], target)
+    (flat / "yolo_extra").mkdir()
+    (flat / "yolo_extra" / "model.onnx").write_bytes(b"not in the manifest")
+    dest = tmp_path / "out"
+    fetched, _, problems = fetch_models.fetch(manifest, dest, fetch_models.from_folder(flat))
+    assert sorted(fetched) == ["demo/a/a.onnx", "demo/b/b.onnx"] and problems == []
+    assert not (dest / "yolo_extra").exists()
+
+
+def test_a_flat_folder_with_a_model_missing_is_reported(tmp_path):
+    manifest, _ = make_manifest(tmp_path)
+    (tmp_path / "empty").mkdir()
+    _, _, problems = fetch_models.fetch(manifest, tmp_path / "out", fetch_models.from_folder(tmp_path / "empty"))
+    assert len(problems) == 2 and all("not found" in line for line in problems)
+
+
 def test_only_limits_the_folders(tmp_path):
     manifest, source = make_manifest(tmp_path)
     fetched, _, _ = fetch_models.fetch(

@@ -59,7 +59,7 @@ def test_missing_weights_fail_phase_zero_with_the_fix(monkeypatch, capsys):
     checks = run()
     assert not checks["Model weights v1"].ok
     assert doctor.report(list(checks.values()), phase=0) == 1
-    assert "fetch_models.py --from-local" in capsys.readouterr().out
+    assert "fetch_models.py --from-folder" in capsys.readouterr().out
 
 
 def test_secret_values_are_never_printed(weights_ok, capsys):
