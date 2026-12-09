@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.schemas.tasks import TaskDraft
+
 Category = Literal["waste_dumping", "water_pollution", "encroachment", "water_level", "other"]
 ReportStatus = Literal["pending", "under_review", "verified", "rejected"]
 Stage = Literal["submitted", "under_review", "verified", "action_taken", "resolved", "rejected"]
@@ -105,6 +107,8 @@ class MineOut(BaseModel):
 class ReviewIn(BaseModel):
     status: ReportStatus
     note: str | None = None
+    # Verify and assign in one step: the task is created first, in the same transaction, so if it fails nothing changes.
+    task: TaskDraft | None = None
 
 
 class PublicSiteOut(BaseModel):

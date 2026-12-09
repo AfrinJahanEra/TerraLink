@@ -7,10 +7,12 @@ from datetime import date
 import asyncpg
 
 from app.core.clock import today_in_dhaka
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Forbidden, Invalid, NotFound
+from app.core.permissions import can
 from app.repositories.reports import ReportsRepository
 from app.schemas.reports import Created, MineOut, PublicReportOut, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.team import Member
+from app.services.tasks import TasksService
 from app.services.workflow import check_report_move, need_reason, need_text, not_in_future
 
 MAX_PHOTOS = 3
@@ -75,6 +77,13 @@ class ReportsService:
                 if data.status == "rejected"
                 else (data.note or "").strip()
             )
+            if data.task:
+                # Verify and assign in one step: the task goes in first, so if it fails the report does not move.
+                if not can(by.app_role, "tasks.create"):
+                    raise Forbidden("You cannot create tasks.")
+                tasks = TasksService(self.pool, self.today)
+                task = await tasks.from_report(connection, report_id, data.task)
+                await tasks.create_in(connection, by, task, report_must_be_reviewed=False)
             await reports.set_status(report_id, data.status)
             await reports.add_history(report_id, data.status, by.id, note or None)
         return await self._staff_one(report_id)

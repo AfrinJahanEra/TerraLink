@@ -4,8 +4,10 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import get_pool, require_permission
 from app.schemas.reports import Created, ReportIn, ReviewIn, StaffReportOut
+from app.schemas.tasks import TaskDraft, TaskOut
 from app.schemas.team import Member
 from app.services.reports import ReportsService
+from app.services.tasks import TasksService
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -40,3 +42,14 @@ async def review_report(
 ):
     """Move a report through review: under_review, verified, rejected (with a reason) or back to under_review."""
     return await reports.review(manager, report_id, body)
+
+
+@router.post("/{report_id}/tasks", response_model=TaskOut, status_code=201)
+async def task_from_report(
+    report_id: str,
+    request: Request,
+    manager: Annotated[Member, Depends(require_permission("tasks.create"))],
+    body: TaskDraft,
+):
+    """Create a task from a report under review or verified, such as a field check of a report with no photo."""
+    return await TasksService(get_pool(request)).create_from_report(manager, report_id, body)
