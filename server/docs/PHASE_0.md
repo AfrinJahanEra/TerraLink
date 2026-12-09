@@ -9,7 +9,7 @@ and can be tested on a laptop. Part B needs a person to sign up for a service, s
 |---|---|---|
 | 0.1 | This checklist | |
 | 0.2 | Every backend setting in `server/.env.example`, and git ignores `server/models/` | P1 settings |
-| 0.3 | `ml/fetch_models.py`: put the model weights in `server/models/` and check their checksums | B1, P3 |
+| 0.3 | `ml/fetch_models.py`: put the model weights in `server/models/` and check their checksums. It reads a plain downloaded folder, a training checkout or the Hugging Face repo | B1, P3 |
 | 0.4 | The satellite waste model contract, as a doc and as code, tested against the real ONNX file | B3, P6 |
 | 0.5 | Local Supabase config: Postgres with PostGIS, Auth with sign-ups off, two private storage buckets | P1 |
 | 0.6 | `server/scripts/doctor.py`: one command that says what is ready and what is missing | all |
@@ -28,13 +28,14 @@ and can be tested on a laptop. Part B needs a person to sign up for a service, s
 
 The decisions in BACKEND_PLAN.md (hosting, phone model, water measurement, roles, assistant model) are already made.
 
-**Decided since the first version of this page:** everything except the React frontend (on Vercel) runs in Docker on one machine of ours, and the model weights live there in `server/models`. That makes one question for Phase 1 (BACKEND_PLAN.md §1b): how the Vercel pages reach an API that is running on that machine. A tunnel such as Cloudflare Tunnel or Tailscale Funnel is the usual answer.
+**Decided since the first version of this page:** everything runs in Docker on one machine of ours, and the model weights live there in `server/models`. For now the demonstration is completely local, frontend included, so there is no Vercel, tunnel or domain to set up yet. When the app goes public, the Vercel pages will need a tunnel to the API (BACKEND_PLAN.md §1b). The Earth Engine project ID will be added later, and nothing before Phase 5b needs it.
 
 ## How to test Phase 0 locally
 
 You need Python 3.12 and Docker Desktop (running). Everything below runs from the `server/` folder. The weights are
-git-ignored, so they have to come from a checkout where they were downloaded: here,
-`/Users/nayburrahman/TerraLink/.claude/worktrees/terralink-uiux-friction-9fab03`. Use your own path if it differs.
+git-ignored, so they come from the `models/` folder you downloaded into the project root: here,
+`/Users/nayburrahman/TerraLink/models`. Use your own path if it differs. The folder may hold more models than the backend
+uses (it has three YOLO variants); extra ones are ignored.
 
 **1. A Python environment** (uv shown; `python3 -m venv .venv && source .venv/bin/activate` works too):
 
@@ -55,7 +56,7 @@ Expect `[MISSING] Model weights v1` and the fix command under it, and "1 thing(s
 **3. Fetch the weights** (3 files, about 230 MB; checksums are verified):
 
 ```bash
-make models CHECKOUT=/Users/nayburrahman/TerraLink/.claude/worktrees/terralink-uiux-friction-9fab03
+make models FOLDER=/Users/nayburrahman/TerraLink/models
 ```
 
 Expect `fetched` three times. Run it again: it says `kept ... (already correct)` and copies nothing.

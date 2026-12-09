@@ -28,7 +28,7 @@ The frontend changes as little as possible.
 
 | Topic | Decision |
 |---|---|
-| Hosting | **Everything but the frontend runs in Docker on one machine of ours; nothing on a cloud host.** `docker compose` runs FastAPI and the worker; the local Supabase stack (`supabase start`) provides Postgres with PostGIS, Auth and Storage; the models are read from `server/models`. Only the React frontend is on Vercel, so the API needs a public HTTPS address that points at this machine: §1b. The hosted Supabase project that was created in the dashboard is not used. |
+| Hosting | **Everything but the frontend runs in Docker on one machine of ours; nothing on a cloud host.** `docker compose` runs FastAPI and the worker; the local Supabase stack (`supabase start`) provides Postgres with PostGIS, Auth and Storage; the models are read from `server/models`. **For now the demonstration runs completely locally, frontend included** (Vite dev server, API and Supabase all on localhost, nothing public). When the app goes public later, only the React frontend moves to Vercel, and the API then needs a public HTTPS address that points at this machine: §1b. The hosted Supabase project that was created in the dashboard is not used. |
 | Phone waste model | **RF-DETR Nano**, Apache-2.0 licensed, served with onnxruntime. Wrap it behind a `WasteDetector` interface so YOLO26n stays a drop-in alternative. |
 | Satellite waste model | **SegFormer-B0**, trained on MARIDA + MADOS (11 Sentinel-2 bands, 5 classes), served with onnxruntime behind a `SatelliteWasteSegmenter` interface so U-Net (ResNet-34) stays a drop-in alternative. Its findings are leads for the manager to confirm or dismiss, never automatic status changes. See §4c. |
 | Water measurement | Port the existing NDWI + SCL pipeline to Python now. Add Dynamic World through Google Earth Engine as a third water estimate once GEE access is approved. |
@@ -126,6 +126,10 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 
 ### 1b. Where it runs
 
+- **Now: a fully local demonstration.** The frontend (`npm run dev`, http://localhost:5173), the API (http://localhost:8000) and the Supabase stack all run on one machine, and nothing is reachable from outside it. Settings: `VITE_API_URL=http://localhost:8000` and `CORS_ORIGINS=http://localhost:5173`. No Vercel, tunnel or Cloudflare/Tailscale account is needed yet, and the exposure rules below do not apply until the app goes public.
+
+**When it goes public (later):**
+
 - **One machine runs everything except the frontend:** a laptop or desktop of ours that is on whenever people use the app. `docker compose` runs the API and the worker. `supabase start` runs the database, Auth and Storage. The models are files in `server/models`, loaded by the API at start-up. There is no cloud host and no hosted Supabase project.
 - **Vercel serves only the built React app.** The app's code runs in each person's browser (the manager's laptop, a coordinator's phone, a resident's phone), so the browser calls the API directly. `localhost` means "this machine" to a browser, so a coordinator's phone can't reach it. The API needs a **public HTTPS address that forwards to our machine**, set as `VITE_API_URL` in Vercel, and its Vercel address goes in `CORS_ORIGINS`.
 
@@ -136,7 +140,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 | ngrok with a reserved domain | Quick to set up | The free tier has one static domain and request limits |
 | A "quick" tunnel (random address each start) | Fine for a demo | The address changes on every restart, so Vercel's `VITE_API_URL` goes stale |
 
-Pick one in phase 1; the API doesn't care which. Rules that follow from this setup:
+Pick one when going public; the API doesn't care which. Rules that follow from this setup:
 
 - **Expose only the API port** (FastAPI) through the tunnel. Never forward Supabase's ports (54321 API, 54322 Postgres, 54323 Studio): Studio can read and change every table.
 - **The machine must be awake and online** for anyone to use the app. Use `restart: unless-stopped` in `docker-compose.yml`, start Docker at login, and stop the laptop sleeping. The userflow's residents reporting at night need it up too.
@@ -513,7 +517,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | Phase | Contents | Depends on |
 |---|---|---|
-| **P0** | Local setup: Docker, the Supabase CLI, model weights in `server/models`, PostGIS migration (all in `server/docs/PHASE_0.md`). Earth Engine registered (B2; project ID and service-account key still to add). Publish the model weights with `ml/publish_models.py` (B1). `mit-b0` licence settled: non-commercial use (B3). Choose how Vercel reaches the machine (§1b). Pick the guides and get an API key (B4). | none |
+| **P0** | Local setup: Docker, the Supabase CLI, model weights in `server/models`, PostGIS migration (all in `server/docs/PHASE_0.md`). Earth Engine registered (B2; project ID and service-account key still to add). Publish the model weights with `ml/publish_models.py` (B1). `mit-b0` licence settled: non-commercial use (B3). (Later, when going public: choose how Vercel reaches the machine, §1b.) Pick the guides and get an API key (B4). | none |
 | **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker and the Supabase CLI on the machine (P0) |
 | **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
 | **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
@@ -531,11 +535,11 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | # | Blocker | Blocks | Who unblocks |
 |---|---|---|---|
-| B1 | RF-DETR ONNX weights are only on the ML machine until `ml/publish_models.py` is run; training was cut short | P3 | ML owner: run the upload (optionally resume the run first and publish as `v2`) |
+| B1 | **Local demo: done.** All the weights are in the downloaded `models/` folder, and `make models FOLDER=...` checks them against `ml/models.json` and copies them into `server/models`. Still open, for sharing with other machines: run `ml/publish_models.py` to put them in the private Hugging Face repo. RF-DETR training was cut short | P3 | ML owner (the upload is optional until a second machine needs the weights; optionally resume the run first and publish as `v2`) |
 | B2 | Earth Engine: **registered** (noncommercial). Still needed: the Cloud project ID and a service-account key | P5b | Team lead |
 | B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) run `ml/publish_models.py` (needs a Hugging Face token with write access) and give the server a read token; (2) licence: **settled**, TerraLink is non-commercial; (3) merge the `ml/waste-detection` branch, where the ML code is pushed, into `main` | P6 | ML owner |
 | B4 | Official guide list + redistribution rights; Anthropic API key for the server | P7 | Product owner |
-| B5 | Docker Desktop and the Supabase CLI on the machine that will run the stack; a tunnel for Vercel to reach it (§1b). No cloud host and no hosted Supabase project | P1+ | Team lead |
+| B5 | Docker Desktop and the Supabase CLI on the machine that will run the stack; a tunnel only when it goes public (§1b). No cloud host and no hosted Supabase project | P1+ | Team lead |
 | B6 | Real staff emails to add, and a real admin account with a strong password in place of the seeded `user123@iut-dhaka.edu` / `123` | Public go-live | Product owner; the admin then adds the staff |
 
 ---
