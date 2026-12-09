@@ -15,8 +15,8 @@ RUN pip install -r requirements.txt
 # Only the application. Model weights are mounted at /app/models (docker-compose.yml), never baked into the image.
 COPY app ./app
 
-# Do not run as root.
-RUN useradd --create-home --uid 10001 terralink
+# Do not run as root. The photo folder is made here so a fresh named volume mounted on it is writable by that user.
+RUN useradd --create-home --uid 10001 terralink && mkdir -p /app/storage && chown terralink /app/storage
 USER terralink
 
 EXPOSE 8000

@@ -37,12 +37,21 @@ class Settings(BaseSettings):
     model_hf_repo: str = ""
     hf_token: str = ""
     sat_waste_model: Literal["segformer_b0", "unet_r34"] = "segformer_b0"
+    # Where uploaded photos are kept: a folder on this machine (a Docker volume in docker-compose.yml), with the bucket
+    # name as its first folder. A Supabase Storage backend can replace it behind app/integrations/storage.py.
+    storage_dir: Path = SERVER_DIR / "storage"
+    # The phone-photo waste detector: RF-DETR Nano. 0.214 is the score the training run chose on its validation set.
+    waste_threshold: float = 0.214
 
     gee_project: str = ""
     gee_service_account_json: str = ""
     anthropic_api_key: str = ""
     turnstile_secret: str = ""
     workspace_service_token: str = ""
+
+    @property
+    def waste_model_path(self) -> Path:
+        return self.model_dir / "waste-detection" / "rfdetr_nano" / "model.onnx"
 
     @property
     def cors_origin_list(self) -> list[str]:
