@@ -56,6 +56,16 @@ flowchart LR
   M8 --> C1b["Same task loop as above<br/>(coordinator → manager)"]
 ```
 
+A third chain **(planned)** starts from the **satellite waste model**, which looks at every new satellite image by itself:
+
+```mermaid
+flowchart LR
+  S4["System<br/>scans each new<br/>satellite image"] --> M9a{"Manager<br/>checks the finding"}
+  M9a -- "Dismiss + note" --> X2["Nothing else happens"]
+  M9a -- "Confirm" --> M9b["Manager<br/>creates a task from it"]
+  M9b --> C1c["Same task loop as above<br/>(coordinator → manager)"]
+```
+
 ---
 
 ## 3. Before anything else: setup
@@ -106,6 +116,8 @@ The manager lands on **Community reports**, because that is where new work arriv
 | M3 | M2 = Verified (or in the same step as verifying) | **Assign a task** from the report. The form is prefilled and linked to the report. More than one task can be assigned to a report. Choose a **field coordinator**, a due date, a priority, a cost estimate, and whether to send an email and a calendar invite. | Task `TL-###` is **Open**. The estimate becomes the task's budget. The **system emails the coordinator** with the task, the due date, a calendar invite and map directions. |
 | M4 | A lake exists | **Satellite comparison:** pick a lake and two dates in the same season. Real Sentinel-2 images are measured for water inside the outline. Read the areas, the change, the verdict and the data-quality panel. | Nothing is stored yet. |
 | M5 | M4 | **Save to site record.** | Comparison `CMP-###` is stored. The **system updates the lake status**: a real decrease → *Needs review*; a reliable no-change → *No change*; unreliable data → no change of status. |
+| M5a **(planned)** | The system has scanned a new satellite image of the lake | **Check satellite findings:** from the bell (*Satellite findings to check*) or the lake's waste layer. Each finding shows its type (floating plants, debris; oil is hidden until it has been checked on real lakes), its place, size and confidence. **Confirm** it, or **Dismiss** it with a note. | *Confirmed* or *Dismissed*. The lake's status and the public map do **not** change. |
+| M5b **(planned)** | A finding that is new or confirmed | **Create a task from the finding** (a field coordinator, due date, estimate). | Task `TL-###` is **Open**, linked to the finding, and follows the same loop as M3 onwards. |
 | M6 | M5 or open reports | **Site review → record a decision:** *Needs review*, *Confirmed for follow-up* or *Inconclusive*, with an explanation. Then optionally **Create review task** or **Schedule field verification visit**. | The decision **overrides** every automatic status for that lake. |
 | M7 | A coordinator expense **over the task budget** (C5) | **Budget → Requests:** approve or reject the request. | If approved, the expense counts, the task budget rises by the extra asked for, and the lake budget rises too if it can't cover it. Rejected: the expense doesn't count. |
 | M8 | Approved spending passes a lake's budget | n/a | The **system emails the manager** a budget-overrun warning, once, the first time it happens. |
@@ -175,6 +187,7 @@ The coordinator lands on **My tasks**. They see only tasks given to them. Their 
 | Manager decides a money request **(planned)** | Bell notice and email | Coordinator who asked |
 | An expense within the task budget | Accepted at once, no approval needed | n/a |
 | A comparison is saved | Lake status recomputed | Everyone who views the lake |
+| A new satellite image of a lake is measured **(planned)** | Scans it for floating waste; anything found becomes a finding for the manager | Manager (bell) |
 | A task is assigned from a report | The report shows *Action taken* | Resident (My reports) |
 | A task is approved as *Resolved* | Its report counts as resolved; the lake's open-report count drops | Resident (My reports), public map |
 | A report, task or expense changes | Notification bell for staff; every email is logged in communication history | Manager / coordinator |
@@ -224,6 +237,8 @@ stateDiagram-v2
   Cancelled --> Open: manager reopens
 ```
 
+**Satellite finding (planned):** the system creates it as *New* → manager → *Confirmed* or *Dismissed* (a note is required to dismiss). A new or confirmed finding can have a task. A finding never changes a lake's status or a report by itself.
+
 **Expense:** within the task budget → *Approved* automatically. Over it, with a request for extra money → *Pending* → manager → *Approved* or *Rejected*. Entered by the manager → *Approved*.
 
 ---
@@ -265,6 +280,8 @@ Things that happened alongside without waiting on this chain: the manager ran a 
 | Report submitted | Resident | A photo showing waste | Manager review |
 | Report verified | Manager | Report submitted | Field task from the report |
 | Comparison saved | Manager | Lake outline + clear images | Automatic lake status, decision |
+| Satellite scan **(planned)** | System | A new satellite image of the lake | Findings for the manager |
+| Finding checked **(planned)** | Manager | A new finding | A task from a confirmed finding |
 | Decision recorded | Manager | n/a (usually after a comparison or reports) | Review task or verification visit |
 | Task created | Manager | A field coordinator on the team | Assignment email; coordinator can work |
 | Work started | Coordinator | Task assigned to them, *Open* | Blocking, submitting |

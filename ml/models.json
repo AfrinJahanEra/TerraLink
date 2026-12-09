@@ -1,0 +1,57 @@
+{
+  "version": "v1",
+  "models": {
+    "satellite-waste/segformer_b0": {
+      "role": "Satellite waste segmentation (the one the backend uses)",
+      "licence": "Encoder starts from nvidia/mit-b0: NVIDIA SegFormer licence, non-commercial use",
+      "input": "x: float32 1x11x224x224; Sentinel-2 L2A reflectance, bands B1 B2 B3 B4 B5 B6 B7 B8 B8A B11 B12; normalisation is inside the model",
+      "output": "logits: 1x5x224x224; debris, floating_vegetation, oil, water, other",
+      "metrics": "MARIDA+MADOS test: macro F1 0.893, debris F1 0.712; 28 ms per tile on CPU",
+      "files": {
+        "segformer_b0.onnx": {
+          "source": "ml/satellite-waste/models/segformer_b0/segformer_b0.onnx",
+          "sha256": "a97159c1d940f655aacdf98dfb8f478d860c7bc024da1cd36f32872d6ace7f73"
+        },
+        "segformer_b0.pt": {
+          "source": "ml/satellite-waste/models/segformer_b0/segformer_b0.pt",
+          "sha256": "03deefe86fbda0eddfb7789fbb6f1261d479636bdc808f3a4cb10dc603c9b686"
+        }
+      }
+    },
+    "satellite-waste/unet_r34": {
+      "role": "Satellite waste segmentation, fallback with the same input and output",
+      "licence": "segmentation_models_pytorch (MIT), ImageNet-pretrained ResNet-34 encoder",
+      "input": "same as segformer_b0",
+      "output": "same as segformer_b0",
+      "metrics": "MARIDA+MADOS test: macro F1 0.863, debris F1 0.623; 57 ms per tile on CPU",
+      "files": {
+        "unet_r34.onnx": {
+          "source": "ml/satellite-waste/models/unet_r34/unet_r34.onnx",
+          "sha256": "d6e10a9debeceb6425c21360694131bafd26ea32984c817927dc86ff74456879"
+        },
+        "unet_r34.pt": {
+          "source": "ml/satellite-waste/models/unet_r34/unet_r34.pt",
+          "sha256": "b6523f474429b4cad6a03ad2de53cbb64773e460db3e4f6be1ec6eefcc9a1954"
+        }
+      }
+    },
+    "waste-detection/rfdetr_nano": {
+      "role": "Waste detection on phone photos",
+      "licence": "Apache-2.0",
+      "input": "photo resized to 384x384",
+      "output": "boxes for plastic, metal_glass, paper, other_waste, natural (natural is not waste)",
+      "threshold": 0.214,
+      "metrics": "Test: mAP50 0.699; image-level F1 0.960, clean-scene false alarms 1.5%; 182 ms on CPU",
+      "files": {
+        "model.onnx": {
+          "source": "ml/waste-detection/models/rfdetr_nano/model.onnx",
+          "sha256": "3989a47879fd4ffcde39b4e783987bb1a9206e5b724eb7bd7643ccf4b235e641"
+        },
+        "checkpoint_best_ema.pth": {
+          "source": "ml/waste-detection/models/rfdetr_nano/checkpoint_best_ema.pth",
+          "sha256": "d4d275b7246b938c1695b57a3d019c8053850908d32714abb5a0ee3a2c24aac1"
+        }
+      }
+    }
+  }
+}

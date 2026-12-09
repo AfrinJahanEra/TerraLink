@@ -281,7 +281,7 @@ The browser no longer sends these. Today they come from whichever browser makes 
 
 ### 4a. Phone-photo waste detection (phase 3, mostly unblocked)
 
-1. Publish the RF-DETR Nano `model.onnx` and its threshold from `results.json` (val-chosen) to a versioned location: a Supabase `models` bucket or a Hugging Face model repo. The weights are now downloaded to `ml/waste-detection/models/rfdetr_nano/` in the ML worktree, but that folder is git-ignored, so they exist on one machine only (**blocker B1**). RF-DETR stopped at its 1.9 h budget; run `./push.sh full --resume` first if more training is wanted.
+1. Publish the RF-DETR Nano `model.onnx` with its image-level threshold (**0.214**, chosen on the validation split) to the versioned store described in §4c (`ml/models.json`, `ml/publish_models.py`). Until that upload runs, the weights exist on one machine only (**blocker B1**). RF-DETR stopped at its 1.9 h budget; run `./push.sh full --resume` first if more training is wanted.
 2. `ml/waste_detector.py`:
    - loads the model once at startup;
    - preprocessing and decoding of the outputs match the export (input 384, per the pipeline's `benchmark_onnx(..., 384)` call);
@@ -324,7 +324,7 @@ The model is trained. The pipeline is `ml/satellite-waste/terralink_satellite_pi
 - almost no open water flagged as debris (0.03%);
 - the smallest size (3.7 M parameters, 15 MB) and the fastest CPU speed (**28 ms** per 224 px tile with ONNX Runtime, 4 threads).
 
-The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0.768), but not overall (0.670). It is also 246 MB, takes 188 ms per tile, and is weak on oil (F1 0.428). U-Net (ResNet-34) is the fallback with the same input and output: macro F1 0.863, 57 ms per tile.
+The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0.768), but not overall (0.670). It is also 246 MB, takes 188 ms per tile, and is weak on oil (F1 0.428). U-Net (ResNet-34) is the fallback with the same input and output: macro F1 0.863, 57 ms per tile. Its weights are downloaded and published alongside SegFormer's.
 
 **Model contract** (from the pipeline's `build_network` and its ONNX export):
 
@@ -368,7 +368,11 @@ The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0
 - **Licence.** The encoder starts from `nvidia/mit-b0`, which NVIDIA releases under its SegFormer licence for non-commercial use. Confirm that TerraLink's NGO use qualifies (blocker B3). If it doesn't, U-Net (ResNet-34) is the drop-in fallback.
 - **First field check.** Before findings are shown to the public, compare the first months of detections with the manager's confirm/dismiss decisions and with ground reports. Publish precision per class in the model card, and re-tune the thresholds.
 
-**Publishing the weights.** `ml/satellite-waste/models/` is git-ignored, so the files exist only in the ML worktree. Upload `segformer_b0.onnx` to the `models` bucket as `satellite-waste/segformer_b0-v1.onnx`, with a model card holding the band order, classes, thresholds, metrics and pipeline commit. The backend loads it from `SAT_WASTE_MODEL_URI`.
+**Publishing the weights.** The `models/` folders are git-ignored, so the weights are published to a versioned store: a **private Hugging Face model repo** (`<owner>/terralink-models`), one git tag per version.
+
+- `ml/models.json` lists every file with its checksum, contract, metrics and licence. `ml/publish_models.py` checks the checksums, uploads and tags; it never overwrites a version.
+- Version `v1` holds SegFormer-B0 (used), U-Net ResNet-34 (fallback) and the RF-DETR Nano phone model. **The upload has not been run yet** (blocker B3).
+- The backend picks the satellite model with `SAT_WASTE_MODEL` (`segformer_b0` by default, or `unet_r34`), downloads the pinned tag at start-up with a read-only `HF_TOKEN`, and checks the checksum.
 
 ### 4d. AI assistant (phase 7)
 
@@ -439,8 +443,8 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | Phase | Contents | Depends on |
 |---|---|---|
-| **P0** | Supabase project (PostGIS on). Container host account. Pull model weights (B1). Apply for GEE (B2, takes days to weeks, start now). Publish the SegFormer-B0 weights and confirm the `mit-b0` licence (B3). Pick the guides and get an API key (B4). | none |
-| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `MODEL_URI`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker locally; P0 Supabase only for the hosted deploy |
+| **P0** | Supabase project (PostGIS on). Container host account. Pull model weights (B1). Apply for GEE (B2, takes days to weeks, start now). Publish the model weights with `ml/publish_models.py` and confirm the `mit-b0` licence (B1, B3). Pick the guides and get an API key (B4). | none |
+| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker locally; P0 Supabase only for the hosted deploy |
 | **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
 | **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
 | **P3 Waste inference** | §4a. | P1 storage; B1 |
@@ -457,9 +461,9 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | # | Blocker | Blocks | Who unblocks |
 |---|---|---|---|
-| B1 | RF-DETR ONNX weights + threshold are downloaded but only on the ML machine (git-ignored); training was cut short | P3 | ML owner: publish to the `models` bucket, versioned (optionally resume the run first) |
+| B1 | RF-DETR ONNX weights are only on the ML machine until `ml/publish_models.py` is run; training was cut short | P3 | ML owner: run the upload (optionally resume the run first and publish as `v2`) |
 | B2 | Google Earth Engine noncommercial project + service account | P5b | Team lead applies; approval lead time |
-| B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) publish `segformer_b0.onnx` + model card (only on the ML machine now, git-ignored); (2) confirm the `nvidia/mit-b0` non-commercial licence covers NGO use, or switch to U-Net; (3) merge the `ml/waste-detection` branch, which holds `ml/satellite-waste`, into `main` | P6 | ML owner; product owner for the licence |
+| B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) run `ml/publish_models.py` (needs a Hugging Face token with write access) and give the server a read token; (2) confirm the `nvidia/mit-b0` non-commercial licence covers NGO use, or set `SAT_WASTE_MODEL=unet_r34`; (3) merge the `ml/waste-detection` branch, where the ML code is pushed, into `main` | P6 | ML owner; product owner for the licence |
 | B4 | Official guide list + redistribution rights; Anthropic API key for the server | P7 | Product owner |
 | B5 | Supabase project + container host account (billing) | P1+ | Team lead |
 | B6 | Real staff emails to add, and a real admin account with a strong password in place of the seeded `user123@iut-dhaka.edu` / `123` | Public go-live | Product owner; the admin then adds the staff |
