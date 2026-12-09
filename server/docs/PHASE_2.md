@@ -62,9 +62,9 @@ These were only checked in the browser before, so anyone with the API could skip
    `deriveSites`; tell me.
 2. **One addition to the frontend's rule.** A reliable *decrease* saved after a manager's decision supersedes that
    decision, so the lake returns to "needs review". The JS has no such case. It is tested on its own.
-3. **Photo upload is Phase 3.** `POST /public/reports` and the task submissions take the ids of photos that are already
-   stored and scanned. The tests create those rows directly. Until Phase 3 there is no endpoint that stores a photo.
-   `/workspace` therefore gives photos as `{"id": ...}` only; Phase 3 adds the file URLs.
+3. **Photo upload is Phase 3 (done: see [PHASE_3.md](PHASE_3.md)).** `POST /public/reports` and the task submissions take
+   the ids of photos that are already stored and scanned. `/workspace` gives photos as `{"id": ...}`; the app fetches the
+   file by id.
 4. **An expense has one receipt photo.** The table has one `receipt_media_id`; the browser form could attach several.
 5. **`POST /team` makes a record that cannot sign in.** The admin gives it an account through `/admin/accounts`. A person who
    has an account keeps their sign-in email (`email_locked`); only the admin can change it. A deactivated person frees their
@@ -88,8 +88,8 @@ These were only checked in the browser before, so anyone with the API could skip
 | Saved satellite comparisons in the snapshot | 5 | |
 
 The daily clean-up of unattached photos (`purge_unattached_media`) is built and tested, but it removes the file *before* the
-record, and the Storage client arrives with Phase 3. Until then it only succeeds when there is nothing to remove, which is
-always true while no photo can be uploaded. To schedule it later, have the host's cron (or `pg_cron`) run
+record. Since Phase 3 it removes the files from the photo folder (and the marked-up copies) first. To schedule it, have
+the host's cron (or `pg_cron`) run
 `insert into jobs (type) values ('purge_unattached_media');` once a day.
 
 ## How to test Phase 2 locally

@@ -40,9 +40,8 @@ task on an unverified report stays "being checked", as in the local demo); the c
 
 These are not bugs; each waits for a later phase, and the app says so in plain words where you hit it.
 
-- **Photos.** Signed uploads are Phase 3. So a resident cannot send a report from the public form (the server requires a
-  photo showing waste); they are told to ask staff, who can enter it for them without a photo. A coordinator cannot submit
-  completion proof or a receipt, and so cannot enter an expense (a receipt is required).
+- **Photos** came with Phase 3 ([PHASE_3.md](PHASE_3.md)): residents send and scan photos from the public form, and
+  coordinators send completion proof and receipts. (In Phase 2b alone, before that, none of these could be sent.)
 - **Saving a satellite comparison** and **Reset demo data** (Phases 5 and 8).
 - **Email, calendar and Discord** are no longer sent by the browser in this mode; the server sends them from Phase 4.
 - **The Copilot** is still the rule-based one in the browser (Phase 7).
