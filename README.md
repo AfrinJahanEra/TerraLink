@@ -383,7 +383,7 @@ All sample content is labelled **Sample** in the interface. A prototype banner i
 
 ## 14. Architecture
 
-TerraLink is a React single-page application. All analysis (satellite measurement, photo checks, the Copilot) runs in the browser. A small Node backend in `server/node`, which `npm run dev` and `npm run preview` start as Vite plugins, adds three things: a shared workspace file, uploaded photo files and an SMTP email endpoint. A production build never includes it. On a static host such as Vercel only the email function (`app/api`) exists, and each browser keeps its own workspace. The planned FastAPI + Supabase backend has its folders in `server/app`, with no code yet (see [`server/README.md`](server/README.md)).
+TerraLink is a React single-page application. All analysis (satellite measurement, photo checks, the Copilot) runs in the browser. A small Node backend in `server/node`, which `npm run dev` and `npm run preview` start as Vite plugins, adds three things: a shared workspace file, uploaded photo files and an SMTP email endpoint. A production build never includes it. On a static host such as Vercel only the email function (`app/api`) exists, and each browser keeps its own workspace. The FastAPI + Supabase backend in `server/app` has its foundation built (sign-in, accounts, database, background worker) but does not hold the app's records yet (see [`server/README.md`](server/README.md)).
 
 **State management**
 - A single `AppContext` uses `useReducer` to hold sites, review decisions, tasks, meetings, expenses, budgets, team members and notification logs.
