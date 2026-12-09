@@ -4,12 +4,16 @@ Nothing here returns a reporter's name, contact or email, and rejected reports n
 Turnstile check on these endpoints arrive in Phase 8 (BACKEND_PLAN.md §3)."""
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 
-from app.api.deps import get_pool
+from app.api.deps import get_media, get_pool
+from app.api.v1.routes.media import read_upload
 from app.repositories.sites import SitesRepository
+from app.schemas.media import ScanOut
 from app.schemas.reports import Created, MineOut, PublicReportOut, PublicSiteOut, ReportIn
+from app.services.media import MediaService
 from app.services.reports import ReportsService
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -51,3 +55,20 @@ async def public_report(report_id: str, reports: Reports):
 async def submit_report(reports: Reports, body: ReportIn):
     """Report a problem. At least one uploaded photo must show waste. The answer carries the tracking token."""
     return await reports.submit_public(body)
+
+
+Media = Annotated[MediaService, Depends(get_media)]
+
+
+@router.post("/reports/photos", response_model=ScanOut, status_code=201)
+async def scan_photo(media: Media, photo: Annotated[UploadFile, File()]):
+    """Upload one photo for a report. It is checked for waste on the spot and the result comes back with its id; send
+    the id in `photo_ids` when submitting the report."""
+    return await media.scan_report_photo(await read_upload(photo))
+
+
+@router.get("/media/{media_id}")
+async def public_photo(media_id: UUID, media: Media):
+    """A report photo or its marked-up copy. Photos of rejected reports are not served."""
+    data, mime = await media.public_file(media_id)
+    return Response(data, media_type=mime, headers={"Cache-Control": "public, max-age=86400, immutable"})

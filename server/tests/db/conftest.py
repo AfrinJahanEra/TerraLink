@@ -178,7 +178,9 @@ async def api():
     # The API commits its rows, and with them the id counters. The rollback-based tests expect the counters where the
     # seed left them (RPT-001 next), so put them back afterwards.
     counters = {row["prefix"]: row["last_value"] for row in await connection.fetch("select * from id_counters")}
-    yield Api(client, connection, auth)
+    api = Api(client, connection, auth)
+    api.app = app
+    yield api
     await purge_test_data(connection)
     await connection.execute("delete from id_counters where prefix <> all($1)", list(counters))
     for prefix, last_value in counters.items():
@@ -195,9 +197,18 @@ async def purge_test_data(connection) -> None:
     sites = f"select id from sites where id like 'zz-%' or id = 'acct-test-site' or created_by in ({members})"
     tasks = f"select id from tasks where assignee_id in ({members}) or site_id in ({sites})"
     reports = f"select id from community_reports where reporter_email like $1 or entered_by in ({members}) or site_id in ({sites})"
-    await connection.execute(
-        "delete from waste_analyses where media_id in (select id from media where path like 'test/%')"
+    # Photos the upload step scanned (by the test detector) are removed with their marked-up copies.
+    scanned = "select media_id from waste_analyses where model = 'test-detector'"
+    marked = (
+        "select annotated_media_id from waste_analyses where model = 'test-detector' and annotated_media_id is not null"
     )
+    leftovers = [
+        r["id"] for r in await connection.fetch(f"select id from media where id in ({scanned}) or id in ({marked})")
+    ]
+    await connection.execute(
+        "delete from waste_analyses where model = 'test-detector' or media_id in (select id from media where path like 'test/%')"
+    )
+    await connection.execute("delete from media where id = any($1)", leftovers)
     subs = f"select id from task_submissions where task_id in ({tasks})"
     await connection.execute(f"delete from task_submission_media where submission_id in ({subs})", like)
     await connection.execute(f"delete from task_submissions where task_id in ({tasks})", like)

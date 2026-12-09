@@ -108,7 +108,8 @@ class ReportsRepository:
     async def attach_photos(self, report_id: str, media_ids: list[UUID]) -> None:
         await self.db.execute(
             """update media set linked_table = 'community_reports', linked_id = $2, attached_at = now()
-               where id = any($1)""",
+               where id = any($1)
+                  or id in (select annotated_media_id from waste_analyses where media_id = any($1))""",
             media_ids, report_id,
         )  # fmt: skip
 

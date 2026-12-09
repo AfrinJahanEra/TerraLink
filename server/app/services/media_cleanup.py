@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 
 # Only photos people upload. Satellite images, PDFs, guides and baselines are made by us and are never "unattached".
+# (The marked-up copy of a photo is made by us, and is removed together with its photo.)
 USER_UPLOADS = ("report", "completion", "receipt")
 KEEP_FOR = timedelta(hours=24)
 
@@ -24,22 +25,24 @@ async def purge_unattached(db, remove_files: RemoveFiles, *, keep_for: timedelta
         list(USER_UPLOADS),
         keep_for,
     )
+    # A scanned photo's marked-up copy is a file of its own, so it is removed too (the copy is "attached" to the report
+    # once the report uses the photo, but while the photo is unused neither is).
+    copies = await db.fetch(
+        """select m.id, m.bucket, m.path from waste_analyses wa join media m on m.id = wa.annotated_media_id
+           where wa.media_id = any($1)""",
+        [row["id"] for row in rows],
+    )
     removed = 0
-    for bucket in sorted({row["bucket"] for row in rows}):
-        wanted = {row["path"]: row["id"] for row in rows if row["bucket"] == bucket}
+    for bucket in sorted({row["bucket"] for row in [*rows, *copies]}):
+        wanted = {row["path"]: row["id"] for row in [*rows, *copies] if row["bucket"] == bucket}
         gone = await remove_files(bucket, list(wanted))
         ids = [wanted[path] for path in gone if path in wanted]
         if not ids:
             continue
-        # The scan result and its annotated copy go with the photo (the annotated copy is a media row of its own).
-        annotated = [
-            r["annotated_media_id"]
-            for r in await db.fetch(
-                "select annotated_media_id from waste_analyses where media_id = any($1) and annotated_media_id is not null",
-                ids,
-            )
-        ]
-        await db.execute("delete from waste_analyses where media_id = any($1)", ids)
-        await db.execute("delete from media where id = any($1)", ids + annotated)
-        removed += len(ids)
+        photo_ids = [i for i in ids if i in {row["id"] for row in rows}]
+        # The scan result goes with its photo; a copy that is gone but whose photo is kept just loses its pointer.
+        await db.execute("delete from waste_analyses where media_id = any($1)", photo_ids)
+        await db.execute("update waste_analyses set annotated_media_id = null where annotated_media_id = any($1)", ids)
+        await db.execute("delete from media where id = any($1)", ids)
+        removed += len(photo_ids)
     return {"found": len(rows), "removed": removed}

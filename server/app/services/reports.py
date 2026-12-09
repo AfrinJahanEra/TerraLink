@@ -9,10 +9,12 @@ import asyncpg
 from app.core.clock import today_in_dhaka
 from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.permissions import can
+from app.repositories.media import MediaRepository
 from app.repositories.reports import ReportsRepository
 from app.schemas.reports import Created, MineOut, PublicReportOut, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.team import Member
 from app.services.tasks import TasksService
+from app.services.waste import summarize
 from app.services.workflow import check_report_move, need_reason, need_text, not_in_future
 
 MAX_PHOTOS = 3
@@ -36,14 +38,20 @@ class ReportsService:
         """A resident's report. At least one stored photo must show waste: that is the rule of the form."""
         return await self._create(data, by=None)
 
+    async def _with_scans(self, reports: list[PublicReportOut]) -> list[PublicReportOut]:
+        scans = await MediaRepository(self.pool).analyses_for([r.id for r in reports])
+        for report in reports:
+            report.ai_analysis = summarize(scans.get(report.id, []))
+        return reports
+
     async def public_list(self) -> list[PublicReportOut]:
-        return await ReportsRepository(self.pool).public_list()
+        return await self._with_scans(await ReportsRepository(self.pool).public_list())
 
     async def public_get(self, report_id: str) -> PublicReportOut:
         report = await ReportsRepository(self.pool).public_get(report_id)
         if report is None:
             raise NotFound("No such report.")
-        return report
+        return (await self._with_scans([report]))[0]
 
     async def mine(self, tokens: list[str]) -> list[MineOut]:
         """Stage and the reviewer's latest note for the holder of each tracking token. Unknown tokens are ignored."""

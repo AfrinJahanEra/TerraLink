@@ -13,6 +13,7 @@ import asyncpg
 from app.core.clock import DHAKA
 from app.repositories.expenses import ExpensesRepository
 from app.repositories.inbox import InboxRepository
+from app.repositories.media import MediaRepository
 from app.repositories.meetings import MeetingsRepository
 from app.repositories.reports import ReportsRepository
 from app.repositories.tasks import TasksRepository
@@ -25,6 +26,7 @@ from app.schemas.tasks import TaskOut
 from app.schemas.team import Member
 from app.services.inbox import short_date
 from app.services.sites import SitesService
+from app.services.waste import summarize
 
 
 def iso(value: datetime | date | None) -> str:
@@ -128,9 +130,9 @@ def expense_record(e: ExpenseOut) -> dict:
     return record
 
 
-def report_record(r: StaffReportOut, *, manager: bool) -> dict:
+def report_record(r: StaffReportOut, *, manager: bool, scans: list[dict] | None = None) -> dict:
     who = r.reporter
-    return {
+    record = {
         "id": r.id,
         "siteId": r.site_id,
         "category": r.category,
@@ -159,6 +161,11 @@ def report_record(r: StaffReportOut, *, manager: bool) -> dict:
             for n, h in enumerate(r.history, start=1)
         ],
     }
+    # What the photo check found (staff see it on the report; the hotspot map and the Copilot read it too).
+    analysis = summarize(scans or [])
+    if analysis:
+        record["aiAnalysis"] = analysis
+    return record
 
 
 def meeting_record(m: MeetingOut) -> dict:
@@ -262,6 +269,7 @@ class WorkspaceService:
             reports = [r for r in all_reports if r.id in linked | evidence]
         else:
             reports = all_reports
+        scans = await MediaRepository(self.pool).analyses_for([r.id for r in reports])
         sites = await SitesService(self.pool).list()
         if coordinator:
             mine = {t.site_id for t in tasks}
@@ -298,7 +306,7 @@ class WorkspaceService:
             "siteBudgets": {s.id: s.planned_budget for s in sites} if manager else {},
             "expenses": [expense_record(e) for e in expenses],
             "meetings": [meeting_record(m) for m in meetings],
-            "communityReports": [report_record(r, manager=manager) for r in reports],
+            "communityReports": [report_record(r, manager=manager, scans=scans.get(r.id)) for r in reports],
             # Saved satellite comparisons arrive with the satellite phase (BACKEND_PLAN.md §4b).
             "comparisons": [],
             "notificationLogs": [

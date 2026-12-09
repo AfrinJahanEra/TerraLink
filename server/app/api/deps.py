@@ -19,6 +19,14 @@ def get_pool(request: Request):
     return pool
 
 
+def get_media(request: Request):
+    """Photo uploads and reads: the shared storage and, when its weights are installed, the waste detector."""
+    from app.services.media import MediaService
+
+    state = request.app.state
+    return MediaService(get_pool(request), state.storage, state.detector)
+
+
 def bearer_token(request: Request) -> str:
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")

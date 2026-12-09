@@ -10,8 +10,8 @@ import signal
 from collections.abc import Awaitable, Callable
 
 from app.core.config import Settings, get_settings
-from app.core.errors import ServiceUnavailable
 from app.db.pool import create_pool
+from app.integrations.storage import DiskStorage
 from app.repositories.jobs import Job, JobsRepository
 from app.services.media_cleanup import purge_unattached
 
@@ -31,16 +31,11 @@ async def ping(job: Job) -> dict:
 HANDLERS: dict[str, Handler] = {"ping": ping}
 
 
-def pool_handlers(pool) -> dict[str, Handler]:
+def pool_handlers(pool, storage) -> dict[str, Handler]:
     """Handlers that need the database. The host's cron (or pg_cron) inserts these jobs; see docs/PHASE_2.md."""
 
     async def purge_unattached_media(job: Job) -> dict:
-        async def remove_files(bucket: str, paths: list[str]) -> list[str]:
-            # The Storage client arrives with the photo upload endpoints (Phase 3). Until then no photo can exist, so
-            # there is nothing to remove; if one somehow does, fail loudly rather than orphan a file.
-            raise ServiceUnavailable("File storage is not connected yet, so unattached photos cannot be removed.")
-
-        return await purge_unattached(pool, remove_files)
+        return await purge_unattached(pool, storage.remove)
 
     return {"purge_unattached_media": purge_unattached_media}
 
@@ -94,12 +89,13 @@ async def run_forever(pool, stop: asyncio.Event, handlers: dict[str, Handler] | 
 
 async def main(settings: Settings | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    pool = await create_pool(settings or get_settings(), max_size=4)
+    settings = settings or get_settings()
+    pool = await create_pool(settings, max_size=4)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(signum, stop.set)  # `docker stop` sends SIGTERM: finish the current job, then exit
-    handlers = {**HANDLERS, **pool_handlers(pool)}
+    handlers = {**HANDLERS, **pool_handlers(pool, DiskStorage(settings.storage_dir))}
     log.info("worker started; handling: %s", ", ".join(sorted(handlers)))
     try:
         await run_forever(pool, stop, handlers)

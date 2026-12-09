@@ -94,6 +94,8 @@ class PublicReportOut(BaseModel):
     latitude: float
     longitude: float
     photo_ids: list[UUID]
+    # What the photo check found, in the shape the pages read (see services/waste.py). None when nothing was scanned.
+    ai_analysis: dict | None = None
 
 
 class MineOut(BaseModel):

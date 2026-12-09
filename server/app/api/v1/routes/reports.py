@@ -1,11 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 
-from app.api.deps import get_pool, require_permission
+from app.api.deps import get_media, get_pool, require_permission
+from app.api.v1.routes.media import read_upload
+from app.schemas.media import ScanOut
 from app.schemas.reports import Created, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.tasks import TaskDraft, TaskOut
 from app.schemas.team import Member
+from app.services.media import MediaService
 from app.services.reports import ReportsService
 from app.services.tasks import TasksService
 
@@ -31,6 +34,16 @@ async def enter_report(
 ):
     """Enter a report for a resident without a smartphone. The photo is optional."""
     return await reports.enter_for_resident(manager, body)
+
+
+@router.post("/photos", response_model=ScanOut, status_code=201)
+async def scan_photo_for_resident(
+    member: Annotated[Member, Depends(require_permission("community.enter"))],
+    media: Annotated[MediaService, Depends(get_media)],
+    photo: Annotated[UploadFile, File()],
+):
+    """A photo a resident handed over at the office: checked like any other. Its id goes in the report's `photo_ids`."""
+    return await media.scan_report_photo(await read_upload(photo), by=member)
 
 
 @router.post("/{report_id}/review", response_model=StaffReportOut)
