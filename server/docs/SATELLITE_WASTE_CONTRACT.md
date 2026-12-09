@@ -30,7 +30,7 @@ least 0.8 and is hidden by default. A group needs at least 3 touching pixels.
 
 ## Still open
 
-- **Licence (B3).** The encoder starts from `nvidia/mit-b0`, released for non-commercial use. Someone has to confirm that
-  TerraLink's NGO use qualifies. If not, U-Net ResNet-34 is the drop-in replacement and nothing else here changes.
+- **Licence.** Settled. The encoder starts from `nvidia/mit-b0`, released for non-commercial use, and TerraLink is used
+  non-commercially. If that ever changes, U-Net ResNet-34 is the drop-in replacement and nothing else here changes.
 - **Weights location.** Version `v1` is in the private Hugging Face repo once `ml/publish_models.py` has been run
   (B1). Until then `ml/fetch_models.py --from-local` copies them from the training checkout.

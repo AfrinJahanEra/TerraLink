@@ -19,14 +19,16 @@ and can be tested on a laptop. Part B needs a person to sign up for a service, s
 
 | # | Blocker | Needed for | Who | Done when |
 |---|---|---|---|---|
-| B5 | Supabase project (turn PostGIS on) and a container host account | P1 go-live | Team lead | `SUPABASE_URL` and the keys are in `server/.env` |
+| B5 | Docker Desktop and the Supabase CLI on the machine that runs the stack. No cloud host and no hosted Supabase project: everything but the frontend runs in Docker on our own machine | P1 | Team lead | `make doctor PHASE=1` passes |
 | B1 | Upload the model weights to the private Hugging Face repo | P3 on the server | ML owner | `python3 ml/publish_models.py ...` prints `Published <repo>@v1` |
-| B2 | Google Earth Engine noncommercial project and a service-account key | P5b | Team lead (approval takes days to weeks, start now) | `GEE_PROJECT` and `GEE_SERVICE_ACCOUNT_JSON` are set |
-| B3 | Satellite waste model contract | P6 | Both sessions | Step 0.4 is merged. Still to confirm: licence of the `nvidia/mit-b0` encoder, which is non-commercial |
+| B2 | Earth Engine: **registered** (noncommercial). Still to do: note the Cloud project ID, create a service account registered for Earth Engine, download its JSON key | P5b | Team lead | `GEE_PROJECT` and `GEE_SERVICE_ACCOUNT_JSON` are set (the key file stays out of git) |
+| B3 | Satellite waste model contract | P6 | Both sessions | **Done.** Step 0.4 is the contract, and TerraLink is non-commercial, which the `nvidia/mit-b0` licence allows |
 | B4 | Which official guides the assistant may quote, their redistribution rights, an Anthropic API key | P7 | Product owner | Guide list agreed and `ANTHROPIC_API_KEY` is set |
 | B6 | Real staff email addresses for sign-in invites | P2b go-live | Product owner | List handed to the team lead |
 
 The decisions in BACKEND_PLAN.md (hosting, phone model, water measurement, roles, assistant model) are already made.
+
+**Decided since the first version of this page:** everything except the React frontend (on Vercel) runs in Docker on one machine of ours, and the model weights live there in `server/models`. That makes one question for Phase 1 (BACKEND_PLAN.md §1b): how the Vercel pages reach an API that is running on that machine. A tunnel such as Cloudflare Tunnel or Tailscale Funnel is the usual answer.
 
 ## How to test Phase 0 locally
 
@@ -84,8 +86,8 @@ make check-migrations
 Expect `migration 20260101000000_extensions.sql`, then "OK: 1 migration(s) and the seed applied; PostGIS 3.4 ...".
 No container is left behind (`docker ps -a` shows none named `terralink-migration-check-*`).
 
-**7. Optional: the real local Supabase stack.** This is the part I could not run, because the Supabase CLI is not
-installed on the machine I worked on. It checks `config.toml` against the CLI itself.
+**7. The real local Supabase stack.** This is the database for the project, and the part I could not run, because the
+Supabase CLI is not installed on the machine I worked on. It checks `config.toml` against the CLI itself.
 
 ```bash
 brew install supabase/tap/supabase
