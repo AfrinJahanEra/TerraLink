@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     # Only for Supabase stacks that sign tokens with a shared secret (HS256). Newer stacks publish keys (JWKS) instead.
     supabase_jwt_secret: str = ""
+    # Optional: refuse tokens whose issuer differs (for example http://127.0.0.1:54321/auth/v1). Off by default, because
+    # inside Docker the API reaches Supabase on a different address than the one Auth puts in its tokens.
+    supabase_jwt_issuer: str = ""
     database_url: str = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 
     model_dir: Path = SERVER_DIR / "models"
