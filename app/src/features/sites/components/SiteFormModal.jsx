@@ -4,7 +4,7 @@ import { AUTHORITIES, SATELLITE_MIN_HA, SITE_TYPES, STARTING_STATUSES } from '@/
 import { PHOTO_RULES } from '@/domain/reports'
 import { SITE_STATUS } from '@/domain/status'
 import { useApp } from '@/store/useApp'
-import { compressImage, putPhoto } from '@/shared/services/photoStore'
+import { storePhotos } from '@/shared/services/photoStore'
 import { cn } from '@/shared/utils/cn'
 import { outlineGeometry } from '@/shared/utils/geo'
 import { Button } from '@/shared/components/Button'
@@ -142,11 +142,8 @@ export function SiteFormModal({ onClose, onCreated }) {
 
     setSaving(true)
     try {
-      let baselinePhotoId = null
-      if (photo) {
-        baselinePhotoId = `baseline-${Date.now()}`
-        await putPhoto(baselinePhotoId, await compressImage(photo.file))
-      }
+      const [baseline] = photo ? await storePhotos([photo.file], 'baseline') : []
+      const baselinePhotoId = baseline?.id ?? null
       const id = await addSite({
         body: {
           name: form.name.trim(),

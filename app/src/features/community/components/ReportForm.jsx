@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PHOTO_RULES, REPORT_CATEGORIES } from '@/domain/reports'
 import { useApp } from '@/store/useApp'
 import { compressImage, putPhoto } from '@/shared/services/photoStore'
+import { apiMode } from '@/shared/services/api'
 import { summarizeAnalyses } from '@/features/community/services/wasteDetection'
 import { attachWastePdf } from '@/features/community/services/wastePdf'
 import { cn } from '@/shared/utils/cn'
@@ -99,10 +100,10 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
     setScanUrls((current) => current.filter((item) => item !== url))
   }
 
-  const handleScanResult = useCallback((url, { analysis, annotatedBlob }) => {
+  const handleScanResult = useCallback((url, { analysis, annotatedBlob, serverId, annotatedId }) => {
     const annotatedUrl = annotatedBlob ? URL.createObjectURL(annotatedBlob) : ''
     if (annotatedUrl) previews.current.add(annotatedUrl)
-    setPhotos((current) => current.map((photo) => (photo.url === url ? { ...photo, analysis, annotatedBlob, annotatedUrl } : photo)))
+    setPhotos((current) => current.map((photo) => (photo.url === url ? { ...photo, analysis, annotatedBlob, annotatedUrl, serverId, annotatedId } : photo)))
     if (analysis.hasWaste) {
       setCategory((current) => current || 'waste_dumping')
       setErrors((current) => ({ ...current, photos: '', category: '' }))
@@ -165,13 +166,18 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       const stamp = Date.now()
       const stored = []
       const analyses = []
-      for (const [index, photo] of photos.entries()) {
-        const id = `photo-${stamp}-${index}`
-        await putPhoto(id, await compressImage(photo.file))
-        stored.push({ id, name: photo.file.name })
-        const annotatedPhotoId = photo.annotatedBlob ? `ai-photo-${stamp}-${index}` : null
-        if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
-        analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
+      // On the server the photos were sent and checked as they were picked: the report only names them. In the local demo
+      // they are kept in this browser now, with the check's result.
+      if (apiMode) photos.forEach((photo) => stored.push({ id: photo.serverId, name: photo.file.name }))
+      else {
+        for (const [index, photo] of photos.entries()) {
+          const id = `photo-${stamp}-${index}`
+          await putPhoto(id, await compressImage(photo.file))
+          stored.push({ id, name: photo.file.name })
+          const annotatedPhotoId = photo.annotatedBlob ? `ai-photo-${stamp}-${index}` : null
+          if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
+          analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
+        }
       }
       const report = await submitReport({
         siteId: siteId && siteId !== 'other' ? siteId : null,
@@ -181,11 +187,11 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         longitude: location[1],
         observedAt,
         photos: stored,
-        aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` },
+        ...(apiMode ? {} : { aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` } }),
         reporter: { name: reporterName.trim(), email: '', contact: contact.trim() },
       })
       // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
-      await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
+      if (!apiMode) await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
       onSubmitted(report)
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'The report could not be saved. Please try again.')

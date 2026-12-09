@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { REPORT_CATEGORIES } from '@/domain/reports'
 import { Button } from '@/shared/components/Button'
+import { serverPhotos } from '@/shared/services/api'
 import { todayInDhaka } from '@/shared/utils/dates'
 
 const field = 'mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-700 outline-none focus:border-brand-400 sm:text-xs'
@@ -10,7 +11,8 @@ const OTHER = 'other-place'
 
 /**
  * A manager enters a report for a resident who has no smartphone (a phone call, a visit to the office). It goes in like any
- * other report, marked as entered by staff, and is reviewed in the same list. A photo is optional here.
+ * other report, marked as entered by staff, and is reviewed in the same list. Photos are optional here: ones the resident
+ * handed over are checked for waste like any other, and a report without any is sent for a field check before it is verified.
  */
 export function ResidentReportModal({ open, sites, onClose, onSave }) {
   const [category, setCategory] = useState('waste_dumping')
@@ -21,6 +23,7 @@ export function ResidentReportModal({ open, sites, onClose, onSave }) {
   const [description, setDescription] = useState('')
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
+  const [files, setFiles] = useState([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -42,7 +45,10 @@ export function ResidentReportModal({ open, sites, onClose, onSave }) {
     setError('')
     setSaving(true)
     try {
-      await onSave({ category, description: description.trim(), latitude: pin[0], longitude: pin[1], observedAt, reporter: { name: name.trim(), contact: contact.trim(), email: '' } })
+      // Each photo is sent and checked first; the report then names the photos the server kept.
+      const photos = []
+      for (const file of files) photos.push({ id: (await serverPhotos.scanReportPhoto(file, { staff: true })).id, name: file.name })
+      await onSave({ category, description: description.trim(), latitude: pin[0], longitude: pin[1], observedAt, photos, reporter: { name: name.trim(), contact: contact.trim(), email: '' } })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The report could not be saved.')
       setSaving(false)
@@ -82,6 +88,13 @@ export function ResidentReportModal({ open, sites, onClose, onSave }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className={label}>Resident's name</span><input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" className={field} /></label>
             <label className="block"><span className={label}>Phone number</span><input value={contact} onChange={(event) => setContact(event.target.value)} inputMode="tel" autoComplete="off" className={field} /></label>
+          </div>
+          <div>
+            <label className="block">
+              <span className={label}>Photos they handed over <span className="font-normal text-slate-400">(optional, up to 3)</span></span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 3))} className="mt-1.5 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700" />
+            </label>
+            {files.length > 0 && <p className="mt-1 text-[11px] text-slate-500">{files.length === 1 ? files[0].name : `${files.length} photos`} will be checked for waste when you save.</p>}
           </div>
           {error && <p role="alert" className="text-xs font-medium text-rose-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-1"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save report'}</Button></div>
