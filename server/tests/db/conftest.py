@@ -120,6 +120,16 @@ class Api:
         )
         return member_id, auth_id
 
+    async def add_site(self, slug="zz-test-lake", name="Test Lake", **extra):
+        """A lake straight in the table (ids start 'zz-' so teardown finds them)."""
+        await self.db.execute(
+            """insert into sites (id, name, location, type, area_ha, boundary, center, bbox, base_status)
+               values ($1, $2, 'Test, Dhaka', 'lake', 12.5, ST_GeomFromText($3, 4326),
+                       ST_SetSRID(ST_MakePoint(90.405, 23.805), 4326), '[23.80, 90.40, 23.81, 90.41]', $4)""",
+            slug, name, SQUARE, extra.get("base_status", "needs_review"),
+        )  # fmt: skip
+        return slug
+
     def headers(self, auth_id):
         from tests.helpers import hs256
 
@@ -150,12 +160,25 @@ async def api():
     client = httpx.AsyncClient(transport=transport, base_url="http://test")
     connection = await asyncpg.connect(URL)
     yield Api(client, connection, auth)
-    like = f"%@{TEST_DOMAIN}"
-    mine = "select id from team_members where email like $1"
-    await connection.execute(f"delete from tasks where assignee_id in ({mine}) or site_id = 'acct-test-site'", like)
-    await connection.execute("delete from sites where id = 'acct-test-site'")
-    await connection.execute(f"delete from account_events where member_id in ({mine})", like)
-    await connection.execute("delete from team_members where email like $1", like)
+    await purge_test_data(connection)
     await connection.close()
     await client.aclose()
     await pool.close()
+
+
+async def purge_test_data(connection) -> None:
+    """Removes what the API tests made: everything tied to a test member (email at TEST_DOMAIN) or a 'zz-' lake."""
+    like = f"%@{TEST_DOMAIN}"
+    members = "select id from team_members where email like $1"
+    sites = f"select id from sites where id like 'zz-%' or id = 'acct-test-site' or created_by in ({members})"
+    tasks = f"select id from tasks where assignee_id in ({members}) or site_id in ({sites})"
+    await connection.execute(f"delete from tasks where id in ({tasks})", like)
+    for table in ("site_decisions", "site_budget_changes", "site_budgets"):
+        await connection.execute(f"delete from {table} where site_id in ({sites})", like)
+    await connection.execute(f"delete from comparisons where site_id in ({sites})", like)
+    await connection.execute(f"delete from satellite_observations where site_id in ({sites})", like)
+    await connection.execute(f"delete from satellite_scenes where site_id in ({sites})", like)
+    await connection.execute(f"delete from sites where id in ({sites})", like)
+    await connection.execute(f"delete from media where uploaded_by in ({members})", like)
+    await connection.execute(f"delete from account_events where member_id in ({members})", like)
+    await connection.execute("delete from team_members where email like $1", like)
