@@ -32,6 +32,14 @@ admin -c "create database terralink template template0"
 # What Supabase already has before the first migration runs: the extensions schema on the search path, and its browser roles.
 admin -d terralink -c "create schema extensions"
 admin -d terralink -c "alter database terralink set search_path = public, extensions"
+# A stand-in for the part of Supabase's auth schema the seed writes to. The real one has more columns and is created by
+# Supabase itself, so this only proves the seed's SQL runs; `supabase db reset` is the check against the real thing.
+admin -d terralink -c "create schema auth" -c "create table auth.users (
+  instance_id uuid, id uuid primary key, aud text, role text, email text unique, encrypted_password text,
+  email_confirmed_at timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb, created_at timestamptz,
+  updated_at timestamptz, confirmation_token text, recovery_token text, email_change_token_new text, email_change text)" \
+  -c "create table auth.identities (id uuid primary key, user_id uuid references auth.users, provider_id text,
+  provider text, identity_data jsonb, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz)"
 admin -d terralink -c "create role anon nologin" -c "create role authenticated nologin" -c "create role service_role nologin bypassrls"
 
 count=0
