@@ -142,7 +142,7 @@ not, and it has not been run (see below).
 ## Not covered by these tests
 
 - **The real Supabase stack**, as in Phase 1: `supabase start`, the real `auth` schema, and the GoTrue admin endpoints.
-- **The frontend itself.** Nothing in `app/` calls these endpoints yet. The snapshot is checked against the frontend's domain
+- **The frontend itself.** Phase 2 alone did not touch `app/`; [PHASE_2B.md](PHASE_2B.md) switches it over. The snapshot is checked against the frontend's domain
   code, not against the React pages.
 - **Concurrency under load.** Task moves, expense approvals and the lake budget take row locks, but no test races two
   requests against each other.
