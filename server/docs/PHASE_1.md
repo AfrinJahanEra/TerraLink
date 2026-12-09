@@ -50,7 +50,7 @@ uv venv && source .venv/bin/activate
 uv pip install -r requirements-dev.txt
 ```
 
-**2. The doctor.** The model weights are not needed for Phase 1 tests, but the doctor still reports them:
+**2. The doctor.** The model weights are not needed for the Phase 1 tests, but the doctor still reports them:
 
 ```bash
 make doctor PHASE=1
@@ -59,7 +59,7 @@ make doctor PHASE=1
 Expect `Python packages for the API are installed` to pass. Docker passes if it is running. The Supabase CLI line and
 the four Supabase settings fail until step 6; that is expected.
 
-**3. Tests that need no database** (about 130, a few seconds):
+**3. Tests that need no database** (about 130 passed and the rest skipped, a few seconds; the model-weight tests skip until you fetch the weights):
 
 ```bash
 make test
@@ -72,7 +72,7 @@ seed, runs the database tests, and removes the container. The first run download
 make test-db
 ```
 
-Expect about 80 passed. These are the tests that exercise the migrations, the team gate, the accounts rules, the seeded
+Expect about 90 passed. These are the tests that exercise the migrations, the team gate, the accounts rules, the seeded
 admin and the worker against real Postgres. `docker ps -a` shows no `terralink-*` container left behind.
 
 **5. The real image.** This builds the Docker image, starts the API and the worker in containers against a migrated
