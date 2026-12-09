@@ -8,6 +8,23 @@ import { ApiError } from './apiClient.js'
 const KEY = 'terralink.session'
 const SKEW_SECONDS = 30
 
+/**
+ * What an invite or password-reset link carries. GoTrue sends the person back to the app with the tokens in the URL fragment
+ * (never the query, so they are not sent to any server or logged): #access_token=...&refresh_token=...&type=invite.
+ * A link that failed carries #error_code=otp_expired instead. Returns null when the fragment is neither.
+ */
+export function parseAuthFragment(hash) {
+  const params = new URLSearchParams(String(hash ?? '').replace(/^#/, ''))
+  if (params.get('error_code') || params.get('error')) {
+    const expired = ['otp_expired', 'access_denied'].includes(params.get('error_code') ?? params.get('error'))
+    return { error: expired ? 'This link has expired or was already used. Ask your admin to send a new one.' : 'This link did not work. Ask your admin to send a new one.' }
+  }
+  const accessToken = params.get('access_token')
+  const refreshToken = params.get('refresh_token')
+  if (!accessToken || !refreshToken || !['invite', 'recovery', 'signup', 'magiclink'].includes(params.get('type') ?? '')) return null
+  return { access_token: accessToken, refresh_token: refreshToken, expires_in: Number(params.get('expires_in')) || 3600, type: params.get('type') }
+}
+
 export function createSession({ supabaseUrl, anonKey, storage, fetchImpl = (...args) => fetch(...args), now = () => Date.now() }) {
   const root = supabaseUrl.replace(/\/+$/, '')
   const listeners = new Set()
@@ -74,6 +91,27 @@ export function createSession({ supabaseUrl, anonKey, storage, fetchImpl = (...a
     return refreshing
   }
 
+  /** Start a session from the tokens of an invite link. */
+  function adopt(tokens) {
+    keep(fromToken(tokens))
+  }
+
+  /** The person chooses their own password (they arrived through an invite or reset link, so they are signed in). */
+  async function setPassword(password) {
+    if (!session) throw new ApiError('This link has expired. Ask your admin to send a new one.', { status: 401, code: 'no_session' })
+    let response
+    try {
+      response = await fetchImpl(`${root}/auth/v1/user`, { method: 'PUT', headers: { ...headers, Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ password }) })
+    } catch {
+      throw new ApiError('Could not be reached. Check your connection and try again.', { code: 'network' })
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      const weak = body.error_code === 'weak_password' || response.status === 422
+      throw new ApiError(weak ? 'Choose a longer, less common password.' : 'The password could not be saved. Try again.', { status: response.status, code: 'password_failed' })
+    }
+  }
+
   async function signOut() {
     const token = session?.access_token
     keep(null)
@@ -86,6 +124,8 @@ export function createSession({ supabaseUrl, anonKey, storage, fetchImpl = (...a
     signIn,
     signOut,
     refresh,
+    adopt,
+    setPassword,
     accessToken: () => session?.access_token ?? null,
     isSignedIn: () => Boolean(session),
     expiresSoon: () => Boolean(session) && session.expires_at - SKEW_SECONDS <= now() / 1000,

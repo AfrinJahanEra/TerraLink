@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createWorkspaceSync, EMPTY_WORKSPACE, fromServer } from '../workspaceSync.js'
+import { adminShape, createWorkspaceSync, EMPTY_WORKSPACE, fromServer } from '../workspaceSync.js'
 
 const ok = (data, etag) => ({ status: 200, data, etag })
 const same = { status: 304, data: null, etag: null }
@@ -78,4 +78,19 @@ test('nothing is applied after it is stopped (the person signed out)', async () 
   release()
   await pending
   assert.equal(seen.length, 0)
+})
+
+test('the admin reads the team list from /team and gets no programme records', async () => {
+  const calls = []
+  const seen = []
+  const sync = createWorkspaceSync({
+    api: { request: async (method, path) => { calls.push(path); return ok([{ id: 'u-1', name: 'Rahim Uddin', initials: 'RU', job_title: 'Field Coordinator', email: 'r@x.co', role: 'coordinator', can_sign_in: true, deactivated: false, has_login: true, open_tasks: 2, availability: 'available', capacity: 4 }], null) } },
+    onData: (data) => seen.push(data),
+    path: '/team',
+    shape: adminShape,
+  })
+  await sync.refresh()
+  assert.deepEqual(calls, ['/team'])
+  assert.deepEqual(seen[0].tasks, [])
+  assert.deepEqual([seen[0].teamMembers[0].role, seen[0].teamMembers[0].appRole, seen[0].teamMembers[0].canBeAssigned, seen[0].teamMembers[0].openTasks], ['Field Coordinator', 'coordinator', true, 2])
 })

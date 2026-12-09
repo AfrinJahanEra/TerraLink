@@ -5,8 +5,6 @@ import subprocess
 import pytest
 
 from app.core.permissions import (
-    ADDITIONS_OVER_THE_FRONTEND,
-    ADMIN_ADDED_TO,
     PERMISSIONS,
     Role,
     can,
@@ -28,19 +26,11 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="Node is no
 
 
 @needs_node
-def test_every_frontend_permission_exists_here_with_the_same_roles():
+def test_every_permission_has_the_same_roles_here_and_in_the_frontend():
     js = frontend_table()
-    assert set(js) <= set(PERMISSIONS), f"missing in Python: {set(js) - set(PERMISSIONS)}"
+    assert set(js) == set(PERMISSIONS), f"only in one of them: {set(js) ^ set(PERMISSIONS)}"
     for permission, roles in js.items():
-        python_roles = {role.value for role in PERMISSIONS[permission]}
-        if permission in ADMIN_ADDED_TO:
-            python_roles.discard("admin")
-        assert python_roles == set(roles), permission
-
-
-@needs_node
-def test_the_only_extra_permissions_are_the_documented_ones():
-    assert set(PERMISSIONS) - set(frontend_table()) == ADDITIONS_OVER_THE_FRONTEND
+        assert {role.value for role in PERMISSIONS[permission]} == set(roles), permission
 
 
 def test_admin_runs_accounts_and_nothing_of_the_programme():

@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, apiMode, session } from '@/shared/services/api'
 import { ROLES } from '@/domain/roles'
 
-const NOT_ON_TEAM = 'Your email is not on the TerraLink team. Ask your admin to add you.'
-const UNSUPPORTED_ROLE = 'This account is an administrator account. The admin screens are not in the app yet; ask the project manager.'
+const NOT_ON_TEAM = 'Your email is not on the TerraLink team. Ask your admin.'
 
 const signedOut = (notice = '') => ({ status: 'signedOut', me: null, notice })
 
@@ -16,7 +15,7 @@ async function resolveMe() {
     const me = await api.get('/me')
     if (!ROLES[me.role]) {
       await session.signOut()
-      return signedOut(UNSUPPORTED_ROLE)
+      return signedOut('This account has a role the app does not know. Ask your admin.')
     }
     return { status: 'ready', me, notice: '' }
   } catch (error) {
@@ -66,7 +65,9 @@ export function useAuth() {
 
   const retry = useCallback(async () => {
     setState({ status: 'loading', me: null, notice: '' })
-    setState(await resolveMe())
+    const next = await resolveMe()
+    setState(next)
+    return next.me
   }, [])
   const signOut = useCallback(() => session.signOut(), [])
   const dismissNotice = useCallback(() => setState((current) => ({ ...current, notice: '' })), [])

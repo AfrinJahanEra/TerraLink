@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createSession } from '../session.js'
+import { createSession, parseAuthFragment } from '../session.js'
 
 const memory = () => {
   const data = new Map()
@@ -104,4 +104,41 @@ test('it knows when the token is about to expire', async () => {
   assert.equal(session.expiresSoon(), false)
   clock += 80_000
   assert.equal(session.expiresSoon(), true)
+})
+
+test('an invite link carries the tokens in the fragment', () => {
+  assert.deepEqual(parseAuthFragment('#access_token=a&refresh_token=r&expires_in=600&token_type=bearer&type=invite'), {
+    access_token: 'a', refresh_token: 'r', expires_in: 600, type: 'invite',
+  })
+})
+
+test('a fragment that is not an auth link is ignored', () => {
+  assert.equal(parseAuthFragment(''), null)
+  assert.equal(parseAuthFragment('#section-2'), null)
+  assert.equal(parseAuthFragment('#access_token=a&refresh_token=r&type=unknown'), null)
+  assert.equal(parseAuthFragment('#access_token=a&type=invite'), null)
+})
+
+test('a failed link says it expired, in plain words', () => {
+  assert.match(parseAuthFragment('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid').error, /expired/)
+  assert.match(parseAuthFragment('#error=server_error').error, /did not work/)
+})
+
+test('choosing a password after an invite signs in with the link tokens and saves the password', async () => {
+  const { session, calls } = make([reply(200, {})])
+  session.adopt({ access_token: 'inv', refresh_token: 'rt', expires_in: 3600 })
+  assert.equal(session.accessToken(), 'inv')
+  await session.setPassword('a-good-password')
+  assert.equal(calls[0].url, 'http://auth.test/auth/v1/user')
+  assert.equal(calls[0].init.method, 'PUT')
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer inv')
+  assert.deepEqual(JSON.parse(calls[0].init.body), { password: 'a-good-password' })
+})
+
+test('a password cannot be set without a link session, and a weak one is explained', async () => {
+  const bare = make([])
+  await assert.rejects(bare.session.setPassword('x'), /expired/)
+  const weak = make([reply(422, { error_code: 'weak_password' })])
+  weak.session.adopt({ access_token: 'inv', refresh_token: 'rt' })
+  await assert.rejects(weak.session.setPassword('password'), /longer/)
 })

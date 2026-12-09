@@ -231,7 +231,7 @@ export function AppProvider({ children }) {
   // Reports are sent without an account, so "My reports" follows the ones sent from this browser.
   const [myReportIds, setMyReportIds] = useLocalStorage('terralink.myReports', [])
   const { workspace, dispatch, refresh, loaded: workspaceLoaded, error: workspaceError } = useWorkspace({
-    key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace, enabled: auth.status === 'ready',
+    key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace, enabled: auth.status === 'ready', admin: auth.me?.role === 'admin', // the admin is given the team list, never the programme's records
   })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null

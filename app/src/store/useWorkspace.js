@@ -10,8 +10,8 @@ function useLocalWorkspace(options) {
 
 let warned = false
 /** API mode: the server owns the data. Anything still dispatching a reducer action here has not been moved to its endpoint. */
-function useServerWorkspace({ enabled }) {
-  const { workspace, loaded, error, refresh } = useApiWorkspace({ enabled })
+function useServerWorkspace({ enabled, admin }) {
+  const { workspace, loaded, error, refresh } = useApiWorkspace({ enabled, admin })
   const dispatch = (action) => {
     if (warned) return
     warned = true

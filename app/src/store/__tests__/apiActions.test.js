@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createApiActions, draftBody, expenseBody, expenseResult, memberBody, memberIdFor, planBody, reportBody, taskBody } from '../apiActions.js'
+import { accountBody, createApiActions, draftBody, expenseBody, expenseResult, memberBody, memberIdFor, planBody, reportBody, taskBody } from '../apiActions.js'
 
 const team = [
   { id: 'u-1', name: 'Nusrat Jahan', role: 'Project Manager' },
@@ -131,4 +131,19 @@ test('rejecting a report sends no task and returns none', async () => {
 
 test('a draft leaves the report to the server', () => {
   assert.equal('report_id' in draftBody({ title: 't', siteId: 'a', assignee: 'Rahim Uddin', dueDate: '2026-12-20', reportId: 'RPT-1' }, team), false)
+})
+
+test('an account change names only what changed', () => {
+  assert.deepEqual(accountBody({ canSignIn: false }), { can_sign_in: false })
+  assert.deepEqual(accountBody({ role: 'manager', deactivated: false }), { role: 'manager', deactivated: false })
+})
+
+test('a new account by invite sends no password, by password sends one', async () => {
+  const { made, calls } = actions()
+  await made.createAccount({ email: ' a@b.co ', name: 'A B', role: 'coordinator', jobTitle: 'Field Coordinator', delivery: 'invite', password: 'left-over' })
+  await made.createAccount({ email: 'c@d.co', name: 'C D', role: 'manager', delivery: 'password', password: 'long-enough-1' })
+  assert.equal(calls[0].body.password, null)
+  assert.equal(calls[0].body.email, 'a@b.co')
+  assert.equal(calls[1].body.password, 'long-enough-1')
+  assert.equal(calls[1].body.job_title, null)
 })

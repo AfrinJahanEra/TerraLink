@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/shared/services/api'
-import { createWorkspaceSync, EMPTY_WORKSPACE } from './workspaceSync'
+import { adminShape, createWorkspaceSync, EMPTY_WORKSPACE } from './workspaceSync'
 
 const POLL_MS = 4000
 
@@ -10,7 +10,7 @@ const POLL_MS = 4000
  * so a shared computer keeps nothing once the person signs out. Changes are not dispatched here: each action calls its own
  * endpoint and then `refresh`.
  */
-export function useApiWorkspace({ enabled }) {
+export function useApiWorkspace({ enabled, admin = false }) {
   const [state, setState] = useState({ workspace: EMPTY_WORKSPACE, loaded: false, error: null })
   const sync = useRef(null)
 
@@ -22,6 +22,7 @@ export function useApiWorkspace({ enabled }) {
     }
     const current = createWorkspaceSync({
       api,
+      ...(admin ? { path: '/team', shape: adminShape } : {}),
       onData: (workspace) => setState((previous) => ({ ...previous, workspace, loaded: true })),
       onError: (error) => setState((previous) => (previous.error === error ? previous : { ...previous, error })),
     })
@@ -39,7 +40,7 @@ export function useApiWorkspace({ enabled }) {
       window.removeEventListener('focus', poll)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [enabled])
+  }, [admin, enabled])
 
   const refresh = useCallback(() => sync.current?.refreshNow() ?? Promise.resolve(false), [])
   return { workspace: state.workspace, loaded: state.loaded, error: state.error, refresh }

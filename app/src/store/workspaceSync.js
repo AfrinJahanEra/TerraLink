@@ -24,7 +24,32 @@ export function fromServer(data) {
   return { ...EMPTY_WORKSPACE, ...data }
 }
 
-export function createWorkspaceSync({ api, onData, onError }) {
+/**
+ * The admin gets no programme records (the server refuses /workspace), only the team list. Its rows become the frontend's member
+ * shape, plus what the admin's screens need: who can sign in, with what role, and how many tasks are open.
+ */
+export function adminShape(rows) {
+  return {
+    ...EMPTY_WORKSPACE,
+    teamMembers: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      initials: row.initials,
+      role: row.job_title,
+      email: row.email,
+      availability: row.availability,
+      capacity: row.capacity,
+      appRole: row.role,
+      canSignIn: row.can_sign_in,
+      deactivated: row.deactivated,
+      hasLogin: row.has_login,
+      openTasks: row.open_tasks,
+      canBeAssigned: row.role === 'coordinator' && row.can_sign_in && !row.deactivated,
+    })),
+  }
+}
+
+export function createWorkspaceSync({ api, onData, onError, path = '/workspace', shape = fromServer }) {
   let etag = null
   let asked = 0
   let applied = 0
@@ -35,7 +60,7 @@ export function createWorkspaceSync({ api, onData, onError }) {
     asked += 1
     const mine = asked
     try {
-      const result = await api.request('GET', '/workspace', { headers: etag ? { 'If-None-Match': etag } : {} })
+      const result = await api.request('GET', path, { headers: etag ? { 'If-None-Match': etag } : {} })
       if (stopped) return false
       if (mine < applied) return false // a later request already showed newer data
       applied = mine
@@ -44,7 +69,7 @@ export function createWorkspaceSync({ api, onData, onError }) {
         return false
       }
       etag = result.etag
-      onData(fromServer(result.data))
+      onData(shape(result.data))
       onError?.(null)
       return true
     } catch (error) {

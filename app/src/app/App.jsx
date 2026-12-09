@@ -7,6 +7,8 @@ import { homePathFor } from '@/domain/roles'
 import { AppProvider } from '@/store/AppProvider'
 import { useApp } from '@/store/useApp'
 import { LandingPage } from '@/features/landing/LandingPage'
+import { SetPasswordPage } from '@/features/auth/SetPasswordPage'
+import { apiMode } from '@/shared/services/api'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 function page(loader, name) {
@@ -79,7 +81,9 @@ function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        {/* An invite email sends the person to the site root with tokens in the fragment; hand them to the password page. */}
+        <Route path="/" element={apiMode && /[#&]access_token=|[#&]error_code=/.test(window.location.hash) ? <Navigate to={{ pathname: '/set-password', hash: window.location.hash }} replace /> : <LandingPage />} />
+        <Route path="/set-password" element={apiMode ? <SetPasswordPage /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<UserSideLayout />}>

@@ -1,8 +1,7 @@
 """Who can do what. The Python twin of app/src/domain/access.js.
 
 This is the single permission table: routes ask `can(role, "tasks.create")` (or depend on `require_permission`) and
-nothing else decides. tests/test_permissions.py loads access.js through Node and fails if the two tables drift apart,
-apart from the additions listed in ADDITIONS_OVER_THE_FRONTEND.
+nothing else decides. tests/test_permissions.py loads access.js through Node and fails if the two tables drift apart.
 
 "Own" permissions (marked below) also require the task to be assigned to the person. That second check needs the task,
 so the service layer makes it; this table only says whether the role may try.
@@ -30,7 +29,7 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "community.view": [MANAGER],
         "tasks.view": [MANAGER, COORDINATOR],  # a coordinator sees own tasks only
         "budget.view": [MANAGER],
-        "team.view": [ADMIN, MANAGER],
+        "team.view": [ADMIN, MANAGER],  # the admin keeps the team list, never the programme
         "reports.view": [MANAGER],
         "assistant.use": [MANAGER, COORDINATOR],
         # Actions
@@ -52,17 +51,13 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "team.manage": [ADMIN, MANAGER],  # add members and edit their details (BACKEND_PLAN.md §1a)
         "reports.share": [MANAGER],
         "workspace.reset": [MANAGER],
-        # New in the backend (the frontend adopts them when it is switched over)
         "accounts.manage": [ADMIN],  # turn sign-in on or off, set the role, passwords, deactivate (§1a)
         "community.enter": [MANAGER],  # enter a report for a resident without a smartphone (§2a)
         "satellite_waste.review": [MANAGER],  # confirm or dismiss satellite findings (§4c)
     }.items()
 }
 
-# What differs from access.js: permissions it does not have yet, and two it grants to the admin as well.
-# The parity test allows exactly these differences.
-ADDITIONS_OVER_THE_FRONTEND = {"accounts.manage", "community.enter", "satellite_waste.review"}
-ADMIN_ADDED_TO = {"team.view", "team.manage"}
+# This table and app/src/domain/access.js are the same list: tests/test_permissions.py fails if either one drifts.
 
 
 def can(role: str | None, permission: str) -> bool:

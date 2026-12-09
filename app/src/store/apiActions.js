@@ -66,6 +66,15 @@ export function memberBody(member) {
   return body
 }
 
+/** Only what the admin changed: a PATCH that names an untouched field would re-run its checks for nothing. */
+export function accountBody(changes) {
+  const body = {}
+  if (changes.role !== undefined) body.role = changes.role
+  if (changes.canSignIn !== undefined) body.can_sign_in = changes.canSignIn
+  if (changes.deactivated !== undefined) body.deactivated = changes.deactivated
+  return body
+}
+
 export function reportBody(report) {
   return {
     category: report.category,
@@ -183,6 +192,19 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       calendar_url: meeting.calendarUrl || null,
       google_event_id: meeting.googleEventId || null,
     })),
+
+    // The admin's: sign-in belongs to the admin, not to the team record.
+    createAccount: (account) => change(api.post('/admin/accounts', {
+      email: trim(account.email),
+      name: trim(account.name),
+      role: account.role,
+      job_title: account.jobTitle || null,
+      delivery: account.delivery,
+      password: account.delivery === 'password' ? account.password : null,
+    })),
+    changeAccount: (memberId, changes) => change(api.patch(`/admin/accounts/${encodeURIComponent(memberId)}`, accountBody(changes))),
+    setAccountPassword: (memberId, password) => change(api.post(`/admin/accounts/${encodeURIComponent(memberId)}/password`, { password })),
+    resendInvite: (memberId) => api.post(`/admin/accounts/${encodeURIComponent(memberId)}/invite`),
 
     saveComparison: unavailable(offline.saveComparison ?? 'Saving a satellite measurement arrives with the satellite release of the server.'),
     resetDemo: unavailable(offline.resetDemo ?? 'The demo cannot be reset from the app while it is connected to the server.'),

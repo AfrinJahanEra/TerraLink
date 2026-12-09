@@ -79,7 +79,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api
     if (message) setErrors({ form: message })
   }
 
-  const title = isRegister ? (api ? 'Accounts are made by your admin' : 'Create your account') : 'Welcome back'
+  const title = isRegister ? (api ? 'Accounts are created by your TerraLink admin.' : 'Create your account') : 'Welcome back'
 
   return (
     <main className="grid min-h-svh bg-white lg:grid-cols-[1.05fr_1fr]">
@@ -109,7 +109,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api
         <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:pb-16">
           <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
-            <p className="mt-1 text-sm text-slate-500">{isRegister && api ? 'TerraLink is invite-only. Ask your TerraLink admin to make an account for you, then sign in here.' : isRegister ? 'Staff accounts for managers and field coordinators.' : 'Staff sign-in for managers and field coordinators.'}</p>
+            <p className="mt-1 text-sm text-slate-500">{isRegister && api ? 'There is no sign-up. Your admin adds you to the team and sends an invite link; open it to choose a password, then sign in here.' : isRegister ? 'Staff accounts for managers and field coordinators.' : 'Staff sign-in for managers and field coordinators.'}</p>
 {notice && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">{notice}</p>}
 
             <form onSubmit={submit} noValidate hidden={api && isRegister} className="mt-6 space-y-4">

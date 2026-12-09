@@ -12,6 +12,13 @@ const AVAILABILITY = {
 
 const editButton = 'h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900'
 
+/** Only the server knows who can sign in; the local demo has no accounts, so it shows nothing there. */
+function SignInTag({ member }) {
+  if (member.canSignIn === undefined) return null
+  const text = member.deactivated ? 'Deactivated' : !member.hasLogin ? 'No sign-in' : member.canSignIn ? member.appRole : 'Sign-in off'
+  return <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize', member.canSignIn && !member.deactivated ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>{text}</span>
+}
+
 function Availability({ value }) {
   const state = AVAILABILITY[value] ?? AVAILABILITY.available
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-600"><span aria-hidden="true" className={cn('size-1.5 rounded-full', state.dot)} />{state.label}</span>
@@ -61,6 +68,7 @@ export function CrewCard({ member, tasks, canEdit, canAssign, onEdit }) {
           <p className="mt-0.5 flex items-center gap-2 text-xs">
             <Availability value={member.availability} />
             {late > 0 && <span className="font-semibold text-rose-700">{late} late</span>}
+            <SignInTag member={member} />
           </p>
         </div>
         {canEdit && <button type="button" onClick={() => onEdit(member)} aria-label={`Edit ${member.name}`} className={cn(editButton, '-mr-2 -mt-1')}>Edit</button>}
@@ -117,6 +125,7 @@ export function StaffRow({ member, canEdit, onEdit }) {
         <p className="truncate text-[13px] font-semibold text-slate-900">{member.name}</p>
         <p className="truncate text-xs text-slate-500">{member.role}<span className="hidden sm:inline"> · <a href={`mailto:${member.email}`} className="hover:text-slate-800">{member.email}</a></span></p>
       </div>
+      <SignInTag member={member} />
       <Availability value={member.availability} />
       {canEdit && <button type="button" onClick={() => onEdit(member)} aria-label={`Edit ${member.name}`} className={editButton}>Edit</button>}
     </li>
