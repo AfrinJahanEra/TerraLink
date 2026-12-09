@@ -143,10 +143,20 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
     },
 
     async submitReport(report) {
-      const saved = await api.post('/public/reports', reportBody(report))
+      const saved = await api.post('/public/reports', reportBody(report)).catch((error) => {
+        // Photos reach the server through signed uploads, which come with the next release: until then the server's own photo rule cannot be met from here.
+        if (error.code === 'photo_needed') throw new Error('Sending photos from this page is not ready yet. Ask TerraLink staff to enter your report for you.')
+        throw error
+      })
       // The token is the sender's only way to follow the report; the rest lets it be shown even after it leaves the public list.
       rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: report.category, description: trim(report.description), latitude: report.latitude, longitude: report.longitude, observedAt: isoDay(report.observedAt) })
       return { ...report, id: saved.id, siteId: saved.site_id ?? report.siteId ?? null, trackingToken: saved.tracking_token, status: 'pending' }
+    },
+
+    /** A manager enters a report for a resident without a smartphone. A photo is optional; nothing is kept for "my reports". */
+    async enterReport(report) {
+      const saved = await change(api.post('/reports', reportBody(report)))
+      return saved.id
     },
 
     /** With a task, the server verifies the report and creates the task in one transaction. Resolves to { id, followUp } for that task. */

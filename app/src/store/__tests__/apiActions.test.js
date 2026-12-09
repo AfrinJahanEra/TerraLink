@@ -168,3 +168,18 @@ test('the public lakes carry their group as a status, and a report on the list i
   assert.equal(shaped.communityReports.length, 1)
   assert.deepEqual([shaped.communityReports[0].status, shaped.communityReports[0].stage, shaped.communityReports[0].photos], ['verified', 'action_taken', [{ id: 'p1' }]])
 })
+
+test("a report entered for a resident is a staff request and is not remembered as the manager's own", async () => {
+  const { made, calls, remembered } = actions({ 'POST /reports': { id: 'RPT-30' } })
+  const id = await made.enterReport({ category: 'waste_dumping', description: 'Rubbish at the gate', latitude: 23.7, longitude: 90.4, observedAt: '2026-12-01', reporter: { name: 'Karim', contact: '017', email: '' } })
+  assert.equal(id, 'RPT-30')
+  assert.equal(calls[0].path, '/reports')
+  assert.equal(calls[0].body.reporter_name, 'Karim')
+  assert.equal(remembered.length, 0)
+})
+
+test("a resident whose photos cannot be sent yet is told so, not given the server's photo message", async () => {
+  const refusal = Object.assign(new Error('Add at least one photo of the problem.'), { code: 'photo_needed' })
+  const { made } = actions({ 'POST /public/reports': refusal })
+  await assert.rejects(made.submitReport({ category: 'waste', description: 'x', latitude: 1, longitude: 2, observedAt: '2026-12-01', reporter: {} }), /not ready yet/)
+})
