@@ -22,6 +22,8 @@ The frontend (`app/`) is designed and works. The backend is not built yet:
 
 The frontend changes as little as possible.
 
+**The behaviour to reproduce** is written down step by step in [`docs/userflow.md`](../../docs/userflow.md): who does what, when, and what each step waits for. §2a turns that flow into rules the server enforces, and §8 uses its example week as the end-to-end test.
+
 ## Decisions already made
 
 | Topic | Decision |
@@ -29,7 +31,7 @@ The frontend changes as little as possible.
 | Hosting | One Docker image on a container host (Render, Railway, Fly.io or Cloud Run) runs FastAPI plus a worker. Supabase provides Postgres (with PostGIS), Auth and Storage. The frontend stays on Vercel. |
 | Phone waste model | **RF-DETR Nano**, Apache-2.0 licensed, served with onnxruntime. Wrap it behind a `WasteDetector` interface so YOLO26n stays a drop-in alternative. |
 | Water measurement | Port the existing NDWI + SCL pipeline to Python now. Add Dynamic World through Google Earth Engine as a third water estimate once GEE access is approved. |
-| Office operator | **No new role.** The manager and coordinator keep their roles. The manager does any on-behalf data entry. Reports keep a `submitted_via` field (`web` or `staff`) so this can be added later. |
+| Office operator | **No new role.** The manager and coordinator keep their roles. The manager enters reports for residents who have no smartphone, through a staff endpoint (§2a, §3). Those reports are marked `submitted_via = 'staff'` with `entered_by`. They may have no photo, so they are flagged for a field check before they can be verified. |
 | Staff access | **Invite-only.** Nobody can register. Only an email the admin has added to the team, with sign-in turned on, can log in. A new **admin** role manages who can sign in. A seeded admin account (`user123@iut-dhaka.edu`, password `123`) works as soon as the local Docker stack is up. See §1a. Residents still need no account. |
 | Assistant LLM | Claude, through the Anthropic Python SDK on the Messages API with tool use. Model `claude-opus-5-5`. Keep the current rule-based engine as the offline fallback. |
 
@@ -62,7 +64,7 @@ Supabase: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (phot
 
 | JS source | Python target | What it holds |
 |---|---|---|
-| `app/src/domain/access.js` | `core/permissions.py` | `PERMISSIONS`, the single permission table, plus the new `admin` role (§1a) |
+| `app/src/domain/access.js` | `core/permissions.py` | `PERMISSIONS`, the single permission table, plus the new `admin` role (§1a) and `community.enter` (§2a) |
 | `domain/siteState.js` | SQL views, or `services/derive.py` | task budget and actual cost, report resolved, site status precedence |
 | `domain/budget.js` | Python | site rows, summary, over-budget |
 | `domain/tasks.js` | Python | `beforeReportFor`, overdue logic, `orderTasks` |
@@ -99,7 +101,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 - **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml` locally, and turn sign-ups off in the hosted project. Nobody can create an Auth user from the browser.
 - **Adding a member.** The admin adds an email on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
 - **A request gate on every authenticated call.** FastAPI verifies the JWT, then loads the `team_members` row by `auth_user_id`. No row, sign-in off, or deactivated → **403**. A valid Supabase session alone is never enough.
-- **Deactivating a member.** The row is flagged, the Auth user is banned through the admin API, and the member's tasks stay attached to their id for history.
+- **Deactivating a member.** The row is flagged, the Auth user is banned through the admin API, and the member's tasks stay attached to their id for history. A coordinator with open tasks can't be deactivated, or have sign-in turned off, until the manager reassigns those tasks (§2a). Only the assignee can move a task, so otherwise it would be stuck.
 - **Bulk entry.** A CSV import of team emails is the same call in a loop (phase P8).
 
 **Seeded admin (local and demo only).**
@@ -132,10 +134,10 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 | `account_events` | append-only: member_id, action (added, sign_in_enabled, sign_in_disabled, role_changed, password_reset, invite_sent, deactivated), by, at |
 | `sites` | id slug, name, location, osm_ref, area_ha, boundary `geometry(Polygon,4326)`, center, bbox, image_box, base_status, review_note, boundary_source, boundary_verified, is_custom, baseline_photo_id, created_by |
 | `site_budgets`, `site_budget_changes` | planned amount, plus a history of edits and of money added when a request is approved (`lakeBudgetAdded`) |
-| `site_decisions` | append-only: site_id, status, reason, decided_by, decided_at, comparison_id. The current decision is the latest row (today the app keeps only the latest). |
-| `community_reports` | id, site_id (nullable: location-based reports), category, description, location `geography(Point)`, observed_at, status, reporter_name / contact / email (shown only to the manager), submitted_via, tracking_token_hash, is_sample |
+| `site_decisions` | append-only: site_id, status (`needs_review` \| `confirmed` \| `inconclusive` only, the three the decision panel offers), reason, decided_by, decided_at, comparison_id (the latest saved comparison at the time, so a newer one can supersede it; §2a). The current decision is the latest row (today the app keeps only the latest). |
+| `community_reports` | id, site_id (nullable: location-based reports; set by the server from the pin, §2a), category, description, location `geography(Point)`, observed_at (date, Dhaka), status, reporter_name / contact / email (shown only to the manager), submitted_via (`web` \| `staff`), entered_by (staff member, null for `web`), has_photo_evidence, tracking_token_hash, is_sample |
 | `report_history` | status, by, at, note |
-| `media` | id, bucket, path, kind (report, annotated, completion, receipt, baseline, sat_rgb, sat_mask, pdf), mime, bytes, sha256, width, height, exif_lat/lon, uploaded_by, linked record |
+| `media` | id, bucket, path, kind (report, annotated, completion, receipt, baseline, sat_rgb, sat_mask, pdf), mime, bytes, sha256, width, height, exif_lat/lon, uploaded_by, linked record, attached_at. A resident's photos are uploaded and scanned **before** the report exists, so they start unattached; a daily job deletes unattached public uploads older than 24 h. |
 | `waste_analyses` | media_id, model, model_version, has_waste, score, detections jsonb (label, confidence, box), coverage, severity, types, summary, recommendation, annotated_media_id |
 | `tasks` | id, title, description, site_id, report_id, origin (report, site_review, manual), assignee_id, assigned_by_id, assigned_at, due_date, priority, estimated_cost, status, blocked_reason, cancel_reason, notify_email, notify_calendar, resolution jsonb, last_return jsonb, completed_at |
 | `task_activity`, `task_comments`, `task_submissions` (+ media), `task_budget_topups`, `cleanup_checks` | an append-only audit trail of every workflow event |
@@ -151,7 +153,11 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 | `assistant_conversations`, `assistant_messages` | the conversation, with citations jsonb |
 | `jobs` | type, payload, status, attempts, run_after, result, error |
 
-**Derived state** (task budget and actual cost, report `resolved`, site status precedence of decision > measurement > open reports > base) lives in SQL views `v_tasks`, `v_reports`, `v_sites`. That way the API, the Discord bot, reports and the assistant all compute exactly what `domain/siteState.js` computes today.
+**Derived state** (task budget and actual cost, report `resolved`, site status precedence of decision > measurement > open reports > base) lives in SQL views `v_tasks`, `v_reports`, `v_sites`. That way the API, the Discord bot, reports and the assistant all compute exactly what `domain/siteState.js` computes today. The views also carry what the flow shows people:
+
+- `v_reports.stage`: the resident's five-step tracker from `ReportProgress.jsx`, which is `submitted`, `under_review`, `verified`, `action_taken` (a linked task that is not cancelled) or `resolved`, plus `rejected`.
+- `v_sites.public_group`: `stable`, `attention` or `neutral`, the three groups the public map uses (`siteGroup()` in `domain/status.js`).
+- `v_tasks.overdue`: past the due date in Dhaka time and not closed.
 
 **Seed:** `server/supabase/seed.sql`, generated from `app/src/data/*`:
 
@@ -162,33 +168,97 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 
 ---
 
+## 2a. Workflow rules the server enforces
+
+These come from the user flow ([`docs/userflow.md`](../../docs/userflow.md)) and from the checks in `AppProvider.jsx`. They live in one module, `services/workflow.py`, as transition tables. Every command endpoint calls it, so a move the flow doesn't allow is refused with **409** and a plain message, whoever sends it. CHECK constraints on the status columns back it up.
+
+**Community report**
+
+| From | To | Who | Guard |
+|---|---|---|---|
+| (new) | `pending` | Resident, or manager entering for one | Web: at least one stored photo has `has_waste`. Staff entry: photo optional; with none, `has_photo_evidence = false`. Description ≥ 10 characters; `observed_at` not after today in Dhaka. |
+| `pending` | `under_review` | Manager | n/a |
+| `pending`, `under_review` | `verified` | Manager | A report with `has_photo_evidence = false` needs a completed field-check task first. The manager creates that task from the report while it is `under_review`; it is the one case where a task links to a report that is not yet verified. |
+| `pending`, `under_review` | `rejected` | Manager | Reason ≥ 5 characters. |
+| `rejected` | `under_review` | Manager | Reopen review. |
+
+- **Verify and assign in one step.** `POST /reports/{id}/review` can carry a task. The task is created first, in the same transaction, so if it fails nothing changes (as `ReportReview.jsx` does today).
+- A report can have several tasks. `action_taken` and `resolved` are derived (§2), never stored.
+- **The server places the pin.** `site_id` comes from `ST_Covers(sites.boundary, location)`, not from the browser. A pin outside every outline is saved with no site, as a location-based report.
+- **What the public sees.** `GET /public/reports` returns lake, category, date, stage and photos, with "Reporter" in place of any name, and leaves out rejected reports. The reviewer's note is returned only through `GET /public/reports/mine` to the holder of the tracking token.
+
+**Field task**
+
+| From | To | Who | Guard |
+|---|---|---|---|
+| (new) | `open` | Manager | The assignee is eligible (below). The estimate becomes the task budget. |
+| `open`, `blocked` | `in_progress` | The assigned coordinator | n/a |
+| `in_progress` | `blocked` | The assigned coordinator | Reason ≥ 5 characters. |
+| `in_progress` | `awaiting_verification` | The assigned coordinator | At least one after-photo and a summary. |
+| `awaiting_verification` | `in_progress` | Manager | Return note required; stored as `last_return`. |
+| `awaiting_verification` | `completed` | Manager | Outcome `resolved`, `partial` or `not_resolved`. Refused if the reviewer submitted the latest proof. |
+| `open`, `in_progress`, `blocked` | `cancelled` | Manager | Reason ≥ 5 characters. |
+| `cancelled` | `open` | Manager | Reopen. |
+
+- **Eligible assignee.** A team member who is a field coordinator, with `app_role = 'coordinator'`, sign-in on, and not deactivated. Only the assignee can start or submit work, so a task given to someone who can't sign in could never move. This also applies to reassignment.
+- **No stranded tasks.** Deactivating a coordinator, or turning their sign-in off, is refused while they have open tasks. The response lists those tasks so the manager can reassign them first.
+- Comments: the manager on any task, the coordinator on their own.
+- No expenses on a completed or cancelled task.
+
+**Expense**
+
+| Case | Result |
+|---|---|
+| Coordinator, within the task's remaining budget | `approved`, `auto_approved = true`, counted at once. |
+| Coordinator, over the remaining budget | Needs a top-up request of at least the shortfall, with a reason. Saved as `pending`, not counted. |
+| Manager's own expense | `approved`. |
+| Manager approves a pending request | Counted. The task budget rises by the top-up. If the lake budget can't cover it, the lake budget rises by the missing amount (`lake_budget_added`, logged in `site_budget_changes`). |
+| Manager rejects a pending request | `rejected`, not counted. |
+
+**Lake status**
+
+- The precedence stays: decision > latest comparison > open reports > starting status.
+- **Change from today:** a decision covers the comparison it was made on. When a newer comparison is saved after the decision (for example by the monthly monitoring job) and shows a reliable decrease, the lake goes back to `needs_review` and appears under "Lakes to decide". Without this, an old decision would hide every later finding.
+  - The parity test (§8) skips this case. The seed data has no comparisons, so it doesn't arise there.
+
+**Cross-cutting**
+
+- **Time zone.** Date-only fields (`observed_at`, `due_date`, expense date) are Asia/Dhaka calendar dates; timestamps are `timestamptz`. "Not in the future", "due today" and "overdue" use the Dhaka date, as `todayInDhaka()` does in the app.
+- **Who gets "the manager's" emails.** Today the app sends them to one fixed member (`member-nusrat`). The backend sends the completion notice to the person who assigned the task, and the overspend warning to every active manager.
+- **Overspend warning once.** The check runs inside the transaction that approves the spending, with the lake's budget row locked (`SELECT … FOR UPDATE`). Two approvals at the same moment then send one warning. Lowering a lake's budget below what has been spent also triggers it, as today.
+- **Staff-entered reports.** The manager is shown as `entered_by` in the report history. The resident is given the report ID to quote when they call the office.
+
+---
+
 ## 3. API surface (`/api/v1`). Each item maps to an existing `AppProvider.jsx` function
 
 | Group | Endpoints | Permission (from `access.js`) |
 |---|---|---|
 | Auth / me | `GET /me` (profile, role, permissions list for the frontend's `can()`). There is **no register endpoint**; sign-in itself goes to Supabase Auth, and every API call then passes the team-row gate (§1a). | signed in + on the team |
-| Accounts | `GET /admin/accounts`, `POST /admin/accounts` (email, name, role; temporary password or invite link), `PATCH /admin/accounts/{id}` (role, sign-in on/off, deactivate), `POST /admin/accounts/{id}/password` (set or reset), `POST /admin/accounts/{id}/invite` (resend) | `accounts.manage` (admin) |
+| Accounts | `GET /admin/accounts`, `POST /admin/accounts` (email, name, role; temporary password or invite link), `PATCH /admin/accounts/{id}` (role, sign-in on/off, deactivate; **409** with the list of open tasks if the person still has any, §2a), `POST /admin/accounts/{id}/password` (set or reset), `POST /admin/accounts/{id}/invite` (resend) | `accounts.manage` (admin) |
 | Snapshot (migration bridge) | `GET /workspace`: role-scoped records in the exact shape `parseWorkspace` expects. This is the `scope` logic from AppProvider, run on the server. Returns a `rev` / ETag for cheap polling. | signed in |
-| Public | `GET /public/sites` (outline, public status group), `GET /public/reports` (reporter data removed), `GET /public/reports/{id}`, `POST /public/reports/photos` (upload + waste scan, returns the analysis), `POST /public/reports` (rejected unless at least one stored photo has `has_waste`), `GET /public/reports/mine?tokens=` | none; rate limit and Turnstile |
+| Public | `GET /public/sites` (outline, public status group), `GET /public/reports` (reporter data removed), `GET /public/reports/{id}`, `POST /public/reports/photos` (upload + waste scan, returns the analysis; the photo stays unattached until submit), `POST /public/reports` (rejected unless at least one stored photo has `has_waste`; returns the ID and a tracking token), `GET /public/reports/mine?tokens=` (stage and the reviewer's latest note, for the token holder only) | none; rate limit and Turnstile |
 | Sites | `GET /sites`, `GET /sites/{id}`, `POST /sites` (drawn outline, validated with shapely), `POST /sites/{id}/decisions`, `PUT /sites/{id}/budget` | `sites.view`, `sites.add`, `sites.decide`, `budget.edit` |
-| Community review | `GET /reports`, `POST /reports/{id}/review` (under_review, verified, rejected, plus a note), `POST /reports/{id}/tasks` | `community.view`, `community.review`, `tasks.create` |
-| Tasks | `GET /tasks` (a coordinator sees own only), `POST /tasks`, `PATCH /tasks/{id}/plan`, `POST /tasks/{id}/status`, `POST /tasks/{id}/submissions`, `POST /tasks/{id}/review`, `POST /tasks/{id}/comments`, `POST /tasks/{id}/budget`, `POST /tasks/{id}/reminder`, `POST /tasks/{id}/cleanup-check` | rules from `setTaskStatus`, `submitCompletion`, `reviewCompletion` (no self-review; coordinator acts on own tasks only) |
+| Community review | `GET /reports` (pending and under review first), `POST /reports` (staff entry for a resident without a smartphone: `submitted_via = 'staff'`, photo optional), `POST /reports/{id}/review` (under_review, verified, rejected or reopen, plus a note; may carry a task to create in the same transaction), `POST /reports/{id}/tasks` | `community.view`, `community.enter` (new, manager), `community.review`, `tasks.create` |
+| Tasks | `GET /tasks` (a coordinator sees own only), `POST /tasks` (assignee must be eligible, §2a), `PATCH /tasks/{id}/plan`, `POST /tasks/{id}/status`, `POST /tasks/{id}/submissions`, `POST /tasks/{id}/review`, `POST /tasks/{id}/comments`, `POST /tasks/{id}/budget`, `POST /tasks/{id}/reminder`, `POST /tasks/{id}/cleanup-check` | rules from `setTaskStatus`, `submitCompletion`, `reviewCompletion` (no self-review; coordinator acts on own tasks only) |
 | Expenses / budget | `GET /expenses`, `POST /expenses` (auto-approve within the task budget, otherwise a top-up request), `POST /expenses/{id}/review` (raises the lake budget when needed), `GET /budget/summary` | `expenses.add`, `expenses.approve`, `budget.view` |
 | Team | `GET /team`, `PATCH /team/{id}` (availability and max open tasks only; adding people and sign-in go through Accounts) | `team.view`, `team.manage` (admin, manager) |
 | Meetings | `GET /meetings`, `POST /meetings` (stores the Meet link the browser created; see §5) | `schedule.manage` |
-| Media | `POST /media/upload-url` (signed upload), `GET /media/{id}` (signed download, access-checked) | depends on the linked record |
+| Media | `POST /media/upload-url` (signed upload), `GET /media/{id}` (signed download, access-checked) | depends on the linked record. A coordinator may also fetch the photos of the report used as a task's "before" picture (`beforeReportFor`), even when the task isn't linked to it. |
 | Satellite | `POST /satellite/observations` (enqueue a job, or return the cached row), `GET /satellite/jobs/{id}`, `POST /satellite/comparisons` (save), `GET /sites/{id}/comparisons`, `GET /sites/{id}/satellite-waste` | `measurement.run`, `measurement.save` |
 | Reports | `POST /reports/progress` (snapshot data), `POST /saved-reports`, `POST /saved-reports/{id}/send` | `reports.view`, `reports.share` |
-| Notifications | `GET /inbox` (grouped like `notificationGroups.js`), `POST /inbox/opened`, `GET /communications?task=&meeting=` | signed in, scoped |
+| Notifications | `GET /inbox` (grouped like `notificationGroups.js`, plus a coordinator group "Money requests decided"), `POST /inbox/opened`, `GET /communications?task=&meeting=` | signed in, scoped |
 | Assistant | `POST /assistant/ask` (streamed answer with citations), `GET /assistant/conversations/{id}` | `assistant.use` |
 | Admin | `POST /admin/reset-demo` (only when `DEMO_MODE=true`) | `workspace.reset` |
 
 **Side effects run on the server, after the transaction commits** (a job, or post-commit tasks):
 
-- assignment email with an iCal invite;
-- completion notice;
-- budget-overrun email, the first time spending crosses the plan;
-- reminder;
+- assignment email with an iCal invite and directions, on create **and on reassignment** (to the new coordinator);
+- completion notice, to the person who assigned the task;
+- **new:** "sent back for more work" email to the coordinator, with the manager's note (today only the bell shows it, and a coordinator in the field may not open the app);
+- **new:** money request approved or rejected, to the coordinator who asked (bell, plus email);
+- budget-overrun email to every active manager, the first time spending crosses the plan (§2a);
+- reminder, sent by the manager; an optional daily job for tasks due tomorrow or overdue, off by default;
 - report email with the PDF attached;
 - Discord update.
 
@@ -287,6 +357,13 @@ The browser no longer sends these. Today they come from whichever browser makes 
 6. `ReportForm` + `WasteScanModal` call `POST /public/reports/photos` instead of `detectWaste`.
 7. `useComparison` calls `/satellite/observations` jobs. Client-side reading stays behind a flag until parity is shown.
 8. `ChatWidget` calls `/assistant/ask`.
+9. From the user flow (§2a):
+   - Community reports gains a **New report for a resident** form for the manager (staff entry, photo optional). `access.js` gains `community.enter`.
+   - The task assignee pickers list only eligible coordinators.
+   - The Team page shows the open-task list when a deactivation is refused.
+   - `ReportProgress.jsx` and Explore's *My reports* read `stage` from the server instead of working it out.
+   - The coordinator's bell gains "Money requests decided" (`notificationGroups.js`).
+   - `app/docs/DEMO_SCRIPT.md` is rewritten: it still has residents signing in to report, which the app no longer asks for.
 
 ---
 
@@ -305,10 +382,10 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 |---|---|---|
 | **P0** | Supabase project (PostGIS on). Container host account. Pull model weights (B1). Apply for GEE (B2, takes days to weeks, start now). Agree the satellite-waste contract with the other session (B3). Pick the guides and get an API key (B4). | none |
 | **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `MODEL_URI`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker locally; P0 Supabase only for the hosted deploy |
-| **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused). | P1 |
-| **P2b Frontend swap** | §6 items 1–5, behind `VITE_API_URL` (unset = today's local mode). | P2 |
+| **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
+| **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
 | **P3 Waste inference** | §4a. | P1 storage; B1 |
-| **P4 Automations** | Server-side emails, budget-overrun detection, reminders, Discord rewire. | P2 |
+| **P4 Automations** | Server-side emails, including the two new ones (sent back for more work; money request decided). Budget-overrun detection under a row lock. Reminders, and the optional due-date job. Discord rewire. | P2 |
 | **P5a Satellite** | §4b port, jobs, storage of images, monthly monitoring. | P1 |
 | **P5b Dynamic World** | §4b. | P5a; B2 |
 | **P6 Satellite waste** | §4c. | P5a; B3 |
@@ -346,8 +423,16 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
   - Only the admin can call `/admin/accounts`.
   - The last admin cannot be deactivated or demoted.
   - Admin adds the manager and a coordinator, sets their passwords, and both can then sign in.
-- **End-to-end:** run the 10-step demo in `app/docs/DEMO_SCRIPT.md` against the deployed backend in two browsers (manager and coordinator) and confirm they see the same data without the Node server. Then confirm:
+- **Workflow tests:** for every row of the §2a tables, the named role succeeds and every other role (and anonymous) gets 403 or 409. Plus:
+  - verify-and-assign leaves nothing behind when the task part fails;
+  - a task can't be assigned to a coordinator with sign-in off;
+  - deactivating a coordinator with open tasks is refused and lists them;
+  - a newer reliable decrease after a decision puts the lake back to Needs review;
+  - two simultaneous approvals over a lake's budget send one warning;
+  - "observed today" is accepted at 00:30 Dhaka time, when it is still the previous day in UTC, and a UTC-based check would call it a future date.
+- **End-to-end:** walk the example week in [`docs/userflow.md`](../../docs/userflow.md) §10 against the deployed backend with three browsers: a resident who never signs in, the manager and a coordinator. Confirm all three see the same data without the Node server, and that each email in the flow arrives. Then confirm:
   - a non-waste photo cannot be submitted;
-  - assignment email and iCal invite arrive;
+  - the resident's tracker moves Submitted → Verified → Action taken → Resolved;
+  - a staff-entered report with no photo can't be verified until its field-check task is completed;
   - a saved comparison shows in the other browser with its images.
 - **Assistant:** the questions in `app/docs/copilot-test-questions.txt` as a small eval. A coordinator asking for budget figures must be declined. Every answer that uses a guide has a page citation.
