@@ -3,7 +3,7 @@
 Everything that runs on a server lives here; the React frontend is in [`../app`](../app).
 
 The target backend is **FastAPI + Supabase** (Postgres, auth and file storage). Its folders are laid out in
-[`app/`](app) but **no backend code is written yet**. Until it is, the backend is the small Node layer in
+[`app/`](app) but **almost no backend code is written yet**; Phase 0 (local setup, model weights, contracts) is in [docs/PHASE_0.md](docs/PHASE_0.md). Until it is, the backend is the small Node layer in
 [`node/`](node), which the frontend's dev server starts by itself.
 
 ## Folder structure
