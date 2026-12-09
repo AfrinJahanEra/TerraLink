@@ -1,14 +1,25 @@
 """The FastAPI application. Run it with: uvicorn app.main:app --reload"""
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.core.config import Settings, get_settings
 
 API_VERSION = "0.1.0"
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
     app = FastAPI(title="TerraLink API", version=API_VERSION)
+    app.state.settings = settings
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        allow_credentials=False,  # the browser sends a bearer token, never cookies
+    )
     app.include_router(api_router, prefix="/api/v1")
 
     @app.get("/health", tags=["health"])

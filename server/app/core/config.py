@@ -1,0 +1,72 @@
+"""Every setting of the backend, read from the environment and server/.env (see .env.example for what each one does)."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SERVER_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    # extra="ignore": server/.env also holds the Node backend's SMTP_* and DISCORD_* values.
+    # env_ignore_empty: a line such as `HF_TOKEN=` in .env.example means "use the default", not "empty string".
+    model_config = SettingsConfigDict(
+        env_file=SERVER_DIR / ".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+    )
+
+    app_env: Literal["local", "production"] = "local"
+    # Turns on POST /admin/reset-demo and the seeded demo admin. Never allowed in production.
+    demo_mode: bool = False
+    # Comma separated browser origins allowed to call the API.
+    cors_origins: str = "http://localhost:5173"
+
+    supabase_url: str = "http://127.0.0.1:54321"
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    # Only for Supabase stacks that sign tokens with a shared secret (HS256). Newer stacks publish keys (JWKS) instead.
+    supabase_jwt_secret: str = ""
+    database_url: str = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+
+    model_dir: Path = SERVER_DIR / "models"
+    model_hf_repo: str = ""
+    hf_token: str = ""
+    sat_waste_model: Literal["segformer_b0", "unet_r34"] = "segformer_b0"
+
+    gee_project: str = ""
+    gee_service_account_json: str = ""
+    anthropic_api_key: str = ""
+    turnstile_secret: str = ""
+    workspace_service_token: str = ""
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @model_validator(mode="after")
+    def refuse_unsafe_production(self):
+        if not self.is_production:
+            return self
+        problems = []
+        if self.demo_mode:
+            problems.append("DEMO_MODE must be false (it seeds a known admin password)")
+        if not self.supabase_service_role_key:
+            problems.append("SUPABASE_SERVICE_ROLE_KEY is required")
+        if not self.supabase_anon_key:
+            problems.append("SUPABASE_ANON_KEY is required")
+        if "*" in self.cors_origin_list:
+            problems.append("CORS_ORIGINS must name the allowed origins, not *")
+        if problems:
+            raise ValueError("APP_ENV=production: " + "; ".join(problems))
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
