@@ -42,6 +42,8 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
         allow_origins=settings.cors_origin_list,
         allow_methods=["*"],
         allow_headers=["*"],
+        # The browser may only read these cross-origin; /workspace polls with ETag and If-None-Match.
+        expose_headers=["ETag"],
         allow_credentials=False,  # the browser sends a bearer token, never cookies
     )
     app.include_router(api_router, prefix="/api/v1")
