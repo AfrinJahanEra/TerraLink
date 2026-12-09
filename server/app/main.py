@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import ServiceUnavailable, register_error_handlers
+from app.core.security import TokenVerifier
 from app.db.pool import create_pool
 
 API_VERSION = "0.1.0"
@@ -24,12 +25,14 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
         if app.state.pool is None:
             opened = app.state.pool = await create_pool(settings)
         yield
+        await app.state.verifier.close()
         if opened:
             await opened.close()
 
     app = FastAPI(title="TerraLink API", version=API_VERSION, lifespan=lifespan)
     app.state.settings = settings
     app.state.pool = pool
+    app.state.verifier = TokenVerifier(settings)
     register_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,
