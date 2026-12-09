@@ -23,3 +23,6 @@ python-multipart==0.0.34
 # Run the ONNX models (phone waste detector, satellite waste segmenter) and handle their arrays
 onnxruntime==1.32.0
 numpy==2.5.5
+
+# Checking drawn lake outlines (a polygon that crosses itself is refused)
+shapely==2.2.0

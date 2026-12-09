@@ -4,13 +4,14 @@ import { calculateBudgetSummary, buildSiteBudgetRows } from '../../../app/src/do
 import { isTaskOverdue } from '../../../app/src/domain/tasks.js'
 import { deriveWorkspace } from '../../../app/src/domain/siteState.js'
 import { dashboardSites } from '../../../app/src/data/pilotSites.js'
+import { waterBodies } from '../../../app/src/data/waterBodies.js'
 
 let input = ''
 for await (const chunk of process.stdin) input += chunk
 const workspace = JSON.parse(input)
 
 if (workspace.listPilotSites) {
-  console.log(JSON.stringify(dashboardSites.map((site) => ({ id: site.id, name: site.name, location: site.location, status: site.status }))))
+  console.log(JSON.stringify(dashboardSites.map((site) => ({ id: site.id, name: site.name, location: site.location, status: site.status, bbox: waterBodies[site.id].bbox, imageBox: site.imageBox, center: site.coordinates }))))
 } else {
   const derived = deriveWorkspace(workspace)
   const rows = buildSiteBudgetRows(derived.sites, derived.tasks, workspace.siteBudgets, workspace.expenses)
