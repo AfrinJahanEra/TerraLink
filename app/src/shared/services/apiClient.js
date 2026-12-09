@@ -28,19 +28,21 @@ const NETWORK_MESSAGE = 'TerraLink could not be reached. Check your connection a
 export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetchImpl = (...args) => fetch(...args) }) {
   const root = baseUrl.replace(/\/+$/, '')
 
-  async function send(method, path, { body, headers = {}, signal } = {}) {
+  async function send(method, path, { body, headers = {}, signal, cache = 'no-store' } = {}) {
     const token = getToken()
+    // A FormData body (a photo upload) is sent as it is: the browser sets its multipart boundary itself.
+    const form = typeof FormData !== 'undefined' && body instanceof FormData
     const init = {
       method,
       signal,
-      cache: 'no-store',
+      cache,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined ? { body: form ? body : JSON.stringify(body) } : {}),
     }
     try {
       return await fetchImpl(`${root}${path}`, init)
@@ -55,6 +57,8 @@ export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetch
     let response = await send(method, path, options)
     if (response.status === 401 && refresh && (await refresh())) response = await send(method, path, options)
     if (response.status === 304) return { status: 304, data: null, etag: response.headers.get('ETag') }
+    // A file (a photo): its bytes are the answer. Errors are still JSON, read below.
+    if (options.blob && response.ok) return { status: response.status, data: await response.blob(), etag: null }
     const text = await response.text()
     let data
     try {
@@ -82,5 +86,14 @@ export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetch
     post: (path, body) => call('POST', path, body ?? {}),
     put: (path, body) => call('PUT', path, body ?? {}),
     patch: (path, body) => call('PATCH', path, body ?? {}),
+    /** Uploads a file: `fields` are the form fields, the file goes under `fileField`. */
+    upload: (path, fileField, file, fields = {}) => {
+      const form = new FormData()
+      Object.entries(fields).forEach(([key, value]) => form.append(key, value))
+      form.append(fileField, file, file.name ?? 'photo.jpg')
+      return call('POST', path, form)
+    },
+    /** A file's bytes as a Blob. The browser may keep it (the server marks photos cacheable). */
+    blob: async (path) => (await request('GET', path, { blob: true, cache: 'default' })).data,
   }
 }

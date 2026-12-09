@@ -7,6 +7,8 @@
  * Kept free of React so it can be tested with a fake client. Names, arguments and return values follow the local actions, so the
  * pages do not care which mode they run in.
  */
+import { isServerPhotoId } from '../shared/services/serverPhotos.js'
+
 const trim = (value) => (typeof value === 'string' ? value.trim() : value)
 const isoDay = (value) => (value ? String(value).slice(0, 10) : value)
 
@@ -75,6 +77,9 @@ export function accountBody(changes) {
   return body
 }
 
+/** The ids the server made for these photos (the local demo's own ids are left out). */
+const serverIds = (photos) => (photos ?? []).map((photo) => photo.id).filter(isServerPhotoId)
+
 export function reportBody(report) {
   return {
     category: report.category,
@@ -84,8 +89,8 @@ export function reportBody(report) {
     reporter_name: trim(report.reporter?.name) || null,
     reporter_contact: trim(report.reporter?.contact) || null,
     reporter_email: trim(report.reporter?.email) || null,
-    // Photos reach the server through signed uploads (the next phase); until then a report goes in with its description and pin.
-    photo_ids: [],
+    // The photos were sent (and checked for waste) as they were picked; the report names them by the ids the server made.
+    photo_ids: serverIds(report.photos),
   }
 }
 
@@ -97,6 +102,7 @@ export function expenseBody(expense) {
     amount: Number(expense.amount),
     date: isoDay(expense.date),
     description: trim(expense.description),
+    receipt_media_id: serverIds(expense.receiptPhotos)[0] ?? null,
     receipt_note: trim(expense.receiptNote) || null,
     top_up: expense.topUp ? { amount: Number(expense.topUp.amount), reason: trim(expense.topUp.reason) } : null,
   }
@@ -138,16 +144,13 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
         status: site.status || null,
         review_note: trim(site.reviewNote) || null,
         planned_budget: Number(site.plannedBudget) > 0 ? Number(site.plannedBudget) : null,
+        baseline_media_id: isServerPhotoId(site.baselinePhotoId) ? site.baselinePhotoId : null,
       }))
       return saved.id
     },
 
     async submitReport(report) {
-      const saved = await api.post('/public/reports', reportBody(report)).catch((error) => {
-        // Photos reach the server through signed uploads, which come with the next release: until then the server's own photo rule cannot be met from here.
-        if (error.code === 'photo_needed') throw new Error('Sending photos from this page is not ready yet. Ask TerraLink staff to enter your report for you.')
-        throw error
-      })
+      const saved = await api.post('/public/reports', reportBody(report))
       // The token is the sender's only way to follow the report; the rest lets it be shown even after it leaves the public list.
       rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: report.category, description: trim(report.description), latitude: report.latitude, longitude: report.longitude, observedAt: isoDay(report.observedAt) })
       return { ...report, id: saved.id, siteId: saved.site_id ?? report.siteId ?? null, trackingToken: saved.tracking_token, status: 'pending' }
@@ -176,7 +179,15 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
     updateTaskPlan: (taskId, changes) => change(api.patch(`/tasks/${encodeURIComponent(taskId)}/plan`, planBody(changes, teamMembers))),
     addTaskComment: (taskId, comment) => change(api.post(`/tasks/${encodeURIComponent(taskId)}/comments`, { body: trim(comment.text) })),
     setTaskStatus: (taskId, status, reason = '') => change(api.post(`/tasks/${encodeURIComponent(taskId)}/status`, { status, reason: trim(reason) || null })),
-    submitCompletion: unavailable(offline.submitCompletion ?? 'Sending completion photos arrives with the next release of the server.'),
+    /** Only the assigned coordinator sends proof. The photos were uploaded as they were picked; this names them. */
+    submitCompletion: (taskId, submission) => change(api.post(`/tasks/${encodeURIComponent(taskId)}/submissions`, {
+      summary: trim(submission.summary),
+      completed_on: isoDay(submission.completedOn),
+      follow_up: trim(submission.followUp) || null,
+      expenses_status: submission.expensesStatus || null,
+      location: submission.location ?? null,
+      photo_ids: serverIds(submission.photos),
+    })),
     reviewCompletion: (taskId, { decision, outcome, note }) => change(api.post(`/tasks/${encodeURIComponent(taskId)}/review`, { decision, outcome: decision === 'approved' ? outcome : null, note: trim(note) || null })),
     addTaskBudget: (taskId, amount, reason = '') => change(api.post(`/tasks/${encodeURIComponent(taskId)}/budget`, { amount: Number(amount), reason: trim(reason) || null })),
 

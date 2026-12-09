@@ -101,3 +101,27 @@ test('a 304 answers without data and keeps the etag', async () => {
   assert.deepEqual(result, { status: 304, data: null, etag: '"abc"' })
   assert.equal(calls[0].init.headers['If-None-Match'], '"abc"')
 })
+
+test('a photo goes up as multipart form data: no JSON content type, the fields and the file in the form', async () => {
+  const { api, calls } = client([reply(201, { id: 'm-1' })])
+  const file = new Blob(['bytes'], { type: 'image/jpeg' })
+  assert.deepEqual(await api.upload('/media', 'file', file, { kind: 'receipt' }), { id: 'm-1' })
+  const { init } = calls[0]
+  assert.ok(init.body instanceof FormData)
+  assert.equal(init.body.get('kind'), 'receipt')
+  assert.equal(init.body.get('file').size, 5)
+  assert.equal(init.headers['Content-Type'], undefined)
+  assert.equal(init.headers.Authorization, 'Bearer tok-1')
+})
+
+test('a photo comes down as a Blob, and the browser may keep it', async () => {
+  const bytes = new Blob(['jpeg'])
+  const { api, calls } = client([{ status: 200, ok: true, headers: { get: () => null }, blob: async () => bytes }])
+  assert.equal(await api.blob('/media/abc'), bytes)
+  assert.equal(calls[0].init.cache, 'default')
+})
+
+test('a photo that cannot be opened fails with the server\'s own words', async () => {
+  const { api } = client([reply(403, { error: { code: 'forbidden', message: 'You can only open photos from your own tasks.' } })])
+  await assert.rejects(api.blob('/media/abc'), (error) => error instanceof ApiError && error.status === 403 && /own tasks/.test(error.message))
+})

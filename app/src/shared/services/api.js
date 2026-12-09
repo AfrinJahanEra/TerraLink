@@ -3,6 +3,7 @@
  * exactly what it was before: its data lives in this browser (and the local data server in dev).
  */
 import { createApiClient } from './apiClient'
+import { createServerPhotos } from './serverPhotos'
 import { createSession } from './session'
 
 const env = import.meta.env
@@ -22,4 +23,11 @@ export const api = createApiClient({
   getToken: session.accessToken,
   refresh: session.refresh,
   onSignedOut: () => void session.signOut(),
+})
+
+/** Photos on the server (API mode). Large originals are shrunk in the browser first, as the local demo always did. */
+export const serverPhotos = createServerPhotos({
+  api,
+  isSignedIn: session.isSignedIn,
+  shrink: (file) => import('./photoStore').then((store) => store.compressImage(file)),
 })

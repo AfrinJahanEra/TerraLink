@@ -49,10 +49,15 @@ test('a team member keeps the job title under job_title', () => {
   assert.deepEqual(memberBody({ availability: 'on_leave' }), { availability: 'on_leave' })
 })
 
-test('a report goes in with its pin and no photos yet', () => {
+const A = '3f2b8c1e-5d7a-4c9e-9b1a-0a1b2c3d4e5f'
+const B = '8d1c2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+
+test('a report goes in with its pin and the photos the server already holds', () => {
   const body = reportBody({ category: 'waste', description: ' Rubbish ', latitude: 23.7, longitude: 90.4, observedAt: '2026-12-01', reporter: { name: '', contact: '017', email: '' } })
   assert.deepEqual(body.location, { lat: 23.7, lon: 90.4 })
   assert.deepEqual([body.reporter_name, body.reporter_contact, body.photo_ids], [null, '017', []])
+  const withPhotos = reportBody({ category: 'waste', description: 'Rubbish here', latitude: 1, longitude: 2, observedAt: '2026-12-01', reporter: {}, photos: [{ id: A, name: 'a.jpg' }, { id: 'photo-1700-0', name: 'old.jpg' }, { id: B, name: 'b.jpg' }] })
+  assert.deepEqual(withPhotos.photo_ids, [A, B]) // only the ids the server made; a local demo id is not one
 })
 
 test('a lake-level expense names the lake, a task expense lets the task decide', () => {
@@ -111,8 +116,25 @@ test('a report is remembered for "my reports" and returns the server id and toke
 
 test('what the server cannot do yet says so plainly', async () => {
   const { made } = actions()
-  await assert.rejects(made.submitCompletion('TL-1', {}), /next release/)
   await assert.rejects(made.saveComparison({}), /satellite/)
+})
+
+test('proof of work names the uploaded photos and the server does the rest', async () => {
+  const { made, calls, refreshed } = actions()
+  await made.submitCompletion('TL-7', { photos: [{ id: A, name: 'a.jpg' }], completedOn: '2026-12-02', summary: ' Cleared the bank. ', expensesStatus: 'none', followUp: '', location: { lat: 1, lon: 2 }, aiPrecheck: [{ status: 'done' }] })
+  assert.equal(calls[0].path, '/tasks/TL-7/submissions')
+  assert.deepEqual(calls[0].body, { summary: 'Cleared the bank.', completed_on: '2026-12-02', follow_up: null, expenses_status: 'none', location: { lat: 1, lon: 2 }, photo_ids: [A] })
+  assert.equal(refreshed(), 1)
+})
+
+test('an expense carries its receipt photo, and a lake carries its baseline photo', async () => {
+  assert.equal(expenseBody({ taskId: 'TL-1', amount: 5, date: '2026-12-01', category: 'labor', description: 'x', receiptPhotos: [{ id: A }] }).receipt_media_id, A)
+  assert.equal(expenseBody({ taskId: 'TL-1', amount: 5, date: '2026-12-01', category: 'labor', description: 'x', receiptPhotos: [] }).receipt_media_id, null)
+  const { made, calls } = actions({ 'POST /sites': { id: 'new-lake' } })
+  await made.addSite({ body: { name: 'New lake', location: 'Dhaka', ring: [[0, 0], [0, 1], [1, 1]] }, baselinePhotoId: A })
+  assert.equal(calls[0].body.baseline_media_id, A)
+  await made.addSite({ body: { name: 'Other', location: 'Dhaka', ring: [] }, baselinePhotoId: 'baseline-17000' })
+  assert.equal(calls[1].body.baseline_media_id, null)
 })
 
 test('verifying with a task is one request; the new task is the highest id the report now has', async () => {
@@ -178,8 +200,15 @@ test("a report entered for a resident is a staff request and is not remembered a
   assert.equal(remembered.length, 0)
 })
 
-test("a resident whose photos cannot be sent yet is told so, not given the server's photo message", async () => {
-  const refusal = Object.assign(new Error('Add at least one photo of the problem.'), { code: 'photo_needed' })
-  const { made } = actions({ 'POST /public/reports': refusal })
-  await assert.rejects(made.submitReport({ category: 'waste', description: 'x', latitude: 1, longitude: 2, observedAt: '2026-12-01', reporter: {} }), /not ready yet/)
+test('the public list carries what the photo check found, when it found anything', () => {
+  const analysis = { hasWaste: true, severity: 'high', photos: [] }
+  const shaped = publicShape({
+    sites: [], mine: [],
+    reports: [
+      { id: 'RPT-1', site_id: null, category: 'waste_dumping', observed_at: '2026-12-02', stage: 'verified', latitude: 1, longitude: 2, photo_ids: [A], ai_analysis: analysis },
+      { id: 'RPT-2', site_id: null, category: 'waste_dumping', observed_at: '2026-12-02', stage: 'submitted', latitude: 1, longitude: 2, photo_ids: [], ai_analysis: null },
+    ],
+  })
+  assert.deepEqual(shaped.communityReports[0].aiAnalysis, analysis)
+  assert.equal('aiAnalysis' in shaped.communityReports[1], false)
 })

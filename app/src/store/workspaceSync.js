@@ -83,6 +83,8 @@ export function publicShape({ sites, reports, mine, own = [] }) {
         status: STATUS_OF_STAGE[stage] ?? 'pending',
         stage,
         photos: report.photo_ids.map((id) => ({ id })),
+        // What the photo check found, when there was one: Explore shows it on the report.
+        ...(report.ai_analysis ? { aiAnalysis: report.ai_analysis } : {}),
         reporter: { name: '', email: '', contact: '' },
         history: note ? [{ id: `h-${report.id}-note`, status: STATUS_OF_STAGE[stage] ?? 'pending', by: '', at, note }] : [],
       }
