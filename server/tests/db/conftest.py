@@ -120,13 +120,13 @@ class Api:
         )
         return member_id, auth_id
 
-    async def add_photo(self, *, has_waste=True, kind="report"):
+    async def add_photo(self, *, has_waste=True, kind="report", by=None):
         """A photo as the upload step leaves it: stored, scanned and not yet attached to anything. Returns its id."""
         path = f"test/{uuid4().hex}.jpg"
         media_id = await self.db.fetchval(
-            """insert into media (bucket, path, kind, mime, bytes, sha256)
-               values ('media', $1, $2, 'image/jpeg', 1000, $3) returning id""",
-            path, kind, uuid4().hex * 2,
+            """insert into media (bucket, path, kind, mime, bytes, sha256, uploaded_by)
+               values ('media', $1, $2, 'image/jpeg', 1000, $3, $4) returning id""",
+            path, kind, uuid4().hex * 2, by,
         )  # fmt: skip
         if kind == "report":
             await self.db.execute(
@@ -198,6 +198,12 @@ async def purge_test_data(connection) -> None:
     await connection.execute(
         "delete from waste_analyses where media_id in (select id from media where path like 'test/%')"
     )
+    subs = f"select id from task_submissions where task_id in ({tasks})"
+    await connection.execute(f"delete from task_submission_media where submission_id in ({subs})", like)
+    await connection.execute(f"delete from task_submissions where task_id in ({tasks})", like)
+    for table in ("task_activity", "task_comments", "task_budget_topups", "cleanup_checks", "expenses"):
+        await connection.execute(f"delete from {table} where task_id in ({tasks})", like)
+    await connection.execute(f"delete from expenses where site_id in ({sites})", like)
     await connection.execute(f"delete from tasks where id in ({tasks})", like)
     await connection.execute(f"delete from report_history where report_id in ({reports})", like)
     await connection.execute(

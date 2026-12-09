@@ -292,3 +292,89 @@ async def test_the_resident_stage_follows_the_linked_task(api):
 async def test_an_unknown_report_is_a_404(api):
     _, boss = await manager(api)
     assert (await review(api, boss, "RPT-99999", "verified")).status_code == 404
+
+
+# --- tasks from a report -----------------------------------------------------------------------------------------------
+
+
+async def assignee(api):
+    return await api.add_member("Rahim Uddin", "coordinator")
+
+
+def draft(coord_id, **changes):
+    from datetime import timedelta as days
+
+    values = {
+        "title": "Clear the north bank",
+        "assignee_id": str(coord_id),
+        "due_date": (today_in_dhaka() + days(days=7)).isoformat(),
+        "estimated_cost": 4500,
+    }
+    values.update(changes)
+    return values
+
+
+async def test_a_review_can_verify_and_assign_in_one_step(api):
+    _, boss = await manager(api)
+    coord, _ = await assignee(api)
+    site = await api.add_site()
+    report = (await submit(api, [await api.add_photo()])).json()["id"]
+    response = await api.client.post(
+        f"/api/v1/reports/{report}/review",
+        json={"status": "verified", "note": "Matches the photos", "task": draft(coord)},
+        headers=api.headers(boss),
+    )
+    body = response.json()
+    assert response.status_code == 200 and body["status"] == "verified" and body["stage"] == "action_taken"
+    assert [(t["title"], t["status"]) for t in body["tasks"]] == [("Clear the north bank", "open")]
+    task = await api.db.fetchrow(
+        "select site_id, origin, report_id, estimated_cost from tasks where report_id = $1", report
+    )
+    assert (task["site_id"], task["origin"], task["report_id"], float(task["estimated_cost"])) == (
+        site,
+        "report",
+        report,
+        4500,
+    )
+
+
+async def test_if_the_task_cannot_be_created_the_report_does_not_move(api):
+    _, boss = await manager(api)
+    off, _ = await api.add_member("Sign In Off", "coordinator", can_sign_in=False)
+    await api.add_site()
+    report = (await submit(api, [await api.add_photo()])).json()["id"]
+    response = await api.client.post(
+        f"/api/v1/reports/{report}/review",
+        json={"status": "verified", "task": draft(off)},
+        headers=api.headers(boss),
+    )
+    assert response.status_code == 422 and response.json()["error"]["code"] == "assignee_not_eligible"
+    assert await api.db.fetchval("select status from community_reports where id = $1", report) == "pending"
+    assert await api.db.fetchval("select count(*) from report_history where report_id = $1", report) == 1
+
+
+async def test_a_task_can_be_made_from_an_under_review_report_for_a_field_check(api):
+    _, boss = await manager(api)
+    coord, _ = await assignee(api)
+    site = await api.add_site()
+    body = {k: v for k, v in form([]).items() if k != "photo_ids"}
+    report = (await api.client.post("/api/v1/reports", json=body, headers=api.headers(boss))).json()["id"]
+    path = f"/api/v1/reports/{report}/tasks"
+    early = await api.client.post(path, json=draft(coord), headers=api.headers(boss))
+    assert early.status_code == 409 and early.json()["error"]["code"] == "report_not_reviewed"
+    await review(api, boss, report, "under_review")
+    made = await api.client.post(path, json=draft(coord, title="Field check of the bank"), headers=api.headers(boss))
+    assert made.status_code == 201 and made.json()["report_id"] == report and made.json()["site_id"] == site
+
+
+async def test_a_report_outside_every_lake_needs_the_task_to_name_one(api):
+    _, boss = await manager(api)
+    coord, _ = await assignee(api)
+    site = await api.add_site()
+    report = (await submit(api, [await api.add_photo()], location=NOWHERE)).json()["id"]
+    await review(api, boss, report, "under_review")
+    path = f"/api/v1/reports/{report}/tasks"
+    missing = await api.client.post(path, json=draft(coord), headers=api.headers(boss))
+    assert missing.status_code == 422 and missing.json()["error"]["code"] == "site_needed"
+    named = await api.client.post(path, json=draft(coord, site_id=site), headers=api.headers(boss))
+    assert named.status_code == 201 and named.json()["site_id"] == site
