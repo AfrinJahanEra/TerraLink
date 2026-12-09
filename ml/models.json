@@ -3,7 +3,7 @@
   "models": {
     "satellite-waste/segformer_b0": {
       "role": "Satellite waste segmentation (the one the backend uses)",
-      "licence": "Encoder starts from nvidia/mit-b0: NVIDIA SegFormer licence, non-commercial use",
+      "licence": "Encoder starts from nvidia/mit-b0: NVIDIA SegFormer licence, non-commercial use. TerraLink is used non-commercially",
       "input": "x: float32 1x11x224x224; Sentinel-2 L2A reflectance, bands B1 B2 B3 B4 B5 B6 B7 B8 B8A B11 B12; normalisation is inside the model",
       "output": "logits: 1x5x224x224; debris, floating_vegetation, oil, water, other",
       "metrics": "MARIDA+MADOS test: macro F1 0.893, debris F1 0.712; 28 ms per tile on CPU",
