@@ -65,7 +65,7 @@ make doctor
 ```
 
 Expect "Phase 0 is ready on this machine." The Phase 1 and later lines say `later`: those are Part B items, not failures.
-`make doctor PHASE=1` shows what Phase 1 will ask for (Supabase CLI and keys), and exits 1 until you have them.
+`make doctor PHASE=1` shows what Phase 1 will ask for (Supabase CLI and keys), and fails until you have them.
 
 **5. The tests** (41, including the real SegFormer and U-Net files scoring a tile):
 
