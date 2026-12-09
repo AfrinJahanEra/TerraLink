@@ -73,7 +73,7 @@ def run_checks(env, which=shutil.which, docker_up=docker_running, version=sys.ve
     checks.append(Check(f"Model weights {manifest['version']}", 0, not problems,
                         f"all present, checksums match ({folder})" if not problems
                         else f"{len(problems)} problem(s), first: {problems[0]}",
-                        "python3 ml/fetch_models.py --from-local <checkout that holds the weights>"))
+                        "python3 ml/fetch_models.py --from-folder <your models folder>"))
     try:
         config = tomllib.loads((SERVER / "supabase" / "config.toml").read_text(encoding="utf-8"))
         invite_only = config["auth"]["enable_signup"] is False

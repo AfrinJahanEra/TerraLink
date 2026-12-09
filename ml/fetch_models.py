@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Put the model weights listed in ml/models.json where the backend reads them, and check every checksum.
 
+    python3 ml/fetch_models.py --from-folder <a models folder: <model>/<file>>
     python3 ml/fetch_models.py --from-local <checkout that holds the weights>
     python3 ml/fetch_models.py --from-hf <owner/name> [--env-file <.env>]
     python3 ml/fetch_models.py --check
 
-Files go to MODEL_DIR (default server/models, which git ignores) in the same layout as the Hugging Face repo:
+--from-folder is for a plain folder of downloaded models laid out as <model>/<file>, for example models/segformer_b0/segformer_b0.onnx;
+extra models in it are ignored. Files go to MODEL_DIR (default server/models, which git ignores) in the same layout as the Hugging Face repo:
 <model folder>/<file>. A file that is already there with the right checksum is left alone, so running this twice
 is cheap. By default only the .onnx files the server runs are fetched; --all adds the training checkpoints.
 --from-hf downloads the revision named by "version" in models.json, so the server always gets the weights it was
@@ -84,6 +86,18 @@ def from_local(root):
     return provide
 
 
+def from_folder(root):
+    """A flat folder of downloaded models: <root>/<last part of the model folder>/<file>."""
+
+    def provide(folder, name, spec, target):
+        source = root / Path(folder).name / name
+        if not source.is_file():
+            raise OSError(f"not found: {source}")
+        shutil.copy2(source, target)
+
+    return provide
+
+
 def from_hf(repo, version, token):
     from huggingface_hub import hf_hub_download
 
@@ -97,6 +111,7 @@ def from_hf(repo, version, token):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--from-folder", type=Path, metavar="FOLDER", help="copy from a plain folder laid out as <model>/<file>")
     source.add_argument("--from-local", type=Path, metavar="CHECKOUT", help="copy from a checkout that holds the weights")
     source.add_argument("--from-hf", metavar="OWNER/NAME", help="download from the private Hugging Face repo")
     source.add_argument("--check", action="store_true", help="only verify what is already in the destination")
@@ -116,11 +131,13 @@ def main():
     if args.check:
         problems = check(manifest, dest, args.only, args.all)
         if problems:
-            sys.exit("\n".join(problems + [f"Not ready. Fetch with --from-local or --from-hf (destination {dest})."]))
+            sys.exit("\n".join(problems + [f"Not ready. Fetch with --from-folder, --from-local or --from-hf (destination {dest})."]))
         print(f"All wanted files in {dest} match {manifest['version']}.")
         return
 
-    if args.from_local:
+    if args.from_folder:
+        provide = from_folder(args.from_folder)
+    elif args.from_local:
         provide = from_local(args.from_local)
     else:
         token = token_from(args.env_file) if args.env_file else os.environ.get("HF_TOKEN")
