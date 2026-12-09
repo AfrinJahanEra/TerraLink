@@ -54,6 +54,13 @@ class Conflict(AppError):
     code = "conflict"
 
 
+class ServiceUnavailable(AppError):
+    """Something we depend on (the database) is down. Safe for the caller to retry shortly."""
+
+    status_code = 503
+    code = "not_ready"
+
+
 def error_body(code: str, message: str, details=None) -> dict:
     body = {"code": code, "message": message}
     if details is not None:
