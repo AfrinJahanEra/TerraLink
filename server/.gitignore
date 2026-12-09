@@ -7,6 +7,9 @@
 node/node_modules/
 node/local-data/
 
+# Model weights, fetched by ml/fetch_models.py
+models/
+
 # Python
 __pycache__/
 *.py[cod]
