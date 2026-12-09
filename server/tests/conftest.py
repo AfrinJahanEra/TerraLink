@@ -1,0 +1,9 @@
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+# ml/ holds plain scripts, not a package: make them importable for the tests.
+sys.path.insert(0, str(REPO / "ml"))
+# server/ holds the app and scripts: make `app` and `scripts` importable.
+sys.path.insert(0, str(REPO / "server"))
