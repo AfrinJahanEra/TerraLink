@@ -1,2 +1,8 @@
 # Office lock/owner files (created while a document is open)
 ~$*
+
+# Downloaded model weights (hundreds of MB): never commit them
+/models/
+
+# macOS
+.DS_Store
