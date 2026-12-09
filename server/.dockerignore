@@ -1,0 +1,15 @@
+# Keep the image small and free of secrets: only requirements.txt and app/ are copied, but this also keeps the build
+# context light.
+.env
+.env.*
+!.env.example
+models/
+node/
+tests/
+docs/
+supabase/
+scripts/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
