@@ -14,6 +14,10 @@ supabase
 # File uploads (report and evidence photos)
 python-multipart
 
+# Run the ONNX models (phone waste detector, satellite waste segmenter) and handle their arrays
+onnxruntime
+numpy
+
 # Tests
 pytest
 httpx
