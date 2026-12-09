@@ -20,3 +20,20 @@ class Member(BaseModel):
     deactivated: bool
     availability: str
     capacity: int | None
+
+
+class RosterMember(BaseModel):
+    """A team record as the Team page shows it. Sign-in and role belong to the admin's /accounts endpoints."""
+
+    id: UUID
+    name: str
+    initials: str
+    email: str
+    job_title: str
+    role: AppRole | None
+    can_sign_in: bool
+    deactivated: bool
+    has_login: bool
+    availability: Literal["available", "limited", "leave"]
+    capacity: int | None
+    open_tasks: int = 0

@@ -108,3 +108,33 @@ class TeamRepository:
             by,
             detail,
         )
+
+    async def roster(self) -> list[tuple[Member, int]]:
+        return await self.list_with_open_tasks()
+
+    async def duplicate_of(self, name: str, email: str, *, except_id: UUID | None = None) -> bool:
+        """Is this name taken by an active member, or this email by anyone? (The email index covers deactivated people too.)"""
+        return bool(
+            await self.db.fetchval(
+                """select 1 from team_members
+                   where ((lower(btrim(name)) = lower(btrim($1)) and deactivated_at is null) or email = $2)
+                     and ($3::uuid is null or id <> $3) limit 1""",
+                name,
+                email.strip().lower(),
+                except_id,
+            )  # fmt: skip
+        )
+
+    async def update_details(self, member_id: UUID, changes: dict) -> Member:
+        """Changes only the columns given (name, initials, email, job_title, availability, capacity)."""
+        sets, args = [], [member_id]
+        for column, value in changes.items():
+            args.append(value)
+            sets.append(f"{column} = ${len(args)}")
+        row = await self.db.fetchrow(
+            f"update team_members set {', '.join(sets)} where id = $1 returning {COLUMNS}", *args
+        )
+        return Member(**row)
+
+    async def set_availability(self, member_id: UUID, availability: str) -> None:
+        await self.db.execute("update team_members set availability = $2 where id = $1", member_id, availability)
