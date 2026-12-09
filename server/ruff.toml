@@ -5,3 +5,7 @@ extend-exclude = ["node", "models", ".venv"]
 [lint]
 # E/F: errors and unused code, I: import order, B: likely bugs, UP: outdated syntax
 select = ["E", "F", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# SQL strings in tests read better on one line.
+"tests/**" = ["E501"]

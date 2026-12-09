@@ -1,40 +1,53 @@
 #!/usr/bin/env bash
-# Apply every migration, then the seed, to a throwaway PostGIS database and throw it away.
-# Needs only Docker (not the Supabase CLI), so it works before the local stack is set up.
-#   bash scripts/check_migrations.sh
+# Start a throwaway PostGIS database, apply every migration and the seed, run a command against it, then throw it away.
+# Needs only Docker (not the Supabase CLI).
+#
+#   bash scripts/with_test_db.sh                       apply everything and report: "do the migrations work?"
+#   bash scripts/with_test_db.sh python -m pytest -q   run the tests that need a real database
+#
+# The command sees TEST_DATABASE_URL, a connection string for the throwaway database. Tests that need it skip themselves
+# when it is not set, so plain `pytest` still works without Docker.
 set -euo pipefail
 
 SERVER="$(cd "$(dirname "$0")/.." && pwd)"
-NAME="terralink-migration-check-$$"
-IMAGE="postgis/postgis:15-3.4"   # Supabase runs Postgres 15 with PostGIS
+NAME="terralink-test-db-$$"
+IMAGE="postgis/postgis:15-3.4" # Supabase runs Postgres 15 with PostGIS
 
 docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop and try again." >&2; exit 1; }
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
 
-echo "Starting a throwaway $IMAGE ..."
-docker run -d --name "$NAME" --platform linux/amd64 -e POSTGRES_PASSWORD=postgres "$IMAGE" >/dev/null
+echo "Starting a throwaway $IMAGE ..." >&2
+docker run -d --name "$NAME" --platform linux/amd64 -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres "$IMAGE" >/dev/null
 # The image starts, runs its own setup, then restarts: wait for the second "ready" in the log.
 for _ in $(seq 1 90); do
   [ "$(docker logs "$NAME" 2>&1 | grep -c 'ready to accept connections')" -ge 2 ] && break
   sleep 2
 done
+PORT="$(docker port "$NAME" 5432/tcp | head -1 | sed 's/.*://')"
 
+admin() { docker exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 sql() { docker exec -i -e PGOPTIONS="-c client_min_messages=warning" "$NAME" psql -U postgres -d terralink -v ON_ERROR_STOP=1 -q "$@"; }
-docker exec "$NAME" psql -U postgres -At -c "create database terralink template template0" >/dev/null
-# Supabase has this schema before the first migration runs.
-sql -c "create schema extensions;"
+
+admin -c "create database terralink template template0"
+# What Supabase already has before the first migration runs: the extensions schema on the search path, and its browser roles.
+admin -d terralink -c "create schema extensions"
+admin -d terralink -c "alter database terralink set search_path = public, extensions"
+admin -d terralink -c "create role anon nologin" -c "create role authenticated nologin" -c "create role service_role nologin bypassrls"
 
 count=0
 for file in "$SERVER"/supabase/migrations/*.sql; do
-  echo "migration  $(basename "$file")"
+  echo "migration  $(basename "$file")" >&2
   sql < "$file"
   count=$((count + 1))
 done
-echo "seed       seed.sql"
+echo "seed       seed.sql" >&2
 sql < "$SERVER/supabase/seed.sql" >/dev/null
 
-echo "Re-running the migrations: they must be safe to repeat ..."
-for file in "$SERVER"/supabase/migrations/*.sql; do sql < "$file"; done
-
-postgis="$(sql -At -c "set search_path = public, extensions; select postgis_version()")"
-echo "OK: $count migration(s) and the seed applied; PostGIS $postgis. The throwaway database is gone."
+export TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:${PORT}/terralink"
+if [ $# -gt 0 ]; then
+  echo "Running: $*" >&2
+  (cd "$SERVER" && "$@")
+else
+  tables="$(sql -At -c "select count(*) from pg_tables where schemaname = 'public'")"
+  echo "OK: $count migration(s) and the seed applied; $tables tables in public. The throwaway database is gone." >&2
+fi

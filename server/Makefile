@@ -4,12 +4,13 @@
 #   make models CHECKOUT=<folder>     or from a checkout of the training code that holds them
 #   make test                         run the backend tests
 #   make check-migrations             apply the migrations to a throwaway PostGIS database (needs only Docker)
+#   make test-db                      run the tests that need a real database, against a throwaway one
 #   make db-up / db-down / db-reset   the local Supabase stack (needs Docker and the Supabase CLI)
 
 PYTHON ?= python3
 PHASE ?= 0
 
-.PHONY: doctor models test check-migrations db-up db-down db-reset
+.PHONY: doctor models test test-db check-migrations db-up db-down db-reset
 
 doctor:
 	$(PYTHON) scripts/doctor.py --phase $(PHASE)
@@ -21,8 +22,11 @@ models:
 test:
 	$(PYTHON) -m pytest -q
 
+test-db:
+	bash scripts/with_test_db.sh $(PYTHON) -m pytest -q tests/db
+
 check-migrations:
-	bash scripts/check_migrations.sh
+	bash scripts/with_test_db.sh
 
 db-up:
 	supabase start
