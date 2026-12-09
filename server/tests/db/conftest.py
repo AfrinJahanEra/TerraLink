@@ -120,6 +120,22 @@ class Api:
         )
         return member_id, auth_id
 
+    async def add_photo(self, *, has_waste=True, kind="report"):
+        """A photo as the upload step leaves it: stored, scanned and not yet attached to anything. Returns its id."""
+        path = f"test/{uuid4().hex}.jpg"
+        media_id = await self.db.fetchval(
+            """insert into media (bucket, path, kind, mime, bytes, sha256)
+               values ('media', $1, $2, 'image/jpeg', 1000, $3) returning id""",
+            path, kind, uuid4().hex * 2,
+        )  # fmt: skip
+        if kind == "report":
+            await self.db.execute(
+                """insert into waste_analyses (media_id, model, model_version, has_waste, score)
+                   values ($1, 'test', '0', $2, $3)""",
+                media_id, has_waste, 0.9 if has_waste else 0.1,
+            )  # fmt: skip
+        return media_id
+
     async def add_site(self, slug="zz-test-lake", name="Test Lake", **extra):
         """A lake straight in the table (ids start 'zz-' so teardown finds them)."""
         await self.db.execute(
@@ -172,13 +188,22 @@ async def purge_test_data(connection) -> None:
     members = "select id from team_members where email like $1"
     sites = f"select id from sites where id like 'zz-%' or id = 'acct-test-site' or created_by in ({members})"
     tasks = f"select id from tasks where assignee_id in ({members}) or site_id in ({sites})"
+    reports = f"select id from community_reports where reporter_email like $1 or entered_by in ({members}) or site_id in ({sites})"
+    await connection.execute(
+        "delete from waste_analyses where media_id in (select id from media where path like 'test/%')"
+    )
     await connection.execute(f"delete from tasks where id in ({tasks})", like)
+    await connection.execute(f"delete from report_history where report_id in ({reports})", like)
+    await connection.execute(
+        f"delete from media where linked_table = 'community_reports' and linked_id in ({reports})", like
+    )
+    await connection.execute(f"delete from community_reports where id in ({reports})", like)
     for table in ("site_decisions", "site_budget_changes", "site_budgets"):
         await connection.execute(f"delete from {table} where site_id in ({sites})", like)
     await connection.execute(f"delete from comparisons where site_id in ({sites})", like)
     await connection.execute(f"delete from satellite_observations where site_id in ({sites})", like)
     await connection.execute(f"delete from satellite_scenes where site_id in ({sites})", like)
     await connection.execute(f"delete from sites where id in ({sites})", like)
-    await connection.execute(f"delete from media where uploaded_by in ({members})", like)
+    await connection.execute(f"delete from media where uploaded_by in ({members}) or path like 'test/%'", like)
     await connection.execute(f"delete from account_events where member_id in ({members})", like)
     await connection.execute("delete from team_members where email like $1", like)
