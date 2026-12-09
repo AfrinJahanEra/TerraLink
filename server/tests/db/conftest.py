@@ -205,6 +205,13 @@ async def purge_test_data(connection) -> None:
     for table in ("task_activity", "task_comments", "task_budget_topups", "cleanup_checks", "expenses"):
         await connection.execute(f"delete from {table} where task_id in ({tasks})", like)
     await connection.execute(f"delete from expenses where site_id in ({sites})", like)
+    meetings = f"select id from meetings where organizer_id in ({members}) or task_id in ({tasks})"
+    await connection.execute(
+        f"delete from notification_logs where meeting_id in ({meetings}) or task_id in ({tasks})", like
+    )
+    for table in ("meeting_attendees", "meeting_guests"):
+        await connection.execute(f"delete from {table} where meeting_id in ({meetings})", like)
+    await connection.execute(f"delete from meetings where id in ({meetings})", like)
     await connection.execute(f"delete from tasks where id in ({tasks})", like)
     await connection.execute(f"delete from report_history where report_id in ({reports})", like)
     await connection.execute(
