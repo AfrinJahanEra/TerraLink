@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { publicShape } from '../workspaceSync.js'
 import { accountBody, createApiActions, draftBody, expenseBody, expenseResult, memberBody, memberIdFor, planBody, reportBody, taskBody } from '../apiActions.js'
 
 const team = [
@@ -105,6 +106,7 @@ test('a report is remembered for "my reports" and returns the server id and toke
   const report = await made.submitReport({ category: 'waste', description: 'd', latitude: 1, longitude: 2, observedAt: '2026-12-01', reporter: {} })
   assert.deepEqual([report.id, report.trackingToken, report.siteId], ['RPT-12', 'tok', 'hatirjheel'])
   assert.equal(remembered.length, 1)
+  assert.deepEqual([remembered[0].id, remembered[0].token, remembered[0].category], ['RPT-12', 'tok', 'waste'])
 })
 
 test('what the server cannot do yet says so plainly', async () => {
@@ -146,4 +148,23 @@ test('a new account by invite sends no password, by password sends one', async (
   assert.equal(calls[0].body.email, 'a@b.co')
   assert.equal(calls[1].body.password, 'long-enough-1')
   assert.equal(calls[1].body.job_title, null)
+})
+
+test('a rejected report stays visible to the person who sent it', () => {
+  const own = [{ id: 'RPT-9', token: 't', category: 'waste', description: 'Rubbish by the gate', latitude: 23.7, longitude: 90.4, observedAt: '2026-12-01' }]
+  const shaped = publicShape({ sites: [], reports: [], mine: [{ id: 'RPT-9', stage: 'rejected', note: 'Not a waste problem' }], own })
+  assert.equal(shaped.communityReports.length, 1)
+  assert.deepEqual([shaped.communityReports[0].status, shaped.communityReports[0].stage, shaped.communityReports[0].history[0].note], ['rejected', 'rejected', 'Not a waste problem'])
+})
+
+test('the public lakes carry their group as a status, and a report on the list is not doubled', () => {
+  const shaped = publicShape({
+    sites: [{ id: 'a', public_group: 'attention' }, { id: 'b', public_group: 'stable' }],
+    reports: [{ id: 'RPT-1', site_id: 'a', category: 'waste', observed_at: '2026-12-02', stage: 'action_taken', latitude: 1, longitude: 2, photo_ids: ['p1'] }],
+    mine: [],
+    own: [{ id: 'RPT-1', token: 't', category: 'waste', observedAt: '2026-12-02' }],
+  })
+  assert.deepEqual(shaped.siteUpdates, { a: { status: 'needs_review' }, b: { status: 'no_change' } })
+  assert.equal(shaped.communityReports.length, 1)
+  assert.deepEqual([shaped.communityReports[0].status, shaped.communityReports[0].stage, shaped.communityReports[0].photos], ['verified', 'action_taken', [{ id: 'p1' }]])
 })

@@ -230,8 +230,15 @@ export function AppProvider({ children }) {
   const roleId = apiMode ? auth.me?.role ?? null : localRoleId
   // Reports are sent without an account, so "My reports" follows the ones sent from this browser.
   const [myReportIds, setMyReportIds] = useLocalStorage('terralink.myReports', [])
+  // What was sent from this browser, with its tracking token: that is what lets a resident without an account follow a report.
+  const [reportTokens, setReportTokens] = useLocalStorage('terralink.reportTokens', {})
+  const publicOwn = useMemo(() => Object.values(reportTokens ?? {}).filter((entry) => entry?.token), [reportTokens])
   const { workspace, dispatch, refresh, loaded: workspaceLoaded, error: workspaceError } = useWorkspace({
-    key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace, enabled: auth.status === 'ready', admin: auth.me?.role === 'admin', // the admin is given the team list, never the programme's records
+    key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace,
+    // Signed in: the person's own view (the admin is given the team list, never the programme's records). Signed out: the public one.
+    enabled: auth.status === 'ready' || auth.status === 'signedOut',
+    admin: auth.me?.role === 'admin',
+    publicOwn: auth.status === 'signedOut' ? publicOwn : null,
   })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
@@ -605,16 +612,15 @@ export function AppProvider({ children }) {
   const signOut = useCallback(() => (apiMode ? auth.signOut() : setRoleId(null)), [auth, setRoleId])
 
   // With the API each action goes to its endpoint instead of the reducer. The local versions above stay for the demo without a server.
-  const [reportTokens, setReportTokens] = useLocalStorage('terralink.reportTokens', {})
   const live = useMemo(() => {
     if (!apiMode) return null
     const actions = createApiActions({
       api,
       refresh,
       teamMembers: workspace.teamMembers,
-      rememberReport: (saved) => {
-        setMyReportIds((ids) => [...(Array.isArray(ids) ? ids : []), saved.id])
-        setReportTokens((tokens) => ({ ...tokens, [saved.id]: saved.tracking_token }))
+      rememberReport: (entry) => {
+        setMyReportIds((ids) => [...(Array.isArray(ids) ? ids : []), entry.id])
+        setReportTokens((tokens) => ({ ...tokens, [entry.id]: entry }))
       },
     })
     return {

@@ -49,7 +49,59 @@ export function adminShape(rows) {
   }
 }
 
-export function createWorkspaceSync({ api, onData, onError, path = '/workspace', shape = fromServer }) {
+const STATUS_OF_STAGE = { submitted: 'pending', under_review: 'under_review', verified: 'verified', action_taken: 'verified', resolved: 'verified', rejected: 'rejected' }
+const STATUS_OF_GROUP = { stable: 'no_change', attention: 'needs_review', neutral: 'insufficient_data' }
+
+/**
+ * What a resident without an account sees: every lake with its public group, and the reports with no name, contact or notes.
+ * The records are made to look like the workspace's, so the public pages run unchanged; `stage` is the server's word for how far
+ * a report has got, and the pages prefer it to working it out from tasks the resident cannot see.
+ */
+export function publicShape({ sites, reports, mine, own = [] }) {
+  const own_ = new Map(mine.map((item) => [item.id, item]))
+  const onList = new Set(reports.map((report) => report.id))
+  // A report this browser sent that the public list leaves out (a rejected one) is still the sender's to follow.
+  const sent = own.filter((entry) => !onList.has(entry.id)).map((entry) => ({
+    id: entry.id, site_id: entry.siteId ?? null, category: entry.category, observed_at: entry.observedAt, stage: 'submitted', latitude: entry.latitude, longitude: entry.longitude, photo_ids: [], description: entry.description,
+  }))
+  return {
+    ...EMPTY_WORKSPACE,
+    siteUpdates: Object.fromEntries(sites.map((site) => [site.id, { status: STATUS_OF_GROUP[site.public_group] ?? 'insufficient_data' }])),
+    communityReports: [...reports, ...sent].map((report) => {
+      const stage = own_.get(report.id)?.stage ?? report.stage
+      const note = own_.get(report.id)?.note
+      const at = `${String(report.observed_at).slice(0, 10)}T00:00:00+06:00`
+      return {
+        id: report.id,
+        siteId: report.site_id,
+        category: report.category,
+        description: report.description ?? '',
+        latitude: report.latitude,
+        longitude: report.longitude,
+        observedAt: at,
+        createdAt: at,
+        status: STATUS_OF_STAGE[stage] ?? 'pending',
+        stage,
+        photos: report.photo_ids.map((id) => ({ id })),
+        reporter: { name: '', email: '', contact: '' },
+        history: note ? [{ id: `h-${report.id}-note`, status: STATUS_OF_STAGE[stage] ?? 'pending', by: '', at, note }] : [],
+      }
+    }),
+  }
+}
+
+/** A resident's own report may not be on the public list (a rejected one is not); it is shown from what "mine" says. */
+export async function loadPublic(api, own) {
+  const tokens = own.map((entry) => entry.token)
+  const [sites, reports, mine] = await Promise.all([
+    api.get('/public/sites'),
+    api.get('/public/reports'),
+    tokens.length ? api.get(`/public/reports/mine?tokens=${tokens.map(encodeURIComponent).join(',')}`) : [],
+  ])
+  return { status: 200, data: { sites, reports, mine, own }, etag: null }
+}
+
+export function createWorkspaceSync({ api, onData, onError, path = '/workspace', shape = fromServer, load = null }) {
   let etag = null
   let asked = 0
   let applied = 0
@@ -60,7 +112,7 @@ export function createWorkspaceSync({ api, onData, onError, path = '/workspace',
     asked += 1
     const mine = asked
     try {
-      const result = await api.request('GET', path, { headers: etag ? { 'If-None-Match': etag } : {} })
+      const result = load ? await load() : await api.request('GET', path, { headers: etag ? { 'If-None-Match': etag } : {} })
       if (stopped) return false
       if (mine < applied) return false // a later request already showed newer data
       applied = mine

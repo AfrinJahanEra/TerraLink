@@ -140,6 +140,8 @@ def report_record(r: StaffReportOut, *, manager: bool) -> dict:
         "observedAt": iso(r.observed_at),
         "createdAt": iso(r.created_at),
         "status": r.status,
+        # How far the report has got, as the server works it out. The progress bar and "My reports" show this word.
+        "stage": r.stage,
         "photos": photos(r.photo_ids),
         # Who reported is for the manager only (BACKEND_PLAN.md §2a): a coordinator sees the report, not the person.
         "reporter": {"name": who.name or "", "email": who.email or "", "contact": who.contact or ""}

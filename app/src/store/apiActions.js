@@ -144,7 +144,8 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
 
     async submitReport(report) {
       const saved = await api.post('/public/reports', reportBody(report))
-      rememberReport(saved)
+      // The token is the sender's only way to follow the report; the rest lets it be shown even after it leaves the public list.
+      rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: report.category, description: trim(report.description), latitude: report.latitude, longitude: report.longitude, observedAt: isoDay(report.observedAt) })
       return { ...report, id: saved.id, siteId: saved.site_id ?? report.siteId ?? null, trackingToken: saved.tracking_token, status: 'pending' }
     },
 

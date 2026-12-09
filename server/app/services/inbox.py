@@ -27,6 +27,7 @@ CATEGORY_LABELS = {
     "other": "Other",
 }
 CLOSED = ("completed", "cancelled")
+DECIDED_DAYS = 7  # how long the answer to a request for extra budget stays in the coordinator's bell
 
 
 def short_date(day: date) -> str:
@@ -65,6 +66,16 @@ def build_groups(
                 InboxItem(id=f"returned:{t.id}:{t.last_return['at']}", title=t.title, detail=t.last_return["note"],
                           to=link(t), since=datetime.fromisoformat(t.last_return["at"]))
                 for t in open_tasks if t.status == "in_progress" and t.last_return
+            ]),
+            ("decided", "Money requests decided", "/tasks", [
+                InboxItem(id=f"decided:{e.id}:{e.reviewed_at.isoformat()}",
+                          title=f"{bdt(e.top_up.amount)} extra · {e.description}",
+                          detail=("Approved" if e.approval_status == "approved" else "Rejected")
+                          + (f": {e.review_note}" if e.review_note else ""),
+                          to=f"/tasks?task={e.task_id}" if e.task_id else "/tasks", since=e.reviewed_at)
+                for e in expenses
+                if e.top_up and e.approval_status in ("approved", "rejected") and e.reviewed_at
+                and e.reviewed_at.astimezone(DHAKA).date() >= today - timedelta(days=DECIDED_DAYS)
             ]),
             ("late", "Late", "/tasks", [
                 InboxItem(id=f"late:{t.id}", title=t.title, detail=f"{t.site_name} · {days_late(t)}d late", to=link(t),
@@ -124,7 +135,12 @@ class InboxService:
         inbox = InboxRepository(self.pool)
         tasks = await TasksRepository(self.pool).all(own)
         reports = [] if coordinator else await ReportsRepository(self.pool).staff_list()
-        expenses = [] if coordinator else await ExpensesRepository(self.pool).all(status="pending")
+        # The manager waits on pending requests; a coordinator hears the answers to their own.
+        expenses = (
+            await ExpensesRepository(self.pool).all(member_id=own)
+            if coordinator
+            else await ExpensesRepository(self.pool).all(status="pending")
+        )
         sites = [] if coordinator else await SitesService(self.pool).list()
         groups = build_groups(
             member, self.today or today_in_dhaka(), tasks, reports, expenses, sites, await inbox.lake_attention_since()

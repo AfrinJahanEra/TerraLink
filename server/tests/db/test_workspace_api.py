@@ -506,6 +506,40 @@ async def test_a_coordinators_bell_has_returned_late_and_due_today_work_only(api
     assert by_id["returned"]["items"][0]["id"].startswith(f"returned:{sent_back}:")
 
 
+async def test_a_coordinators_bell_shows_the_answer_to_their_money_requests_for_a_week(api):
+    t = await team(api)
+    task = await make_task(api, t, estimated_cost=1000)
+
+    async def spend(amount, reason):
+        receipt = str(await api.add_photo(kind="receipt", by=t.coord_id))
+        body = {
+            "task_id": task, "category": "labor", "amount": amount, "date": TODAY.isoformat(),
+            "description": "Boat hire", "receipt_media_id": receipt, "top_up": {"amount": 400, "reason": reason},
+        }  # fmt: skip
+        return (await post(api, t.coord, "/expenses", **body)).json()["id"]
+
+    await spend(900, "within the task budget")  # accepted on the spot: nothing to decide
+    # 100 is left, so each 300 is a request for extra money; all three are made before any is decided.
+    approved = await spend(300, "Boat hire was dearer")
+    rejected = await spend(300, "Needed a second boat")
+    waiting = await spend(300, "Still asking")
+    await post(api, t.manager, f"/expenses/{approved}/review", decision="approved", note="Fair")
+    await post(api, t.manager, f"/expenses/{rejected}/review", decision="rejected", note="Use the first boat")
+    groups = {g["id"]: g for g in (await get(api, t.coord, "/inbox")).json()["groups"]}
+    items = groups["decided"]["items"]
+    assert groups["decided"]["label"] == "Money requests decided"
+    assert sorted(i["detail"] for i in items) == ["Approved: Fair", "Rejected: Use the first boat"]
+    assert all(i["title"] == "৳400 extra · Boat hire" and i["to"] == f"/tasks?task={task}" for i in items)
+    assert waiting and all(i["id"].startswith("decided:EXP-") for i in items)
+    # A request still waiting is not in the group, and a manager's bell has no such group.
+    assert len(items) == 2
+    assert "decided" not in {g["id"] for g in (await get(api, t.manager, "/inbox")).json()["groups"]}
+    # After a week the answer leaves the bell.
+    await api.db.execute("update expenses set reviewed_at = now() - interval '9 days' where id = $1", approved)
+    items = {g["id"]: g for g in (await get(api, t.coord, "/inbox")).json()["groups"]}["decided"]["items"]
+    assert [i["detail"] for i in items] == ["Rejected: Use the first boat"]
+
+
 # --- the communication history ----------------------------------------------------------------------------------------
 
 
@@ -543,3 +577,22 @@ async def test_team_records_say_who_can_be_given_work(api):
     )
     manager = by_id[str(t.manager_id)]
     assert manager["canBeAssigned"] is False and manager["appRole"] == "manager"
+
+
+async def test_each_report_carries_the_stage_the_server_works_out(api):
+    """The progress bar and the resident's "My reports" show this word, so the two screens never disagree."""
+    t = await team(api)
+    pending = await new_report(api, t, status="pending")
+    verified = await new_report(api, t, status="verified")
+    acted = await new_report(api, t, status="verified")
+    rejected = await new_report(api, t, status="rejected")
+    response = await post(
+        api, t.manager, f"/reports/{acted}/tasks", title="Field check", assignee_id=str(t.coord_id), due_date=NEXT_WEEK
+    )
+    assert response.status_code == 201, response.text
+    body = (await get(api, t.manager, "/workspace")).json()
+    stage = {r["id"]: r["stage"] for r in body["communityReports"]}
+    assert stage[pending] == "submitted"
+    assert stage[verified] == "verified"
+    assert stage[acted] == "action_taken"
+    assert stage[rejected] == "rejected"
