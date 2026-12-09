@@ -1,0 +1,54 @@
+# Local Supabase stack for TerraLink. Start it from the server/ folder with `supabase start` (needs Docker).
+# It runs Postgres with PostGIS, Auth and Storage on the ports below and prints the keys to copy into server/.env.
+# Hosted projects are configured in the Supabase dashboard; keep that in step with the Auth and Storage settings here.
+
+project_id = "terralink"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+jwt_expiry = 3600
+# Invite-only (BACKEND_PLAN.md §1a): nobody can create an account from the browser. FastAPI creates the Auth user with
+# the service-role key when an admin turns sign-in on for a team member.
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+# Report photos, annotated copies, completion proof, receipts, satellite pictures. Private: the API hands out signed links.
+[storage.buckets.media]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
+
+# Saved progress reports (PDF) and the official guides the assistant quotes. Private as well.
+[storage.buckets.documents]
+public = false
+file_size_limit = "25MiB"
+allowed_mime_types = ["application/pdf"]
