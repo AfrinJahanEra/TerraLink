@@ -1,0 +1,45 @@
+"""Removes photos nobody attached to anything (BACKEND_PLAN.md §2a, §8).
+
+A resident's photo is uploaded and scanned before the report is sent, so a photo can be left behind when someone abandons
+the form. A day later it is deleted, file and record, so the public bucket does not fill up with unused pictures.
+The file goes first: a record is only deleted once its file is gone, so a failure never leaves an orphaned file."""
+
+from collections.abc import Awaitable, Callable
+from datetime import timedelta
+
+# Only photos people upload. Satellite images, PDFs, guides and baselines are made by us and are never "unattached".
+USER_UPLOADS = ("report", "completion", "receipt")
+KEEP_FOR = timedelta(hours=24)
+
+RemoveFiles = Callable[[str, list[str]], Awaitable[list[str]]]
+"""(bucket, paths) -> the paths that were removed. Anything not returned is kept and tried again tomorrow."""
+
+
+async def purge_unattached(db, remove_files: RemoveFiles, *, keep_for: timedelta = KEEP_FOR) -> dict:
+    """`db` is a Pool or a Connection. Returns how many photos were found and removed."""
+    rows = await db.fetch(
+        """select m.id, m.bucket, m.path from media m
+           where m.attached_at is null and m.kind = any($1) and m.created_at < now() - $2::interval
+           order by m.created_at""",
+        list(USER_UPLOADS),
+        keep_for,
+    )
+    removed = 0
+    for bucket in sorted({row["bucket"] for row in rows}):
+        wanted = {row["path"]: row["id"] for row in rows if row["bucket"] == bucket}
+        gone = await remove_files(bucket, list(wanted))
+        ids = [wanted[path] for path in gone if path in wanted]
+        if not ids:
+            continue
+        # The scan result and its annotated copy go with the photo (the annotated copy is a media row of its own).
+        annotated = [
+            r["annotated_media_id"]
+            for r in await db.fetch(
+                "select annotated_media_id from waste_analyses where media_id = any($1) and annotated_media_id is not null",
+                ids,
+            )
+        ]
+        await db.execute("delete from waste_analyses where media_id = any($1)", ids)
+        await db.execute("delete from media where id = any($1)", ids + annotated)
+        removed += len(ids)
+    return {"found": len(rows), "removed": removed}

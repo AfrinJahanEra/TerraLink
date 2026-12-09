@@ -10,8 +10,10 @@ import signal
 from collections.abc import Awaitable, Callable
 
 from app.core.config import Settings, get_settings
+from app.core.errors import ServiceUnavailable
 from app.db.pool import create_pool
 from app.repositories.jobs import Job, JobsRepository
+from app.services.media_cleanup import purge_unattached
 
 log = logging.getLogger("terralink.worker")
 
@@ -27,6 +29,20 @@ async def ping(job: Job) -> dict:
 
 
 HANDLERS: dict[str, Handler] = {"ping": ping}
+
+
+def pool_handlers(pool) -> dict[str, Handler]:
+    """Handlers that need the database. The host's cron (or pg_cron) inserts these jobs; see docs/PHASE_2.md."""
+
+    async def purge_unattached_media(job: Job) -> dict:
+        async def remove_files(bucket: str, paths: list[str]) -> list[str]:
+            # The Storage client arrives with the photo upload endpoints (Phase 3). Until then no photo can exist, so
+            # there is nothing to remove; if one somehow does, fail loudly rather than orphan a file.
+            raise ServiceUnavailable("File storage is not connected yet, so unattached photos cannot be removed.")
+
+        return await purge_unattached(pool, remove_files)
+
+    return {"purge_unattached_media": purge_unattached_media}
 
 
 def backoff_seconds(attempts: int) -> float:
@@ -83,9 +99,10 @@ async def main(settings: Settings | None = None) -> None:
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(signum, stop.set)  # `docker stop` sends SIGTERM: finish the current job, then exit
-    log.info("worker started; handling: %s", ", ".join(sorted(HANDLERS)))
+    handlers = {**HANDLERS, **pool_handlers(pool)}
+    log.info("worker started; handling: %s", ", ".join(sorted(handlers)))
     try:
-        await run_forever(pool, stop)
+        await run_forever(pool, stop, handlers)
     finally:
         await pool.close()
         log.info("worker stopped")
