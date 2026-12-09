@@ -92,7 +92,17 @@ class SitesRepository:
         await self.db.execute("insert into site_budgets (site_id) values ($1) on conflict do nothing", site_id)
         return float(await self.db.fetchval("select planned from site_budgets where site_id = $1 for update", site_id))
 
-    async def set_planned(self, site_id: str, planned: float, by: UUID, reason: str | None, before: float) -> None:
+    async def set_planned(
+        self,
+        site_id: str,
+        planned: float,
+        by: UUID,
+        reason: str | None,
+        before: float,
+        *,
+        kind: str = "plan_edit",
+        expense_id: str | None = None,
+    ) -> None:
         await self.db.execute(
             "update site_budgets set planned = $2, updated_by = $3, updated_at = now() where site_id = $1",
             site_id,
@@ -100,9 +110,9 @@ class SitesRepository:
             by,
         )
         await self.db.execute(
-            """insert into site_budget_changes (site_id, kind, amount_before, amount_after, reason, by_member_id)
-               values ($1, 'plan_edit', $2, $3, $4, $5)""",
-            site_id, before, planned, reason, by,
+            """insert into site_budget_changes (site_id, kind, amount_before, amount_after, reason, by_member_id, expense_id)
+               values ($1, $6, $2, $3, $4, $5, $7)""",
+            site_id, before, planned, reason, by, kind, expense_id,
         )  # fmt: skip
 
     async def budget_row(self, site_id: str):
