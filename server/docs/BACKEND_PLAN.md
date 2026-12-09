@@ -86,13 +86,14 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 
 | | Admin | Project Manager | Field Coordinator |
 |---|:---:|:---:|:---:|
-| Add or remove team members, turn sign-in on or off, set their role | Yes | No | No |
+| Add a team member, or edit their details (§2b) | Yes | Yes | No |
+| Turn sign-in on or off, set the sign-in role, deactivate | Yes | No | No |
 | Set or reset a member's password, resend an invite | Yes | No | No |
 | Edit availability and max open tasks (workload) | Yes | Yes | No |
 | Programme work (reports, sites, tasks, budget) | No | Yes | Own tasks |
 
 - New permission `accounts.manage`, granted to admin only.
-- `team.view` and `team.manage` (workload fields) go to admin and manager.
+- `team.view` and `team.manage` (adding members and editing their details, §2b) go to admin and manager. A member the manager adds starts with sign-in **off**; the admin turns it on.
 - Admin lands on the Team page.
 - The system refuses to deactivate or demote the last active admin.
 - An admin who also has to run the programme gets a second account with the manager role. This keeps "who approved what" in the audit trail tied to one role per account.
@@ -100,7 +101,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 **How it works with Supabase Auth.**
 
 - **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml` locally, and turn sign-ups off in the hosted project. Nobody can create an Auth user from the browser.
-- **Adding a member.** The admin adds an email on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
+- **Giving a member sign-in.** The manager or the admin adds the person (§2b); the admin then turns sign-in on for them on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
 - **A request gate on every authenticated call.** FastAPI verifies the JWT, then loads the `team_members` row by `auth_user_id`. No row, sign-in off, or deactivated → **403**. A valid Supabase session alone is never enough.
 - **Deactivating a member.** The row is flagged, the Auth user is banned through the admin API, and the member's tasks stay attached to their id for history. A coordinator with open tasks can't be deactivated, or have sign-in turned off, until the manager reassigns those tasks (§2a). Only the assignee can move a task, so otherwise it would be stuck.
 - **Bulk entry.** A CSV import of team emails is the same call in a loop (phase P8).
@@ -133,7 +134,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 |---|---|
 | `team_members` | id, auth_user_id (nullable), name, initials, email (unique, lower-cased), job_title (Project Manager, Field Coordinator, Office Operator, …), app_role (`admin` \| `manager` \| `coordinator` \| null), can_sign_in, deactivated_at, added_by, availability, capacity. Sign-in is allowed only when this row permits it (§1a). |
 | `account_events` | append-only: member_id, action (added, sign_in_enabled, sign_in_disabled, role_changed, password_reset, invite_sent, deactivated), by, at |
-| `sites` | id slug, name, location, osm_ref, area_ha, boundary `geometry(Polygon,4326)`, center, bbox, image_box, base_status, review_note, boundary_source, boundary_verified, is_custom, baseline_photo_id, created_by |
+| `sites` | id slug, name (unique, case-insensitive), name_bn, location, type (`lake` \| `pond` \| `canal` \| `river` \| `wetland`), authority, osm_ref, area_ha, boundary `geometry(Polygon,4326)`, center, bbox, image_box, base_status, review_note, boundary_source, boundary_verified, is_custom, baseline_media_id, created_by, created_at |
 | `site_budgets`, `site_budget_changes` | planned amount, plus a history of edits and of money added when a request is approved (`lakeBudgetAdded`) |
 | `site_decisions` | append-only: site_id, status (`needs_review` \| `confirmed` \| `inconclusive` only, the three the decision panel offers), reason, decided_by, decided_at, comparison_id (the latest saved comparison at the time, so a newer one can supersede it; §2a). The current decision is the latest row (today the app keeps only the latest). |
 | `community_reports` | id, site_id (nullable: location-based reports; set by the server from the pin, §2a), category, description, location `geography(Point)`, observed_at (date, Dhaka), status, reporter_name / contact / email (shown only to the manager), submitted_via (`web` \| `staff`), entered_by (staff member, null for `web`), has_photo_evidence, tracking_token_hash, is_sample |
@@ -141,9 +142,9 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 | `media` | id, bucket, path, kind (report, annotated, completion, receipt, baseline, sat_rgb, sat_mask, pdf), mime, bytes, sha256, width, height, exif_lat/lon, uploaded_by, linked record, attached_at. A resident's photos are uploaded and scanned **before** the report exists, so they start unattached; a daily job deletes unattached public uploads older than 24 h. |
 | `waste_analyses` | media_id, model, model_version, has_waste, score, detections jsonb (label, confidence, box), coverage, severity, types, summary, recommendation, annotated_media_id |
 | `tasks` | id, title, description, site_id, report_id, origin (report, site_review, satellite_waste, manual), satellite_detection_id (nullable), assignee_id, assigned_by_id, assigned_at, due_date, priority, estimated_cost, status, blocked_reason, cancel_reason, notify_email, notify_calendar, resolution jsonb, last_return jsonb, completed_at |
-| `task_activity`, `task_comments`, `task_submissions` (+ media), `task_budget_topups`, `cleanup_checks` | an append-only audit trail of every workflow event |
+| `task_activity`, `task_comments`, `task_submissions` (round number, summary, completed_on, follow_up, expenses_status, location, AI pre-check per photo, + 1–3 media; one row per round, never overwritten), `task_budget_topups`, `cleanup_checks` | an append-only audit trail of every workflow event |
 | `expenses` | id, task_id (nullable), site_id, category, amount `numeric(12,2)` in BDT, date, description, receipt_media_id, receipt_note, approval_status, auto_approved, topup_amount, topup_reason, reviewed_by, reviewed_at, review_note, lake_budget_added, created_by |
-| `meetings`, `meeting_attendees`, `meeting_guests` | type, date, start, duration, site_id, task_id, meet_url, calendar_url, status |
+| `meetings`, `meeting_attendees`, `meeting_guests` | id MTG-###, title, agenda, date, start_time (Dhaka), duration_minutes, site_id, task_id, organizer_id, meet_url, calendar_url, google_event_id, status. Attendees are team members (by id); guests are any other email addresses. Each email sent is a `notification_logs` row. |
 | `notification_logs` | channel (email, calendar, meet, discord), status (sent, failed), reason, related task / meeting / report, recipients, subject. This is the "communication history". |
 | `user_inbox_state` | member_id, last_opened_at. Drives the unread number on the notification bell. |
 | `satellite_scenes`, `satellite_observations` | one row per site + scene: all fields of the `observe()` result, plus `dw_water_area_m2` (null until phase 5b), rgb/mask media ids, and `waste_summary` jsonb (share of usable lake pixels per class, model version; null until scanned) |
@@ -195,8 +196,8 @@ These come from the user flow ([`docs/userflow.md`](../../docs/userflow.md)) and
 | (new) | `open` | Manager | The assignee is eligible (below). The estimate becomes the task budget. |
 | `open`, `blocked` | `in_progress` | The assigned coordinator | n/a |
 | `in_progress` | `blocked` | The assigned coordinator | Reason ≥ 5 characters. |
-| `in_progress` | `awaiting_verification` | The assigned coordinator | At least one after-photo and a summary. |
-| `awaiting_verification` | `in_progress` | Manager | Return note required; stored as `last_return`. |
+| `in_progress` | `awaiting_verification` | The assigned coordinator | **Photo proof is required**: 1–3 after-photos (JPG, PNG or WebP, ≤ 10 MB), all uploaded and stored before the submission is accepted. None may still show waste in the AI pre-check (§4a cleanup check). Plus a summary of ≥ 10 characters and a completion date up to today (Dhaka). Every resubmission needs its **own new photos**; earlier rounds stay on record. |
+| `awaiting_verification` | `in_progress` | Manager | **Reject with a reason** (≥ 5 characters), stored as `last_return` and emailed to the coordinator. The coordinator fixes it and submits new proof. The loop repeats, with no limit on rounds, **until the manager approves**. |
 | `awaiting_verification` | `completed` | Manager | Outcome `resolved`, `partial` or `not_resolved`. Refused if the reviewer submitted the latest proof. |
 | `open`, `in_progress`, `blocked` | `cancelled` | Manager | Reason ≥ 5 characters. |
 | `cancelled` | `open` | Manager | Reopen. |
@@ -241,6 +242,54 @@ A finding never changes a lake's status or a report by itself.
 
 ---
 
+## 2b. Adding team members, sites and meetings (as the frontend does it)
+
+The backend takes the same fields and applies the same checks as the dialogs in the app, so moving to the API changes nothing for the person using them. The browser keeps its checks for quick feedback; the server repeats them and is the one that decides.
+
+**Team member** (`TeamPage.jsx` → `MemberModal.jsx`), by the manager or the admin:
+
+| Field | Rule |
+|---|---|
+| Name | Required. Initials are worked out by the server (first letters of the first two words), as the dialog does. |
+| Job title | One of Project Manager, Field Coordinator, Office Operator, GIS Analyst, Finance Officer. Only a Field Coordinator can be given tasks. |
+| Email | Required, valid, unique among active members (stored lower-case). It is the address for task emails and meeting links, and the one the person signs in with. |
+| Availability | `available`, `limited` or `leave`. |
+| Max open tasks | 1–20, for field coordinators only (default 4). |
+
+- The server gives the id (not `member-${Date.now()}`), records `added_by`, and starts the member with **sign-in off**. Turning it on is the admin's step (§1a); the admin's bell shows "New members without sign-in".
+- A field coordinator can be given tasks only once sign-in is on (§2a, eligible assignee). The task dialog says so instead of hiding them.
+- Editing works the same way. A name change shows everywhere at once, because tasks point to the member's id, not their name.
+
+**Water body** (`SitesRegisterPage` → `SiteFormModal.jsx` + `OutlineDrawer.jsx`), by the manager (`sites.add`):
+
+1. **In the browser, unchanged:** the manager finds the place (OpenStreetMap search, pasted coordinates or their own location), then clicks around the water edge on the aerial map.
+2. **The request** (`POST /sites`): the outline as a list of `[lat, lon]` points, name, Bangla name (optional), location, type, responsible authority, starting status (optional), review note (optional), planned budget (optional), baseline photo (optional, uploaded first through `/media`).
+3. **The server checks**, with the dialog's messages:
+   - name ≥ 2 characters and not already in the register (case-insensitive);
+   - location ≥ 2 characters;
+   - at least 3 points, a valid polygon (shapely `make_valid`; a self-crossing outline is refused with "The outline crosses itself; redraw it"), and an area of at least 0.01 ha;
+   - planned budget not negative, and kept only if the person also has `budget.edit`;
+   - baseline photo: JPG, PNG or WebP, ≤ 10 MB.
+4. **The server works out:**
+   - the id slug from the name (lower-case, non-letters to `-`, then `-2`, `-3` … if taken), as `addSite` does;
+   - area (PostGIS `ST_Area` on geography, which is the figure of record; the browser's estimate is only a preview), centre and bounding box;
+   - starting status, if none was chosen: `insufficient_data` under 1 ha (`SATELLITE_MIN_HA`), otherwise `needs_review`. The choices are those of `STARTING_STATUSES`;
+   - the default review note for a lake under 1 ha ("needs field evidence instead of a satellite comparison");
+   - `boundary_source` "Drawn in TerraLink by <name>", `boundary_verified = false`, `is_custom = true`, `created_by`, `created_at`.
+5. **In one transaction:** the site row, its budget row (if a budget was given) and the baseline photo link. The new lake then shows on the register, the public map and the satellite comparison at once.
+
+**Meeting** (`MeetingModal.jsx`), by the manager (`schedule.manage`). The manager picks team members (and may add other email addresses), sets the title, date, start time, length and agenda, then clicks **Send**:
+
+1. **The Meet link is made in the browser** with the manager's own Google sign-in (Google Identity Services, `calendar.events` scope). The browser creates a Calendar event with a Meet link (`conferenceData.createRequest`, `sendUpdates=all`), so Google also puts the meeting in each person's calendar.
+2. **The browser posts the result** to `POST /meetings`: the form, the people picked, `meet_url`, `calendar_url` and `google_event_id`.
+3. **The server checks** that there is at least one person, a title, a date and time not in the past (Dhaka), and a length of 15, 30, 45, 60, 90 or 120 minutes (the dialog's choices). It stores the meeting (MTG-###), the team members as attendees and any other addresses as guests.
+4. **The server sends the link:** a TerraLink email with the Meet link, time, agenda and any linked task or lake to **every person picked**, after the save commits. Each email is logged, sent or failed, in the communication history; a failure is shown to the manager and can be resent with `POST /meetings/{id}/resend`.
+5. Picked team members see the meeting in the app (a coordinator under their task's "Next meeting").
+
+If Google refuses, nothing is saved and the manager sees why. If Google worked but the save fails, the browser retries the save with the same `google_event_id`, so there is never a second Meet link.
+
+---
+
 ## 3. API surface (`/api/v1`). Each item maps to an existing `AppProvider.jsx` function
 
 | Group | Endpoints | Permission (from `access.js`) |
@@ -249,12 +298,12 @@ A finding never changes a lake's status or a report by itself.
 | Accounts | `GET /admin/accounts`, `POST /admin/accounts` (email, name, role; temporary password or invite link), `PATCH /admin/accounts/{id}` (role, sign-in on/off, deactivate; **409** with the list of open tasks if the person still has any, §2a), `POST /admin/accounts/{id}/password` (set or reset), `POST /admin/accounts/{id}/invite` (resend) | `accounts.manage` (admin) |
 | Snapshot (migration bridge) | `GET /workspace`: role-scoped records in the exact shape `parseWorkspace` expects. This is the `scope` logic from AppProvider, run on the server. Returns a `rev` / ETag for cheap polling. | signed in |
 | Public | `GET /public/sites` (outline, public status group), `GET /public/reports` (reporter data removed), `GET /public/reports/{id}`, `POST /public/reports/photos` (upload + waste scan, returns the analysis; the photo stays unattached until submit), `POST /public/reports` (rejected unless at least one stored photo has `has_waste`; returns the ID and a tracking token), `GET /public/reports/mine?tokens=` (stage and the reviewer's latest note, for the token holder only) | none; rate limit and Turnstile |
-| Sites | `GET /sites`, `GET /sites/{id}`, `POST /sites` (drawn outline, validated with shapely), `POST /sites/{id}/decisions`, `PUT /sites/{id}/budget` | `sites.view`, `sites.add`, `sites.decide`, `budget.edit` |
+| Sites | `GET /sites`, `GET /sites/{id}`, `POST /sites` (drawn outline and the dialog's fields; checks and derived values in §2b), `POST /sites/{id}/decisions`, `PUT /sites/{id}/budget` | `sites.view`, `sites.add`, `sites.decide`, `budget.edit` |
 | Community review | `GET /reports` (pending and under review first), `POST /reports` (staff entry for a resident without a smartphone: `submitted_via = 'staff'`, photo optional), `POST /reports/{id}/review` (under_review, verified, rejected or reopen, plus a note; may carry a task to create in the same transaction), `POST /reports/{id}/tasks` | `community.view`, `community.enter` (new, manager), `community.review`, `tasks.create` |
 | Tasks | `GET /tasks` (a coordinator sees own only), `POST /tasks` (assignee must be eligible, §2a), `PATCH /tasks/{id}/plan`, `POST /tasks/{id}/status`, `POST /tasks/{id}/submissions`, `POST /tasks/{id}/review`, `POST /tasks/{id}/comments`, `POST /tasks/{id}/budget`, `POST /tasks/{id}/reminder`, `POST /tasks/{id}/cleanup-check` | rules from `setTaskStatus`, `submitCompletion`, `reviewCompletion` (no self-review; coordinator acts on own tasks only) |
 | Expenses / budget | `GET /expenses`, `POST /expenses` (auto-approve within the task budget, otherwise a top-up request), `POST /expenses/{id}/review` (raises the lake budget when needed), `GET /budget/summary` | `expenses.add`, `expenses.approve`, `budget.view` |
-| Team | `GET /team`, `PATCH /team/{id}` (availability and max open tasks only; adding people and sign-in go through Accounts) | `team.view`, `team.manage` (admin, manager) |
-| Meetings | `GET /meetings`, `POST /meetings` (stores the Meet link the browser created; see §5) | `schedule.manage` |
+| Team | `GET /team`, `POST /team` (add a member, sign-in off; §2b), `PATCH /team/{id}` (name, job title, email, availability, max open tasks). Sign-in itself goes through Accounts. | `team.view`, `team.manage` (admin, manager) |
+| Meetings | `GET /meetings` (a coordinator sees the ones they are in), `POST /meetings` (stores the meeting with the Meet link the browser created, then **emails the link to everyone picked**; §2b), `POST /meetings/{id}/resend` (failed emails only) | `schedule.manage` |
 | Media | `POST /media/upload-url` (signed upload), `GET /media/{id}` (signed download, access-checked) | depends on the linked record. A coordinator may also fetch the photos of the report used as a task's "before" picture (`beforeReportFor`), even when the task isn't linked to it. |
 | Satellite | `POST /satellite/observations` (enqueue a job, or return the cached row), `GET /satellite/jobs/{id}`, `POST /satellite/comparisons` (save), `GET /sites/{id}/comparisons`, `GET /sites/{id}/satellite-waste` (findings and the latest summary; oil hidden unless asked for), `POST /satellite-waste/{id}/review` (confirm or dismiss, with a note), a task from a finding through `POST /tasks` with `satellite_detection_id` | `measurement.run`, `measurement.save`, `satellite_waste.review` (new, manager), `tasks.create` |
 | Reports | `POST /reports/progress` (snapshot data), `POST /saved-reports`, `POST /saved-reports/{id}/send` | `reports.view`, `reports.share` |
@@ -269,6 +318,7 @@ A finding never changes a lake's status or a report by itself.
 - **new:** "sent back for more work" email to the coordinator, with the manager's note (today only the bell shows it, and a coordinator in the field may not open the app);
 - **new:** money request approved or rejected, to the coordinator who asked (bell, plus email);
 - budget-overrun email to every active manager, the first time spending crosses the plan (§2a);
+- meeting link, to every person picked for a meeting (§2b);
 - reminder, sent by the manager; an optional daily job for tasks due tomorrow or overdue, off by default;
 - report email with the PDF attached;
 - Discord update.
@@ -397,7 +447,7 @@ The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0
 | Integration | Plan |
 |---|---|
 | Email | Port `server/node/src/email/emailService.js` (Nodemailer, iCal invite) to `integrations/email.py` with aiosmtplib. Templates from `store/automation/taskEmails.js` and `emailLayout.js` become Jinja templates. Retire the EmailJS fallback once the backend is live. |
-| Google Calendar / Meet | **Keep it in the browser** for now: the manager's own Google OAuth token creates the event, and the backend stores the meeting and the log. A server-side version needs stored refresh tokens and Google verification of the `calendar.events` scope; that comes later. |
+| Google Calendar / Meet | **The link is made in the browser** for now: the manager's own Google OAuth token creates the event and its Meet link. **The backend stores the meeting and sends the link** to every person picked (§2b), replacing the EmailJS email the browser sends today. A server-side version needs stored refresh tokens and Google verification of the `calendar.events` scope; that comes later. |
 | Discord bot | Today it reads `workspace.json` from disk (`discordBot.js:52,185`). Point it at `GET /workspace` with a service token and trigger it from backend events. Keep the Node bot. |
 | PDF | Stays client-side (jsPDF). The server stores uploaded PDFs for `saved_reports` and report emails. |
 
@@ -492,6 +542,10 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
   - deactivating a coordinator with open tasks is refused and lists them;
   - a newer reliable decrease after a decision puts the lake back to Needs review;
   - two simultaneous approvals over a lake's budget send one warning;
+  - a proof submission without photos, with a photo still showing waste, or reusing the previous round's photos is refused; reject → resubmit → reject → resubmit → approve leaves every round on record;
+  - `POST /sites` gives the same id, status and area (within 1%) as the dialog for the same outline, and refuses a duplicate name, a self-crossing outline and an outline under 0.01 ha;
+  - a member added by the manager has sign-in off and can't be given a task until the admin turns it on;
+  - `POST /meetings` emails the link to every person picked and logs each one; posting the same `google_event_id` twice stores one meeting;
   - "observed today" is accepted at 00:30 Dhaka time, when it is still the previous day in UTC, and a UTC-based check would call it a future date.
 - **End-to-end:** walk the example week in [`docs/userflow.md`](../../docs/userflow.md) §10 against the deployed backend with three browsers: a resident who never signs in, the manager and a coordinator. Confirm all three see the same data without the Node server, and that each email in the flow arrives. Then confirm:
   - a non-waste photo cannot be submitted;

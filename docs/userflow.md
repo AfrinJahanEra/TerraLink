@@ -40,7 +40,7 @@ flowchart LR
   C1 --> C3["Coordinator<br/>submits photos + summary<br/>(Awaiting verification)"]
   C3 --> S2["System emails<br/>manager"]
   S2 --> M4{"Manager<br/>reviews"}
-  M4 -- "Return + note" --> C1
+  M4 -- "Reject + reason<br/>(until approved)" --> C1
   M4 -- "Approve + outcome" --> D["Task Completed"]
   D -- "outcome = Resolved" --> R2["Report shows<br/>Action taken / resolved<br/>to the resident"]
 ```
@@ -53,7 +53,11 @@ flowchart LR
   M6 --> S3["System<br/>updates lake status"]
   S3 --> M7["Manager<br/>records decision"]
   M7 --> M8["Manager<br/>creates review task"]
-  M8 --> C1b["Same task loop as above<br/>(coordinator → manager)"]
+  M8 --> C1b["Coordinator<br/>checks the lake on site"]
+  C1b --> C2b["Coordinator<br/>submits photo proof<br/>(all after-photos)"]
+  C2b --> M10b{"Manager<br/>reviews the proof"}
+  M10b -- "Reject + reason" --> C1b
+  M10b -- "Approve" --> D2["Task Completed"]
 ```
 
 A third chain **(planned)** starts from the **satellite waste model**, which looks at every new satellite image by itself:
@@ -63,7 +67,11 @@ flowchart LR
   S4["System<br/>scans each new<br/>satellite image"] --> M9a{"Manager<br/>checks the finding"}
   M9a -- "Dismiss + note" --> X2["Nothing else happens"]
   M9a -- "Confirm" --> M9b["Manager<br/>creates a task from it"]
-  M9b --> C1c["Same task loop as above<br/>(coordinator → manager)"]
+  M9b --> C1c["Coordinator<br/>checks the spot on site"]
+  C1c --> C2c["Coordinator<br/>submits photo proof<br/>(all after-photos)"]
+  C2c --> M10c{"Manager<br/>reviews the proof"}
+  M10c -- "Reject + reason" --> C1c
+  M10c -- "Approve" --> D3["Task Completed"]
 ```
 
 ---
@@ -75,7 +83,7 @@ Setup happens once and is then adjusted from time to time. Everything here is **
 | # | Who | Step | Needed before |
 |---|---|---|---|
 | S1 | Admin **(planned)** | Sign in with the seeded account. Add each staff email to the team, set their role (manager or coordinator), turn sign-in on, and send an invite or set a password. | Anyone else signing in. |
-| S2 | Manager | **Team → Add member.** Add field coordinators with their email, job title, availability and task capacity. | Assigning tasks: a task can only go to a field coordinator. |
+| S2 | Manager | **Team → Add member.** Name, job title, email, availability and (for field coordinators) max open tasks. **(planned)** They start with sign-in off until the admin turns it on. | Assigning tasks: a task can only go to a field coordinator. |
 | S3 | Manager | **Budget → set each lake's budget.** | Budget tracking and overspend warnings for that lake. |
 | S4 | Manager | **Sites → Add water body** *(optional)*. Draw the outline on the map and give a name and an optional starting budget. | Reports and satellite runs for that new lake. |
 
@@ -122,7 +130,7 @@ The manager lands on **Community reports**, because that is where new work arriv
 | M7 | A coordinator expense **over the task budget** (C5) | **Budget → Requests:** approve or reject the request. | If approved, the expense counts, the task budget rises by the extra asked for, and the lake budget rises too if it can't cover it. Rejected: the expense doesn't count. |
 | M8 | Approved spending passes a lake's budget | n/a | The **system emails the manager** a budget-overrun warning, once, the first time it happens. |
 | M9 | Coordinator submits proof (C7) | **Open the task** (the banner says one is waiting). Compare the **before** photo (from the report) with the **after** photos. Optionally run the **AI cleanup check**, which suggests an outcome. | n/a |
-| M10 | M9 | **Approve and complete** with an outcome (*Resolved*, *Partly resolved* or *Not resolved*) and a note, **or Return for more work** with a note (required). | Approve: task **Completed** and closed (no more expenses). If the outcome is *Resolved*, the linked report counts as resolved. Return: task goes back to **In progress** with the note. Blocked if the manager submitted the work themselves. |
+| M10 | M9 | **Approve and complete** with an outcome (*Resolved*, *Partly resolved* or *Not resolved*) and a note, **or Reject** it with a reason (required, at least 5 characters). A rejected task goes back to the coordinator, and the loop repeats until the manager approves. | Approve: task **Completed** and closed (no more expenses). If the outcome is *Resolved*, the linked report counts as resolved. Reject: task goes back to **In progress** with the reason. Blocked if the manager submitted the work themselves. |
 
 ### 5b. Independent steps (any time, in any order)
 
@@ -137,7 +145,7 @@ The manager lands on **Community reports**, because that is where new work arriv
 | **Record an expense** | The manager's own expense is always accepted. |
 | **Set or edit a lake budget** | Lowering it below what has been spent triggers the overrun email. |
 | **Add or edit team members** | Changing a name updates their tasks. |
-| **Schedule a meeting** (Google Calendar + Meet) with team members or any email address, optionally about a task or lake | The manager's own Google sign-in creates the event. Guests get Google's invitation plus a TerraLink email. |
+| **Schedule a meeting:** pick team members (and any other email address), set the title, date, time, length and agenda, then press **Send** | The manager's own Google sign-in creates the event and its **Google Meet link**. Everyone picked gets the link by email and in their Google Calendar. **(planned)** The backend sends these emails and logs each one. |
 | **Reports:** generate the progress report (satellite images, community reports, tasks, costs against plan, limits, sources), **download the PDF**, **send it** by email | Records whatever exists at that moment. |
 | **Ask the Copilot** (Bangla or English) about lakes, reports, tasks and costs | Answers come with source chips. |
 | **Reset sample data** | Demo only. |
@@ -157,8 +165,8 @@ The coordinator lands on **My tasks**. They see only tasks given to them. Their 
 | C4 | Task is *In progress* | **Mark blocked**, with a reason of at least 5 characters, and later **Resume**. | **Blocked**, then back to **In progress**. The manager sees the reason. |
 | C5 | Task is not closed | **Add expense** (amount, category, date, receipt). | **Within the budget left:** accepted at once and counted. **Over it:** the coordinator must ask for extra money (at least the shortfall, with a reason), and the expense waits for the manager (M7). |
 | C6 | Any time on own task | **Add a comment or inspection note.** | n/a |
-| C7 | Task is *In progress* | **Submit completion evidence:** after-photos and a summary. | **Awaiting verification**. The **system emails the manager**. The coordinator can't close the task. |
-| C8 | Manager returns it (M10) | Read the manager's note (on the bell; **(planned)** also by email), do the extra work, then **submit again** (C7). | Back to **Awaiting verification**. |
+| C7 | Task is *In progress* | **Submit photo proof:** all the after-photos (1–3, each must upload; a photo where the AI still sees waste can't be sent), a summary of at least 10 characters and the day the work was done. Each resubmission needs new photos. | **Awaiting verification**. The **system emails the manager**. The coordinator can't close the task. |
+| C8 | Manager rejects it (M10) | Read the manager's reason (on the bell; **(planned)** also by email), do the extra work, then **submit again** (C7). | Back to **Awaiting verification**. |
 | C9 | Manager approves (M10) | n/a | Task **Completed**. No more expenses can be added. |
 | C10 | Any time | **Ask the Copilot** about their tasks. | It won't give budget figures. |
 
@@ -183,7 +191,7 @@ The coordinator lands on **My tasks**. They see only tasks given to them. Their 
 | A task is assigned or reassigned | Assignment email with a calendar invite and directions | Coordinator |
 | A coordinator submits proof | Completion notice | Manager |
 | Approved spending first passes a lake's budget | Overspend warning | Manager |
-| Manager returns work **(planned)** | Email with the manager's note | Coordinator |
+| Manager rejects work **(planned)** | Email with the manager's reason | Coordinator |
 | Manager decides a money request **(planned)** | Bell notice and email | Coordinator who asked |
 | An expense within the task budget | Accepted at once, no approval needed | n/a |
 | A comparison is saved | Lake status recomputed | Everyone who views the lake |
@@ -229,7 +237,7 @@ stateDiagram-v2
   InProgress --> Blocked: coordinator (reason)
   Blocked --> InProgress: coordinator resumes
   InProgress --> AwaitingVerification: coordinator submits proof
-  AwaitingVerification --> InProgress: manager returns (note)
+  AwaitingVerification --> InProgress: manager rejects (reason), until approved
   AwaitingVerification --> Completed: manager approves (outcome)
   Open --> Cancelled: manager (reason)
   InProgress --> Cancelled: manager (reason)
@@ -259,7 +267,7 @@ stateDiagram-v2
 | Tue 17:00 | Manager | *Budget → Requests* → approves. Task budget becomes ৳3,800. |
 | Wed 10:00 | Coordinator | **Submit completion evidence** (3 after-photos, summary) → *Awaiting verification*. |
 | Wed 10:00 | System | Emails the manager. |
-| Wed 15:00 | Manager | Compares before and after. The AI cleanup check suggests *partly cleared*. **Returns** it ("north corner still has bags"). |
+| Wed 15:00 | Manager | Compares before and after. The AI cleanup check suggests *partly cleared*. **Rejects** it with a reason ("north corner still has bags"). |
 | Thu 09:00 | Coordinator | Clears the corner, **resubmits**. |
 | Thu 11:00 | Manager | **Approve and complete**, outcome **Resolved**. |
 | Thu 11:00 | System | RPT-004 counts as resolved. Dhanmondi Lake goes back to its satellite or base status. |
