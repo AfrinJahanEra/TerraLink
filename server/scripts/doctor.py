@@ -100,10 +100,10 @@ def run_checks(env, which=shutil.which, docker_up=docker_running, version=sys.ve
     # Later phases
     checks.append(setting(env, "WORKSPACE_SERVICE_TOKEN", 4, "openssl rand -hex 32"))
     gee_key = env.get("GEE_SERVICE_ACCOUNT_JSON")
-    checks.append(setting(env, "GEE_PROJECT", 5.5, "Blocker B2: register a noncommercial Earth Engine project"))
+    checks.append(setting(env, "GEE_PROJECT", 5.5, "Earth Engine is registered: copy the Cloud project ID from your registration"))
     checks.append(Check("GEE service-account key file exists", 5.5, bool(gee_key) and Path(gee_key).expanduser().is_file(),
                         "found" if gee_key and Path(gee_key).expanduser().is_file() else "not set or not a file",
-                        "Blocker B2: create a service account and download its JSON key"))
+                        "Cloud Console > IAM > Service accounts: create one, register it for Earth Engine, download its JSON key"))
     checks.append(setting(env, "ANTHROPIC_API_KEY", 7, "Blocker B4: create a key in the Anthropic Console"))
     checks.append(setting(env, "TURNSTILE_SECRET", 8, "Create a Cloudflare Turnstile site and copy its secret"))
     return checks
