@@ -10,7 +10,9 @@ def weights_ok(monkeypatch):
 
 
 def run(env=None, **overrides):
-    options = dict(which=lambda name: f"/usr/bin/{name}", docker_up=lambda: True, version=(3, 12, 1))
+    options = dict(
+        which=lambda name: f"/usr/bin/{name}", docker_up=lambda: True, version=(3, 12, 1), missing=lambda: []
+    )
     options.update(overrides)
     return {check.name: check for check in doctor.run_checks(env or {}, **options)}
 
@@ -102,3 +104,10 @@ def test_a_broken_config_is_reported_not_raised(weights_ok, tmp_path, monkeypatc
 def test_no_migrations_is_flagged(weights_ok, tmp_path, monkeypatch):
     copy_server(tmp_path, monkeypatch, "[auth]\nenable_signup = false\n[storage.buckets.m]\npublic = false\n")
     assert not run()["Migrations folder has SQL files"].ok
+
+
+def test_phase_one_notices_missing_api_packages(weights_ok):
+    checks = {check.name: check for check in doctor.run_checks({}, missing=lambda: ["fastapi", "asyncpg"])}
+    check = checks["Python packages for the API are installed"]
+    assert check.phase == 1 and not check.ok
+    assert "fastapi, asyncpg" in check.detail and "requirements-dev.txt" in check.fix

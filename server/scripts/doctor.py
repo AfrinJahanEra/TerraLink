@@ -11,6 +11,7 @@ Settings come from server/.env (or --env-file); a variable already in the enviro
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -56,11 +57,25 @@ def docker_running():
         return False
 
 
+API_PACKAGES = ("fastapi", "uvicorn", "asyncpg", "jwt", "httpx", "pydantic_settings")
+
+
+def missing_packages(modules=API_PACKAGES):
+    return [name for name in modules if importlib.util.find_spec(name) is None]
+
+
 def setting(env, key, phase, fix):
     return Check(f"{key} is set", phase, bool(env.get(key)), "set" if env.get(key) else "empty", fix)
 
 
-def run_checks(env, which=shutil.which, docker_up=docker_running, version=sys.version_info, model_dir=None):
+def run_checks(
+    env,
+    which=shutil.which,
+    docker_up=docker_running,
+    version=sys.version_info,
+    model_dir=None,
+    missing=missing_packages,
+):
     import fetch_models
 
     checks = []
@@ -125,6 +140,16 @@ def run_checks(env, which=shutil.which, docker_up=docker_running, version=sys.ve
     )
 
     # Phase 1: the foundation needs a database
+    absent = missing()
+    checks.append(
+        Check(
+            "Python packages for the API are installed",
+            1,
+            not absent,
+            "all installed" if not absent else f"missing: {', '.join(absent)}",
+            "uv pip install -r requirements-dev.txt   (run from server/, in your virtual environment)",
+        )
+    )
     checks.append(
         Check(
             "Docker is running",
