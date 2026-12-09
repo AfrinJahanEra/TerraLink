@@ -7,8 +7,10 @@ Each test runs inside a transaction that is rolled back, so tests never see each
 """
 
 import os
+from uuid import uuid4
 
 import asyncpg
+import httpx
 import pytest
 import pytest_asyncio
 
@@ -83,3 +85,77 @@ async def make_task(db, site, **extra):
     names = ", ".join(columns)
     marks = ", ".join(f"${i}" for i in range(1, len(columns) + 1))
     return await db.fetchval(f"insert into tasks ({names}) values ({marks}) returning id", *columns.values())
+
+
+# --- the whole API on a real database -------------------------------------------------------------------------------
+
+TEST_DOMAIN = "t.test"
+
+
+class Api:
+    """The API on a real pool with a fake Supabase Auth. Rows are committed (the API uses its own connections) and
+    everything made under TEST_DOMAIN is removed afterwards."""
+
+    def __init__(self, client, db, auth):
+        self.client, self.db, self.auth = client, db, auth
+
+    async def add_member(self, name, role, *, can_sign_in=True, job_title=None, login=True, deactivated=False):
+        """A team member who (by default) has a login. Returns (member id, auth user id)."""
+        from app.services.accounts import initials_of
+
+        auth_id = uuid4() if login else None
+        title = job_title or {"admin": "Office Operator", "manager": "Project Manager"}.get(role, "Field Coordinator")
+        member_id = await self.db.fetchval(
+            """insert into team_members
+                 (name, initials, email, job_title, app_role, can_sign_in, auth_user_id, deactivated_at)
+               values ($1, $2, $3, $4, $5, $6, $7, case when $8 then now() end) returning id""",
+            name,
+            initials_of(name),
+            f"{name.split()[0].lower()}-{uuid4().hex[:6]}@{TEST_DOMAIN}",
+            title,
+            role,
+            can_sign_in and not deactivated,
+            auth_id,
+            deactivated,
+        )
+        return member_id, auth_id
+
+    def headers(self, auth_id):
+        from tests.helpers import hs256
+
+        return {"Authorization": f"Bearer {hs256(auth_id)}"}
+
+    async def events(self, member_id):
+        rows = await self.db.fetch("select action from account_events where member_id = $1 order by id", member_id)
+        return [row["action"] for row in rows]
+
+    async def member_by_email(self, email):
+        return await self.db.fetchrow("select * from team_members where email = $1", email)
+
+
+@pytest_asyncio.fixture
+async def api():
+    from app.core.config import Settings
+    from app.db.pool import create_pool
+    from app.main import create_app
+    from tests.helpers import SECRET, FakeAuth
+
+    settings = Settings(_env_file=None, database_url=URL, supabase_jwt_secret=SECRET)
+    pool = await create_pool(settings, max_size=4)
+    app = create_app(settings, pool=pool)
+    auth = app.state.auth_admin = FakeAuth()
+    transport = httpx.ASGITransport(
+        app=app, raise_app_exceptions=False
+    )  # an unexpected error is a 500, as in production
+    client = httpx.AsyncClient(transport=transport, base_url="http://test")
+    connection = await asyncpg.connect(URL)
+    yield Api(client, connection, auth)
+    like = f"%@{TEST_DOMAIN}"
+    mine = "select id from team_members where email like $1"
+    await connection.execute(f"delete from tasks where assignee_id in ({mine}) or site_id = 'acct-test-site'", like)
+    await connection.execute("delete from sites where id = 'acct-test-site'")
+    await connection.execute(f"delete from account_events where member_id in ({mine})", like)
+    await connection.execute("delete from team_members where email like $1", like)
+    await connection.close()
+    await client.aclose()
+    await pool.close()
