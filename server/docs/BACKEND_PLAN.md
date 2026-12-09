@@ -28,7 +28,7 @@ The frontend changes as little as possible.
 
 | Topic | Decision |
 |---|---|
-| Hosting | One Docker image on a container host (Render, Railway, Fly.io or Cloud Run) runs FastAPI plus a worker. Supabase provides Postgres (with PostGIS), Auth and Storage. The frontend stays on Vercel. |
+| Hosting | **Everything but the frontend runs in Docker on one machine of ours; nothing on a cloud host.** `docker compose` runs FastAPI and the worker; the local Supabase stack (`supabase start`) provides Postgres with PostGIS, Auth and Storage; the models are read from `server/models`. Only the React frontend is on Vercel, so the API needs a public HTTPS address that points at this machine: §1b. The hosted Supabase project that was created in the dashboard is not used. |
 | Phone waste model | **RF-DETR Nano**, Apache-2.0 licensed, served with onnxruntime. Wrap it behind a `WasteDetector` interface so YOLO26n stays a drop-in alternative. |
 | Satellite waste model | **SegFormer-B0**, trained on MARIDA + MADOS (11 Sentinel-2 bands, 5 classes), served with onnxruntime behind a `SatelliteWasteSegmenter` interface so U-Net (ResNet-34) stays a drop-in alternative. Its findings are leads for the manager to confirm or dismiss, never automatic status changes. See §4c. |
 | Water measurement | Port the existing NDWI + SCL pipeline to Python now. Add Dynamic World through Google Earth Engine as a third water estimate once GEE access is approved. |
@@ -41,14 +41,14 @@ The frontend changes as little as possible.
 ## 1. Architecture
 
 ```
-Vercel (React SPA) ──HTTPS + Supabase JWT──► FastAPI (container)
+Vercel (React SPA) ──HTTPS + Supabase JWT──► tunnel (§1b) ──► FastAPI (Docker, on our machine)
                                               ├── api/v1/routes/*      validate input, check permission, call a service
                                               ├── services/*           business rules (ported from AppProvider.jsx and domain/)
                                               ├── repositories/*       SQL through asyncpg / Supabase
                                               ├── integrations/*       SMTP, Discord, GEE, STAC, Anthropic, Storage
                                               ├── ml/                  WasteDetector (RF-DETR, ONNX), SatelliteWasteSegmenter (SegFormer-B0, ONNX)
                                               └── worker.py            job runner (satellite runs, scheduled monitoring, emails)
-Supabase: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (photos, rasters, PDFs)
+Supabase, local Docker stack: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (photos, rasters, PDFs)
 ```
 
 **FastAPI is the only writer.** The browser uses Supabase JS only to sign in, and to upload through signed URLs that FastAPI issues. RLS stays on as defence in depth.
@@ -100,7 +100,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 
 **How it works with Supabase Auth.**
 
-- **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml` locally, and turn sign-ups off in the hosted project. Nobody can create an Auth user from the browser.
+- **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml`. Nobody can create an Auth user from the browser, and the Supabase ports are never exposed outside the machine (§1b).
 - **Giving a member sign-in.** The manager or the admin adds the person (§2b); the admin then turns sign-in on for them on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
 - **A request gate on every authenticated call.** FastAPI verifies the JWT, then loads the `team_members` row by `auth_user_id`. No row, sign-in off, or deactivated → **403**. A valid Supabase session alone is never enough.
 - **Deactivating a member.** The row is flagged, the Auth user is banned through the admin API, and the member's tasks stay attached to their id for history. A coordinator with open tasks can't be deactivated, or have sign-in turned off, until the manager reassigns those tasks (§2a). Only the assignee can move a task, so otherwise it would be stuck.
@@ -113,7 +113,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 - The password is stored as a bcrypt hash (`crypt('123', gen_salt('bf'))`) directly in `auth.users`, with a matching `auth.identities` row. This is the standard Supabase seeding pattern.
 - Seeding bypasses Supabase's sign-up password-length check (minimum 6), so the 3-character password works. A password set later through the API must follow the normal rules.
 - The seeded manager, coordinators and office staff are created as `team_members` rows with sign-in **off**. The admin turns sign-in on and sets a password for whoever needs to log in, for example the manager and a coordinator for the demo.
-- **This account is for local and demo use only.** The seed runs only from `supabase db reset` and when `DEMO_MODE=true`. Before a public deployment, change the password or remove the account, and create the real admin through the Supabase dashboard.
+- **This account is for local and demo use only.** The seed runs only from `supabase db reset` and when `DEMO_MODE=true`. Before real staff use, change the password or remove the account, and create the real admin in the local Supabase Studio.
 
 **Local stack with Docker.**
 
@@ -123,6 +123,26 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 - The frontend (`npm run dev` with `VITE_API_URL=http://localhost:8000` and the local `VITE_SUPABASE_*` values) then signs in with the seeded admin.
 
 ---
+
+### 1b. Where it runs
+
+- **One machine runs everything except the frontend:** a laptop or desktop of ours that is on whenever people use the app. `docker compose` runs the API and the worker. `supabase start` runs the database, Auth and Storage. The models are files in `server/models`, loaded by the API at start-up. There is no cloud host and no hosted Supabase project.
+- **Vercel serves only the built React app.** The app's code runs in each person's browser (the manager's laptop, a coordinator's phone, a resident's phone), so the browser calls the API directly. `localhost` means "this machine" to a browser, so a coordinator's phone can't reach it. The API needs a **public HTTPS address that forwards to our machine**, set as `VITE_API_URL` in Vercel, and its Vercel address goes in `CORS_ORIGINS`.
+
+| Way to get that address | Good | Watch out |
+|---|---|---|
+| Cloudflare Tunnel | Free, stable hostname, no open ports on the router | Needs a domain on Cloudflare for a permanent name |
+| Tailscale Funnel | Free, stable `https://<machine>.<tailnet>.ts.net`, no domain | Public traffic limits apply; check them before the launch |
+| ngrok with a reserved domain | Quick to set up | The free tier has one static domain and request limits |
+| A "quick" tunnel (random address each start) | Fine for a demo | The address changes on every restart, so Vercel's `VITE_API_URL` goes stale |
+
+Pick one in phase 1; the API doesn't care which. Rules that follow from this setup:
+
+- **Expose only the API port** (FastAPI) through the tunnel. Never forward Supabase's ports (54321 API, 54322 Postgres, 54323 Studio): Studio can read and change every table.
+- **The machine must be awake and online** for anyone to use the app. Use `restart: unless-stopped` in `docker-compose.yml`, start Docker at login, and stop the laptop sleeping. The userflow's residents reporting at night need it up too.
+- **All data sits on this machine's disk.** Phase 8 adds a nightly backup (`pg_dump` plus a copy of the Storage volume) to somewhere else. A lost laptop must not mean lost reports.
+- **Public endpoints matter more** because the machine is reachable from the internet: rate limits and Turnstile (phase 8), upload checks, and no seeded demo admin with `DEMO_MODE=true` once real staff use it.
+- Satellite reads and model scoring run on the same machine and share its CPU with the API. At 28–182 ms a photo or tile, that is fine for a handful of lakes.
 
 ## 2. Data model (Supabase migrations in `server/supabase/migrations/`)
 
