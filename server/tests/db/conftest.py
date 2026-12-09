@@ -175,8 +175,14 @@ async def api():
     )  # an unexpected error is a 500, as in production
     client = httpx.AsyncClient(transport=transport, base_url="http://test")
     connection = await asyncpg.connect(URL)
+    # The API commits its rows, and with them the id counters. The rollback-based tests expect the counters where the
+    # seed left them (RPT-001 next), so put them back afterwards.
+    counters = {row["prefix"]: row["last_value"] for row in await connection.fetch("select * from id_counters")}
     yield Api(client, connection, auth)
     await purge_test_data(connection)
+    await connection.execute("delete from id_counters where prefix <> all($1)", list(counters))
+    for prefix, last_value in counters.items():
+        await connection.execute("update id_counters set last_value = $2 where prefix = $1", prefix, last_value)
     await connection.close()
     await client.aclose()
     await pool.close()
