@@ -10,7 +10,7 @@ import { clearPhotos } from '@/shared/services/photoStore'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { useLocalStorage } from '@/shared/hooks/useLocalStorage'
 import { apiMode } from '@/shared/services/api'
-import { useSharedWorkspace } from './useSharedWorkspace'
+import { useWorkspace } from './useWorkspace'
 import { useAuth } from './useAuth'
 import {
   automateBudgetOverrun,
@@ -229,7 +229,9 @@ export function AppProvider({ children }) {
   const roleId = apiMode ? auth.me?.role ?? null : localRoleId
   // Reports are sent without an account, so "My reports" follows the ones sent from this browser.
   const [myReportIds, setMyReportIds] = useLocalStorage('terralink.myReports', [])
-  const [workspace, dispatch] = useSharedWorkspace({ key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace })
+  const { workspace, dispatch, refresh, loaded: workspaceLoaded, error: workspaceError } = useWorkspace({
+    key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace, enabled: auth.status === 'ready',
+  })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
     if (!baseRole) return null
@@ -603,6 +605,9 @@ export function AppProvider({ children }) {
       selectRole: setRoleId,
       signOut,
       auth,
+      refresh,
+      workspaceLoaded,
+      workspaceError,
       myReportIds: Array.isArray(myReportIds) ? myReportIds : [],
       sites,
       tasks,
@@ -640,7 +645,7 @@ export function AppProvider({ children }) {
       shareReport,
       resetDemo,
     }),
-    [auth, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

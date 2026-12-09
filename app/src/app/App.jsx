@@ -44,11 +44,27 @@ function MyReportsRedirect() {
   return <Navigate to={`/explore?${params}`} replace />
 }
 
+/** The API cannot be reached (or answered with an error) before anything has loaded; the person can try again. */
+function Unreachable({ message, onRetry }) {
+  return (
+    <main className="grid min-h-svh place-items-center bg-slate-50 px-6">
+      <div className="max-w-sm text-center">
+        <h1 className="text-lg font-bold text-slate-900">TerraLink could not load</h1>
+        <p role="alert" className="mt-2 text-sm text-slate-600">{message}</p>
+        <button type="button" onClick={onRetry} className="mt-5 h-10 rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">Try again</button>
+      </div>
+    </main>
+  )
+}
+
 function ProtectedLayout() {
-  const { role, auth } = useApp()
+  const { role, auth, workspaceLoaded, workspaceError, refresh } = useApp()
   // After a reload the session is still being checked with the server; do not bounce to the sign-in page meanwhile.
   if (auth.status === 'loading') return <PageSkeleton />
-  return role ? <AppLayout /> : <Navigate to="/login" replace />
+  if (auth.status === 'offline') return <Unreachable message={auth.notice} onRetry={auth.retry} />
+  if (!role) return <Navigate to="/login" replace />
+  if (!workspaceLoaded) return workspaceError ? <Unreachable message={workspaceError.message} onRetry={refresh} /> : <PageSkeleton />
+  return <AppLayout />
 }
 
 /** The community pages are open to everyone without an account; signed-in staff stay in their workspace. */
