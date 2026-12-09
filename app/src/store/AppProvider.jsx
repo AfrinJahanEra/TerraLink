@@ -24,7 +24,7 @@ import {
 import { buildSiteBudgetRows, calculateBudgetSummary } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
 import { deriveReports, deriveSites, deriveTasks } from '@/domain/siteState'
-import { beforeReportFor, createActivity, isFieldCoordinator } from '@/domain/tasks'
+import { beforeReportFor, createActivity, isAssignedTo, isFieldCoordinator } from '@/domain/tasks'
 import { AppContext } from './appContext'
 
 const WORKSPACE_KEY = 'terralink.workspace.v3'
@@ -239,7 +239,7 @@ export function AppProvider({ children }) {
     if (apiMode) return { ...baseRole, user: { id: auth.me.id, name: auth.me.name, email: auth.me.email, initials: auth.me.initials } }
     const profileIds = { manager: 'member-nusrat', coordinator: 'member-rahim' }
     const profile = workspace.teamMembers.find((member) => member.id === profileIds[roleId])
-    return profile ? { ...baseRole, user: { name: profile.name, email: profile.email } } : baseRole
+    return profile ? { ...baseRole, user: { id: profile.id, name: profile.name, email: profile.email } } : baseRole
   }, [auth.me, roleId, workspace.teamMembers])
   // Derived state lives in utils/siteState.js so the Discord bot computes exactly the same thing.
   const tasks = useMemo(() => deriveTasks(workspace), [workspace])
@@ -257,7 +257,7 @@ export function AppProvider({ children }) {
     if (role.id !== 'coordinator') {
       return { tasks, sites, expenses: workspace.expenses, meetings: workspace.meetings, communityReports, evidenceReports: communityReports, siteIds: new Set(sites.map((site) => site.id)) }
     }
-    const mine = tasks.filter((task) => task.assignee === role.user.name)
+    const mine = tasks.filter((task) => isAssignedTo(task, role.user))
     const siteIds = new Set(mine.map((task) => task.siteId))
     const reportIds = new Set(mine.map((task) => task.reportId).filter(Boolean))
     // The "before" photo of a task can come from a report on the same lake that the task is not linked to; only that report is shared.
@@ -396,7 +396,7 @@ export function AppProvider({ children }) {
   const addTaskComment = useCallback((taskId, comment, activity) => {
     guard('tasks.comment', 'You cannot comment on tasks.')
     const task = tasks.find((item) => item.id === taskId)
-    if (role?.id === 'coordinator' && task?.assignee !== role.user.name) throw new Error('You can only comment on your own tasks.')
+    if (role?.id === 'coordinator' && !isAssignedTo(task, role.user)) throw new Error('You can only comment on your own tasks.')
     dispatch({ type: 'ADD_TASK_COMMENT', payload: { taskId, comment, activity } })
   }, [dispatch, guard, role, tasks])
 
@@ -435,7 +435,7 @@ export function AppProvider({ children }) {
   const addExpense = useCallback((expense, activity) => {
     const task = tasks.find((item) => item.id === expense.taskId)
     const isManager = role?.id === 'manager'
-    const ownTask = role?.id === 'coordinator' && task?.assignee === role.user.name
+    const ownTask = role?.id === 'coordinator' && isAssignedTo(task, role.user)
     if (!isManager && !ownTask) throw new Error('You cannot record expenses for this task.')
     if (task && isTaskClosed(task)) throw new Error('This task is closed, so no more expenses can be added.')
     // Within the money given for the task an expense is accepted at once. Above it, the field coordinator asks for
@@ -512,7 +512,7 @@ export function AppProvider({ children }) {
     const task = tasks.find((item) => item.id === taskId)
     if (!task) return
     // The assignee does the work (start, block, resume); the manager only reopens or cancels. Nobody approves their own work.
-    const ownTask = role?.id === 'coordinator' && task.assignee === role.user.name
+    const ownTask = role?.id === 'coordinator' && isAssignedTo(task, role.user)
     const fieldMove = ['in_progress', 'blocked'].includes(status)
     if (fieldMove ? !ownTask : !(roleCan(role?.id, 'tasks.cancel') && ['open', 'cancelled'].includes(status))) throw new Error('You cannot change the status of this task.')
     if (fieldMove && !['open', 'in_progress', 'blocked'].includes(task.status)) throw new Error('This task is no longer being worked on.')
@@ -525,7 +525,7 @@ export function AppProvider({ children }) {
   const submitCompletion = useCallback((taskId, submission) => {
     const task = tasks.find((item) => item.id === taskId)
     if (!task) return
-    const ownTask = role?.id === 'coordinator' && task.assignee === role.user.name
+    const ownTask = role?.id === 'coordinator' && isAssignedTo(task, role.user)
     if (!ownTask) throw new Error('Only the person assigned to this task can submit its completion evidence.')
     if (task.status !== 'in_progress') throw new Error('Start the task before submitting completion evidence.')
     const entry = { id: `sub-${taskId}-${Date.now()}`, ...submission, submittedBy: role.user.name, submittedAt: new Date().toISOString() }

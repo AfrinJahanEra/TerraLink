@@ -10,7 +10,7 @@ import { isTaskClosed } from '@/domain/status'
 import { REFERENCE_PHOTOS } from '@/data/referencePhotos'
 import { formatBdt } from '@/shared/utils/currency'
 import { formatSignedHa } from '@/domain/observationFormat'
-import { daysUntilDue, isTaskOverdue } from '@/domain/tasks'
+import { canBeAssigned, daysUntilDue, isAssignedTo, isTaskOverdue } from '@/domain/tasks'
 
 const date = (value) => (value ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Dhaka' }).format(new Date(value.length === 10 ? `${value}T12:00:00+06:00` : value)) : '')
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -322,11 +322,11 @@ function approvals(ctx) {
 
 function team(ctx) {
   if (!ctx.isManager) return deny("Other team members' work and workload")
-  const coordinators = ctx.teamMembers.filter((member) => member.role === 'Field Coordinator')
+  const coordinators = ctx.teamMembers.filter(canBeAssigned)
   return {
     title: plural(coordinators.length, 'field coordinator'),
     bullets: coordinators.map((member) => {
-      const own = ctx.tasks.filter((task) => task.assignee === member.name && !isTaskClosed(task))
+      const own = ctx.tasks.filter((task) => isAssignedTo(task, member) && !isTaskClosed(task))
       const late = own.filter(isTaskOverdue).length
       return `${member.name} — ${own.length}/${member.capacity} tasks${late ? `, ${late} overdue` : ''}${member.availability === 'leave' ? ' · on leave' : member.availability === 'limited' ? ' · limited availability' : ''}`
     }),

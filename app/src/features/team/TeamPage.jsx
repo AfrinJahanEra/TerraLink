@@ -27,7 +27,7 @@ export function TeamPage() {
 
   const openTasks = useMemo(() => {
     const byPerson = new Map()
-    for (const task of orderTasks(tasks.filter((item) => !isTaskClosed(item)))) byPerson.set(task.assignee, [...(byPerson.get(task.assignee) ?? []), task])
+    for (const task of orderTasks(tasks.filter((item) => !isTaskClosed(item)))) byPerson.set(task.assigneeId || task.assignee, [...(byPerson.get(task.assigneeId || task.assignee) ?? []), task])
     return byPerson
   }, [tasks])
 
@@ -75,7 +75,7 @@ export function TeamPage() {
         </div>
         {crew.length ? (
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {crew.map((member) => <CrewCard key={member.id} member={member} tasks={openTasks.get(member.name) ?? []} canEdit={canManage} canAssign={can('tasks.create')} onEdit={openForm} />)}
+            {crew.map((member) => <CrewCard key={member.id} member={member} tasks={openTasks.get(member.id) ?? openTasks.get(member.name) ?? []} canEdit={canManage} canAssign={can('tasks.create')} onEdit={openForm} />)}
           </div>
         ) : <p className="mt-3 rounded-xl border border-dashed border-slate-300 px-5 py-10 text-center text-xs text-slate-500">No field coordinators yet.</p>}
       </section>
