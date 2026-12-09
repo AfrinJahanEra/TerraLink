@@ -1,0 +1,5 @@
+# Everything needed to develop and test: the runtime packages plus the test and lint tools.
+-r requirements.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.6

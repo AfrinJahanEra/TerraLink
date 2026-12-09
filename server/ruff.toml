@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["node", "models", ".venv"]
+
+[lint]
+# E/F: errors and unused code, I: import order, B: likely bugs, UP: outdated syntax
+select = ["E", "F", "I", "B", "UP"]
