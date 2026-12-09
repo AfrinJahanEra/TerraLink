@@ -12,3 +12,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 # SQL reads best on one line per clause, so long strings are fine in the repositories.
 "app/repositories/*" = ["E501"]
+# Messages shown to people are kept whole, not split to fit a line.
+"app/services/*" = ["E501"]
