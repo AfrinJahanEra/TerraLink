@@ -30,7 +30,8 @@ left join (
 ) ex on ex.task_id = t.id;
 
 -- A report is resolved once a task opened from it is completed with the outcome "resolved". `stage` is the resident's
--- five-step tracker (ReportProgress.jsx): action_taken means a linked task that has not been cancelled.
+-- five-step tracker (ReportProgress.jsx): action_taken means a verified report with a linked task that has not been
+-- cancelled. A task on a report that is only under review is a field check: the stage stays "being checked".
 create view v_reports with (security_invoker = true) as
 select
   r.*,
@@ -39,7 +40,7 @@ select
   case
     when r.status = 'rejected' then 'rejected'
     when x.resolved then 'resolved'
-    when x.task_count > 0 then 'action_taken'
+    when r.status = 'verified' and x.task_count > 0 then 'action_taken'
     when r.status = 'verified' then 'verified'
     when r.status = 'under_review' then 'under_review'
     else 'submitted'

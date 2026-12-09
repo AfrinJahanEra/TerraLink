@@ -586,13 +586,21 @@ async def test_each_report_carries_the_stage_the_server_works_out(api):
     verified = await new_report(api, t, status="verified")
     acted = await new_report(api, t, status="verified")
     rejected = await new_report(api, t, status="rejected")
-    response = await post(
-        api, t.manager, f"/reports/{acted}/tasks", title="Field check", assignee_id=str(t.coord_id), due_date=NEXT_WEEK
-    )
-    assert response.status_code == 201, response.text
+    checking = await new_report(api, t, status="under_review")
+    for report in (acted, checking):
+        response = await post(
+            api,
+            t.manager,
+            f"/reports/{report}/tasks",
+            title="Field check",
+            assignee_id=str(t.coord_id),
+            due_date=NEXT_WEEK,
+        )
+        assert response.status_code == 201, response.text
     body = (await get(api, t.manager, "/workspace")).json()
     stage = {r["id"]: r["stage"] for r in body["communityReports"]}
     assert stage[pending] == "submitted"
     assert stage[verified] == "verified"
     assert stage[acted] == "action_taken"
+    assert stage[checking] == "under_review"  # a field check on an unverified report is not yet "action taken"
     assert stage[rejected] == "rejected"
