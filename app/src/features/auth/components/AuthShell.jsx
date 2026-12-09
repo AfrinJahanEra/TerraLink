@@ -45,12 +45,14 @@ const inputClass = (hasIcon, hasError) => cn(
  * Split-screen sign-in and registration layout: a wetland photo on the left, the form on the right.
  * Demo details are filled in for the chosen role, and can be edited.
  */
-export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
+export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api = false, notice = '' }) {
   const isRegister = mode === 'register'
   const chosen = ROLES[role]
-  const [email, setEmail] = useState(chosen.user.email)
+  // With the API there are no demo details: the person signs in with their own account.
+  const [email, setEmail] = useState(api ? '' : chosen.user.email)
   const [name, setName] = useState(chosen.user.name)
-  const [password, setPassword] = useState(DEMO_PASSWORD)
+  const [password, setPassword] = useState(api ? '' : DEMO_PASSWORD)
+  const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState({})
   // Demo details follow the chosen role until the person types their own.
@@ -62,17 +64,22 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
     if (!edited.current.name) setName(ROLES[id].user.name)
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const found = {}
     if (isRegister && name.trim().length < 2) found.name = 'Enter your full name.'
     if (!emailPattern.test(email.trim())) found.email = 'Enter a valid email address.'
-    if (password.length < 6) found.password = 'Use at least 6 characters.'
+    if (api ? !password : password.length < 6) found.password = api ? 'Enter your password.' : 'Use at least 6 characters.'
     setErrors(found)
-    if (!Object.keys(found).length) onSubmit(event)
+    if (Object.keys(found).length) return
+    if (!api) return onSubmit(event)
+    setBusy(true)
+    const message = await onSubmit({ email: email.trim(), password })
+    setBusy(false)
+    if (message) setErrors({ form: message })
   }
 
-  const title = isRegister ? 'Create your account' : 'Welcome back'
+  const title = isRegister ? (api ? 'Accounts are made by your admin' : 'Create your account') : 'Welcome back'
 
   return (
     <main className="grid min-h-svh bg-white lg:grid-cols-[1.05fr_1fr]">
@@ -102,10 +109,11 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
         <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:pb-16">
           <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
-            <p className="mt-1 text-sm text-slate-500">{isRegister ? 'Staff accounts for managers and field coordinators.' : 'Staff sign-in for managers and field coordinators.'}</p>
+            <p className="mt-1 text-sm text-slate-500">{isRegister && api ? 'TerraLink is invite-only. Ask your TerraLink admin to make an account for you, then sign in here.' : isRegister ? 'Staff accounts for managers and field coordinators.' : 'Staff sign-in for managers and field coordinators.'}</p>
+{notice && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">{notice}</p>}
 
-            <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-              <fieldset>
+            <form onSubmit={submit} noValidate hidden={api && isRegister} className="mt-6 space-y-4">
+              <fieldset hidden={api}>
                 <legend className="sr-only">I am a</legend>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {ROLE_LIST.map((item) => {
@@ -126,7 +134,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
                 </Field>
               )}
 
-              <Field id="auth-email" label="Email" error={errors.email} hint="Demo details filled in">
+              <Field id="auth-email" label="Email" error={errors.email} hint={api ? '' : 'Demo details filled in'}>
                 <input id="auth-email" type="email" value={email} onChange={(event) => { edited.current.email = true; setEmail(event.target.value) }} autoComplete="email" placeholder="you@example.com" className={inputClass(false, errors.email)} />
               </Field>
 
@@ -140,14 +148,15 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo }) {
                 <input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder="At least 6 characters" className={cn(inputClass(false, errors.password), 'pr-16')} />
               </Field>
 
-              <button type="submit" className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800">
-                {isRegister ? 'Create account' : 'Log in'}
+              {errors.form && <p role="alert" className="text-xs font-medium text-rose-600">{errors.form}</p>}
+              <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60">
+                {busy ? 'Signing in…' : isRegister ? 'Create account' : 'Log in'}
               </button>
             </form>
 
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-slate-500">
-              <p>{isRegister ? 'Have an account?' : 'New here?'} <Link to={alternateTo} className="font-semibold text-brand-700 transition hover:text-brand-800">{isRegister ? 'Log in' : 'Create an account'}</Link></p>
+              {api && !isRegister ? <p>No account yet? Ask your TerraLink admin.</p> : <p>{isRegister ? 'Have an account?' : 'New here?'} <Link to={alternateTo} className="font-semibold text-brand-700 transition hover:text-brand-800">{isRegister ? 'Log in' : 'Create an account'}</Link></p>}
               <span aria-hidden="true" className="hidden text-slate-300 sm:inline">·</span>
               <Link to="/report" className="font-semibold text-slate-600 transition hover:text-slate-900">Report a problem, no account needed</Link>
             </div>

@@ -45,7 +45,9 @@ function MyReportsRedirect() {
 }
 
 function ProtectedLayout() {
-  const { role } = useApp()
+  const { role, auth } = useApp()
+  // After a reload the session is still being checked with the server; do not bounce to the sign-in page meanwhile.
+  if (auth.status === 'loading') return <PageSkeleton />
   return role ? <AppLayout /> : <Navigate to="/login" replace />
 }
 

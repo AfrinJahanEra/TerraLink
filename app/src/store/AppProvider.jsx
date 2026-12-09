@@ -9,7 +9,9 @@ import { initialMeetings } from '@/data/meetings'
 import { clearPhotos } from '@/shared/services/photoStore'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { useLocalStorage } from '@/shared/hooks/useLocalStorage'
+import { apiMode } from '@/shared/services/api'
 import { useSharedWorkspace } from './useSharedWorkspace'
+import { useAuth } from './useAuth'
 import {
   automateBudgetOverrun,
   automateTaskAssignment,
@@ -221,17 +223,21 @@ function workspaceReducer(state, action) {
 }
 
 export function AppProvider({ children }) {
-  const [roleId, setRoleId] = useLocalStorage('terralink.role', null)
+  const auth = useAuth()
+  const [localRoleId, setRoleId] = useLocalStorage('terralink.role', null)
+  // With the API the role is the server's answer (GET /me); without it, the demo role chosen on the sign-in screen.
+  const roleId = apiMode ? auth.me?.role ?? null : localRoleId
   // Reports are sent without an account, so "My reports" follows the ones sent from this browser.
   const [myReportIds, setMyReportIds] = useLocalStorage('terralink.myReports', [])
   const [workspace, dispatch] = useSharedWorkspace({ key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
     if (!baseRole) return null
+    if (apiMode) return { ...baseRole, user: { id: auth.me.id, name: auth.me.name, email: auth.me.email, initials: auth.me.initials } }
     const profileIds = { manager: 'member-nusrat', coordinator: 'member-rahim' }
     const profile = workspace.teamMembers.find((member) => member.id === profileIds[roleId])
     return profile ? { ...baseRole, user: { name: profile.name, email: profile.email } } : baseRole
-  }, [roleId, workspace.teamMembers])
+  }, [auth.me, roleId, workspace.teamMembers])
   // Derived state lives in utils/siteState.js so the Discord bot computes exactly the same thing.
   const tasks = useMemo(() => deriveTasks(workspace), [workspace])
   const communityReports = useMemo(() => deriveReports(workspace, tasks), [tasks, workspace])
@@ -240,7 +246,7 @@ export function AppProvider({ children }) {
     () => buildSiteBudgetRows(sites, tasks, workspace.siteBudgets, workspace.expenses),
     [sites, tasks, workspace.expenses, workspace.siteBudgets],
   )
-  const memberId = useMemo(() => workspace.teamMembers.find((member) => member.name === role?.user.name)?.id, [role, workspace.teamMembers])
+  const memberId = useMemo(() => apiMode ? role?.user.id : workspace.teamMembers.find((member) => member.name === role?.user.name)?.id, [role, workspace.teamMembers])
   // Everything a page shows should come from `scope`, so a role never receives data it is not meant to see.
   // The manager sees the whole programme; a coordinator sees only their own tasks and what hangs off them.
   const scope = useMemo(() => {
@@ -589,13 +595,14 @@ export function AppProvider({ children }) {
     dispatch({ type: 'RESET_DEMO' })
     void clearPhotos()
   }, [dispatch, guard])
-  const signOut = useCallback(() => setRoleId(null), [setRoleId])
+  const signOut = useCallback(() => (apiMode ? auth.signOut() : setRoleId(null)), [auth, setRoleId])
 
   const value = useMemo(
     () => ({
       role,
       selectRole: setRoleId,
       signOut,
+      auth,
       myReportIds: Array.isArray(myReportIds) ? myReportIds : [],
       sites,
       tasks,
@@ -633,7 +640,7 @@ export function AppProvider({ children }) {
       shareReport,
       resetDemo,
     }),
-    [can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [auth, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
