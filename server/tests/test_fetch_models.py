@@ -1,8 +1,6 @@
 import hashlib
 import shutil
 
-import pytest
-
 import fetch_models
 
 
@@ -111,9 +109,7 @@ def test_a_flat_folder_with_a_model_missing_is_reported(tmp_path):
 
 def test_only_limits_the_folders(tmp_path):
     manifest, source = make_manifest(tmp_path)
-    fetched, _, _ = fetch_models.fetch(
-        manifest, tmp_path / "out", fetch_models.from_local(source), only=["demo/b"]
-    )
+    fetched, _, _ = fetch_models.fetch(manifest, tmp_path / "out", fetch_models.from_local(source), only=["demo/b"])
     assert fetched == ["demo/b/b.onnx"]
 
 

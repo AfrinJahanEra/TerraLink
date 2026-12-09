@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Say what is ready for the backend and what is missing. Standard library only, so it runs before anything is installed.
+"""Say what is ready for the backend and what is missing. Standard library only: runs before anything is installed.
 
     python3 server/scripts/doctor.py                 # is Phase 0 done?
     python3 server/scripts/doctor.py --phase 1       # what does Phase 1 need on top?
@@ -9,6 +9,7 @@ Checks for the chosen phase and earlier ones must pass (exit code 1 if not); che
 "later" so you can see what is coming. Secret values are never printed, only whether they are set.
 Settings come from server/.env (or --env-file); a variable already in the environment wins.
 """
+
 import argparse
 import json
 import os
@@ -65,45 +66,103 @@ def run_checks(env, which=shutil.which, docker_up=docker_running, version=sys.ve
     checks = []
 
     # Phase 0: what must work on a laptop
-    checks.append(Check("Python 3.12 or newer", 0, tuple(version[:2]) >= (3, 12), f"{version[0]}.{version[1]}",
-                        "Install Python 3.12 (for example `uv python install 3.12`)"))
+    checks.append(
+        Check(
+            "Python 3.12 or newer",
+            0,
+            tuple(version[:2]) >= (3, 12),
+            f"{version[0]}.{version[1]}",
+            "Install Python 3.12 (for example `uv python install 3.12`)",
+        )
+    )
     manifest = json.loads(fetch_models.MANIFEST.read_text(encoding="utf-8"))
     folder = Path(model_dir or env.get("MODEL_DIR") or fetch_models.DEFAULT_DEST)
     problems = fetch_models.check(manifest, folder)
-    checks.append(Check(f"Model weights {manifest['version']}", 0, not problems,
-                        f"all present, checksums match ({folder})" if not problems
-                        else f"{len(problems)} problem(s), first: {problems[0]}",
-                        "python3 ml/fetch_models.py --from-folder <your models folder>"))
+    checks.append(
+        Check(
+            f"Model weights {manifest['version']}",
+            0,
+            not problems,
+            f"all present, checksums match ({folder})"
+            if not problems
+            else f"{len(problems)} problem(s), first: {problems[0]}",
+            "python3 ml/fetch_models.py --from-folder <your models folder>",
+        )
+    )
     try:
         config = tomllib.loads((SERVER / "supabase" / "config.toml").read_text(encoding="utf-8"))
         invite_only = config["auth"]["enable_signup"] is False
         private = all(not bucket.get("public", True) for bucket in config["storage"]["buckets"].values())
         detail = "sign-ups off, buckets private" if invite_only and private else "sign-ups are on or a bucket is public"
-        checks.append(Check("Supabase config is invite-only and private", 0, invite_only and private, detail,
-                            "Fix server/supabase/config.toml: [auth] enable_signup = false, buckets public = false"))
+        checks.append(
+            Check(
+                "Supabase config is invite-only and private",
+                0,
+                invite_only and private,
+                detail,
+                "Fix server/supabase/config.toml: [auth] enable_signup = false, buckets public = false",
+            )
+        )
     except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
-        checks.append(Check("Supabase config is invite-only and private", 0, False, str(error),
-                            "Restore server/supabase/config.toml"))
+        checks.append(
+            Check(
+                "Supabase config is invite-only and private",
+                0,
+                False,
+                str(error),
+                "Restore server/supabase/config.toml",
+            )
+        )
     migrations = sorted((SERVER / "supabase" / "migrations").glob("*.sql"))
-    checks.append(Check("Migrations folder has SQL files", 0, bool(migrations), f"{len(migrations)} file(s)",
-                        "Restore server/supabase/migrations"))
+    checks.append(
+        Check(
+            "Migrations folder has SQL files",
+            0,
+            bool(migrations),
+            f"{len(migrations)} file(s)",
+            "Restore server/supabase/migrations",
+        )
+    )
 
     # Phase 1: the foundation needs a database
-    checks.append(Check("Docker is running", 1, bool(which("docker")) and docker_up(),
-                        "running" if which("docker") and docker_up() else "not running or not installed",
-                        "Install Docker Desktop and start it"))
-    checks.append(Check("Supabase CLI is installed", 1, bool(which("supabase")),
-                        which("supabase") or "not found", "brew install supabase/tap/supabase"))
+    checks.append(
+        Check(
+            "Docker is running",
+            1,
+            bool(which("docker")) and docker_up(),
+            "running" if which("docker") and docker_up() else "not running or not installed",
+            "Install Docker Desktop and start it",
+        )
+    )
+    checks.append(
+        Check(
+            "Supabase CLI is installed",
+            1,
+            bool(which("supabase")),
+            which("supabase") or "not found",
+            "brew install supabase/tap/supabase",
+        )
+    )
     for key in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL"):
-        checks.append(setting(env, key, 1, "Run `supabase start` in server/ and copy the keys it prints into server/.env"))
+        checks.append(
+            setting(env, key, 1, "Run `supabase start` in server/ and copy the keys it prints into server/.env")
+        )
 
     # Later phases
     checks.append(setting(env, "WORKSPACE_SERVICE_TOKEN", 4, "openssl rand -hex 32"))
     gee_key = env.get("GEE_SERVICE_ACCOUNT_JSON")
-    checks.append(setting(env, "GEE_PROJECT", 5.5, "Earth Engine is registered: copy the Cloud project ID from your registration"))
-    checks.append(Check("GEE service-account key file exists", 5.5, bool(gee_key) and Path(gee_key).expanduser().is_file(),
-                        "found" if gee_key and Path(gee_key).expanduser().is_file() else "not set or not a file",
-                        "Cloud Console > IAM > Service accounts: create one, register it for Earth Engine, download its JSON key"))
+    checks.append(
+        setting(env, "GEE_PROJECT", 5.5, "Earth Engine is registered: copy the Cloud project ID from your registration")
+    )
+    checks.append(
+        Check(
+            "GEE service-account key file exists",
+            5.5,
+            bool(gee_key) and Path(gee_key).expanduser().is_file(),
+            "found" if gee_key and Path(gee_key).expanduser().is_file() else "not set or not a file",
+            "Cloud Console > IAM > Service accounts: create one, register it for Earth Engine, download its JSON key",
+        )
+    )
     checks.append(setting(env, "ANTHROPIC_API_KEY", 7, "Blocker B4: create a key in the Anthropic Console"))
     checks.append(setting(env, "TURNSTILE_SECRET", 8, "Create a Cloudflare Turnstile site and copy its secret"))
     return checks

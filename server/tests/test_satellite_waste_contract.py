@@ -2,10 +2,10 @@ import json
 import os
 from pathlib import Path
 
+import fetch_models
 import numpy as np
 import pytest
 
-import fetch_models
 from app.ml import satellite_waste_contract as contract
 
 MANIFEST = json.loads(fetch_models.MANIFEST.read_text(encoding="utf-8"))
@@ -18,6 +18,7 @@ def valid_tile(seed=0):
 
 
 # --- the constants agree with each other and with models.json -------------------------------------------------------
+
 
 def test_band_and_asset_lists_line_up():
     assert len(contract.BANDS) == len(contract.EARTH_SEARCH_ASSETS) == 11
@@ -48,6 +49,7 @@ def test_water_hyacinth_lakes_are_not_masked_out():
 
 # --- tile checks ------------------------------------------------------------------------------------------------------
 
+
 def test_a_good_tile_passes():
     assert contract.check_tile(valid_tile()).dtype == np.float32
 
@@ -77,6 +79,7 @@ def test_softmax_gives_probabilities():
 
 
 # --- the real model files ---------------------------------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module", params=["segformer_b0", "unet_r34"])
 def session(request):

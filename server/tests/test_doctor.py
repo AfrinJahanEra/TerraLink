@@ -1,6 +1,6 @@
+import fetch_models
 import pytest
 
-import fetch_models
 from scripts import doctor
 
 
