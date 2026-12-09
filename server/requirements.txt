@@ -27,5 +27,8 @@ numpy==2.5.5
 # Checking, orienting and re-encoding uploaded photos, and drawing the detector's boxes on them
 pillow==13.0.0
 
+# Sending email over SMTP (task emails, meeting links, budget warnings)
+aiosmtplib==5.1.3
+
 # Checking drawn lake outlines (a polygon that crosses itself is refused)
 shapely==2.2.0

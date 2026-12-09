@@ -14,3 +14,5 @@ select = ["E", "F", "I", "B", "UP"]
 "app/repositories/*" = ["E501"]
 # Messages shown to people are kept whole, not split to fit a line.
 "app/services/*" = ["E501"]
+# The words and HTML of emails are kept whole so they can be read and edited as they will be sent.
+"app/mail/*" = ["E501"]

@@ -43,6 +43,17 @@ class Settings(BaseSettings):
     # The phone-photo waste detector: RF-DETR Nano. 0.214 is the score the training run chose on its validation set.
     waste_threshold: float = 0.214
 
+    # Email over SMTP. For Gmail, SMTP_PASS is a 16-character app password (spaces are ignored). Without SMTP_USER
+    # and SMTP_PASS the server still runs: each email is recorded as "failed: email is not set up" in the history.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    smtp_from_name: str = "TerraLink"
+    smtp_reply_to: str = ""
+    # Where the app is served: the buttons in emails and Discord posts link here (task pages, the budget page).
+    app_url: str = "http://localhost:5173"
+
     gee_project: str = ""
     gee_service_account_json: str = ""
     anthropic_api_key: str = ""
