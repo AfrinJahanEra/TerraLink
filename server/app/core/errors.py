@@ -47,6 +47,13 @@ class NotFound(AppError):
     code = "not_found"
 
 
+class Invalid(AppError):
+    """The request is well formed but a value breaks a rule (a reason that is too short, a date in the future)."""
+
+    status_code = 422
+    code = "invalid"
+
+
 class Conflict(AppError):
     """The request is fine but the record's state doesn't allow it (a workflow move that isn't permitted)."""
 
