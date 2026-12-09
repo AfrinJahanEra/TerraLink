@@ -41,11 +41,11 @@ export function BudgetPage() {
     return { requests: waiting, paidByLake: paid }
   }, [expenses, tasks])
 
-  function review(expenseId, decision, note) {
+  async function review(expenseId, decision, note) {
     try {
       const expense = expenses.find((item) => item.id === expenseId)
       const lake = lakeById.get(expense?.siteId)
-      reviewExpense(expenseId, decision, note)
+      await reviewExpense(expenseId, decision, note)
       if (decision !== 'approved') showNotice('Request rejected.')
       else {
         const short = lake ? Math.max(0, Number(expense.amount || 0) - lake.remaining) : 0
@@ -56,10 +56,14 @@ export function BudgetPage() {
     }
   }
 
-  function saveBudget(amount) {
-    setSiteBudget(editing.id, amount)
-    setEditing(null)
-    showNotice(`${editing.name} budget set to ${formatBdt(amount)}.`)
+  async function saveBudget(amount) {
+    try {
+      await setSiteBudget(editing.id, amount)
+      showNotice(`${editing.name} budget set to ${formatBdt(amount)}.`)
+      setEditing(null)
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The budget could not be saved.')
+    }
   }
 
   const over = summary.remaining < 0

@@ -173,7 +173,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
         analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
       }
-      const report = submitReport({
+      const report = await submitReport({
         siteId: siteId && siteId !== 'other' ? siteId : null,
         category,
         description: description.trim(),

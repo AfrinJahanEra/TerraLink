@@ -147,7 +147,7 @@ export function SiteFormModal({ onClose, onCreated }) {
         baselinePhotoId = `baseline-${Date.now()}`
         await putPhoto(baselinePhotoId, await compressImage(photo.file))
       }
-      const id = addSite({
+      const id = await addSite({
         body: {
           name: form.name.trim(),
           location: form.location.trim(),

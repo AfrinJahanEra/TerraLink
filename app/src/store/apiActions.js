@@ -1,0 +1,190 @@
+/**
+ * What each AppProvider action does when the app runs against the TerraLink API: send the change to its endpoint, then fetch the
+ * workspace again so every screen shows what the server now holds. The rules (who may do what, no self-review, reasons of at least
+ * five characters, the budget arithmetic) are the server's; a refusal comes back as an ApiError whose message is already plain
+ * English, and the page shows it the way it showed the local rule's message.
+ *
+ * Kept free of React so it can be tested with a fake client. Names, arguments and return values follow the local actions, so the
+ * pages do not care which mode they run in.
+ */
+const trim = (value) => (typeof value === 'string' ? value.trim() : value)
+const isoDay = (value) => (value ? String(value).slice(0, 10) : value)
+
+/** The frontend names a person; the API wants an id. Ids pass through, so callers can move to ids without a change here. */
+export function memberIdFor(teamMembers, { id, name }) {
+  if (id) return id
+  const found = teamMembers.find((member) => member.name === name)
+  if (!found) throw new Error('Choose a team member from the list.')
+  return found.id
+}
+
+/** Only the fields that were given, in the API's names. A PATCH must not send what the person did not change. */
+export function planBody(changes, teamMembers) {
+  const body = {}
+  if (changes.title !== undefined) body.title = trim(changes.title)
+  if (changes.description !== undefined) body.description = trim(changes.description)
+  if (changes.assigneeId || changes.assignee) body.assignee_id = memberIdFor(teamMembers, { id: changes.assigneeId, name: changes.assignee })
+  if (changes.dueDate !== undefined) body.due_date = isoDay(changes.dueDate)
+  if (changes.priority !== undefined) body.priority = changes.priority
+  if (changes.estimatedCost !== undefined) body.estimated_cost = Number(changes.estimatedCost) || 0
+  if (changes.notifications) {
+    body.notify_email = Boolean(changes.notifications.email)
+    body.notify_calendar = Boolean(changes.notifications.calendar)
+  }
+  return body
+}
+
+export function taskBody(task, teamMembers) {
+  return {
+    title: trim(task.title),
+    description: trim(task.description) || null,
+    site_id: task.siteId,
+    report_id: task.reportId || null,
+    assignee_id: memberIdFor(teamMembers, { id: task.assigneeId, name: task.assignee }),
+    due_date: isoDay(task.dueDate),
+    priority: task.priority ?? 'Medium',
+    estimated_cost: Number(task.estimatedCost) || 0,
+    notify_email: task.notifications?.email ?? true,
+    notify_calendar: task.notifications?.calendar ?? true,
+  }
+}
+
+/** A task made while reviewing a report: the report and its lake come from the report itself. */
+export function draftBody(task, teamMembers) {
+  const { report_id: reportId, ...draft } = taskBody(task, teamMembers) // eslint-disable-line no-unused-vars
+  return draft
+}
+
+export function memberBody(member) {
+  const body = {}
+  if (member.name !== undefined) body.name = trim(member.name)
+  if (member.email !== undefined) body.email = trim(member.email)
+  // The frontend calls the job title `role` ("Field Coordinator"); the API calls it job_title.
+  if (member.role !== undefined || member.jobTitle !== undefined) body.job_title = member.jobTitle ?? member.role
+  if (member.availability !== undefined) body.availability = member.availability
+  if (member.capacity !== undefined) body.capacity = member.capacity === '' || member.capacity === null ? null : Number(member.capacity)
+  return body
+}
+
+export function reportBody(report) {
+  return {
+    category: report.category,
+    description: trim(report.description),
+    location: { lat: report.latitude, lon: report.longitude },
+    observed_at: isoDay(report.observedAt),
+    reporter_name: trim(report.reporter?.name) || null,
+    reporter_contact: trim(report.reporter?.contact) || null,
+    reporter_email: trim(report.reporter?.email) || null,
+    // Photos reach the server through signed uploads (the next phase); until then a report goes in with its description and pin.
+    photo_ids: [],
+  }
+}
+
+export function expenseBody(expense) {
+  return {
+    task_id: expense.taskId || null,
+    site_id: expense.taskId ? null : expense.siteId || null,
+    category: expense.category,
+    amount: Number(expense.amount),
+    date: isoDay(expense.date),
+    description: trim(expense.description),
+    receipt_note: trim(expense.receiptNote) || null,
+    top_up: expense.topUp ? { amount: Number(expense.topUp.amount), reason: trim(expense.topUp.reason) } : null,
+  }
+}
+
+/** The pieces of an expense the pages read after saving it: whether it was accepted, and any extra-budget request. */
+export function expenseResult(saved) {
+  return {
+    id: saved.id,
+    approvalStatus: saved.approval_status,
+    autoApproved: saved.auto_approved,
+    topUp: saved.top_up ?? undefined,
+  }
+}
+
+export function createApiActions({ api, refresh, teamMembers, rememberReport = () => {}, offline = {} }) {
+  /** Send a change, then pull the new workspace. The refresh failing must not turn a saved change into an error. */
+  async function change(request) {
+    const result = await request
+    await refresh()
+    return result
+  }
+  const unavailable = (message) => async () => {
+    throw new Error(message)
+  }
+
+  return {
+    recordDecision: (decision) => change(api.post(`/sites/${encodeURIComponent(decision.siteId)}/decisions`, { status: decision.status, note: trim(decision.note) })),
+
+    async addSite(site) {
+      const saved = await change(api.post('/sites', {
+        name: trim(site.body.name),
+        name_bn: trim(site.nameBn) || null,
+        location: trim(site.body.location),
+        type: site.type,
+        authority: site.authority ? [site.authority].flat() : [],
+        outline: site.body.ring,
+        holes: site.body.holes ?? [],
+        status: site.status || null,
+        review_note: trim(site.reviewNote) || null,
+        planned_budget: Number(site.plannedBudget) > 0 ? Number(site.plannedBudget) : null,
+      }))
+      return saved.id
+    },
+
+    async submitReport(report) {
+      const saved = await api.post('/public/reports', reportBody(report))
+      rememberReport(saved)
+      return { ...report, id: saved.id, siteId: saved.site_id ?? report.siteId ?? null, trackingToken: saved.tracking_token, status: 'pending' }
+    },
+
+    /** With a task, the server verifies the report and creates the task in one transaction. Resolves to { id, followUp } for that task. */
+    async reviewReport(reportId, status, note, task = null) {
+      const saved = await change(api.post(`/reports/${encodeURIComponent(reportId)}/review`, { status, note: trim(note) || null, task: task ? draftBody(task, teamMembers) : null }))
+      if (!task) return null
+      const newest = (saved.tasks ?? []).map((item) => item.id).sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, ''))).at(-1)
+      return { id: newest, followUp: Promise.resolve([]) }
+    },
+
+    /** Resolves to { id, followUp }: the server makes the id, and its emails are sent by the server (nothing to wait for here). */
+    async createTask(task) {
+      const saved = await change(api.post('/tasks', taskBody(task, teamMembers)))
+      return { id: saved.id, followUp: Promise.resolve([]) }
+    },
+
+    updateTaskPlan: (taskId, changes) => change(api.patch(`/tasks/${encodeURIComponent(taskId)}/plan`, planBody(changes, teamMembers))),
+    addTaskComment: (taskId, comment) => change(api.post(`/tasks/${encodeURIComponent(taskId)}/comments`, { body: trim(comment.text) })),
+    setTaskStatus: (taskId, status, reason = '') => change(api.post(`/tasks/${encodeURIComponent(taskId)}/status`, { status, reason: trim(reason) || null })),
+    submitCompletion: unavailable(offline.submitCompletion ?? 'Sending completion photos arrives with the next release of the server.'),
+    reviewCompletion: (taskId, { decision, outcome, note }) => change(api.post(`/tasks/${encodeURIComponent(taskId)}/review`, { decision, outcome: decision === 'approved' ? outcome : null, note: trim(note) || null })),
+    addTaskBudget: (taskId, amount, reason = '') => change(api.post(`/tasks/${encodeURIComponent(taskId)}/budget`, { amount: Number(amount), reason: trim(reason) || null })),
+
+    async addExpense(expense) {
+      return expenseResult(await change(api.post('/expenses', expenseBody(expense))))
+    },
+    reviewExpense: (expenseId, decision, note = '') => change(api.post(`/expenses/${encodeURIComponent(expenseId)}/review`, { decision, note: trim(note) || null })),
+    setSiteBudget: (siteId, amount) => change(api.put(`/sites/${encodeURIComponent(siteId)}/budget`, { planned: Number(amount) })),
+
+    addTeamMember: (member) => change(api.post('/team', memberBody(member))),
+    updateTeamMember: (memberId, changes) => change(api.patch(`/team/${encodeURIComponent(memberId)}`, memberBody(changes))),
+
+    /** The Google event is made by the browser before this; the API stores the meeting (and who is in it). */
+    saveMeeting: (meeting) => change(api.post('/meetings', {
+      title: meeting.title,
+      agenda: trim(meeting.agenda) || null,
+      date: isoDay(meeting.date),
+      start_time: meeting.startTime,
+      duration_minutes: Number(meeting.durationMinutes),
+      site_id: meeting.siteId || null,
+      task_id: meeting.taskId || null,
+      guests: meeting.guests,
+      meet_url: meeting.meetUrl || null,
+      calendar_url: meeting.calendarUrl || null,
+      google_event_id: meeting.googleEventId || null,
+    })),
+
+    saveComparison: unavailable(offline.saveComparison ?? 'Saving a satellite measurement arrives with the satellite release of the server.'),
+    resetDemo: unavailable(offline.resetDemo ?? 'The demo cannot be reset from the app while it is connected to the server.'),
+  }
+}

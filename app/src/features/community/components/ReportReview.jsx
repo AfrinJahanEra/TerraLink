@@ -55,16 +55,18 @@ export function ReportReview({ report, site, onDone }) {
     return found
   }
 
-  function assignTask() {
+  /** The task to create alongside the review. Not created here: the review does it in one step, so a failure changes nothing. */
+  function taskDraft() {
     const member = members.find((item) => item.name === assignee)
     const id = `TL-${tasks.reduce((highest, item) => Math.max(highest, Number(item.id.replace('TL-', '')) || 0), 100) + 1}`
-    const followUp = createTask({
+    return {
       id,
       title: title.trim(),
       description: `Report ${report.id}: ${report.description}\n\nVisit the site, photograph the problem and the work done, and record the cost.`,
       site: site.name,
       siteId: site.id,
       assignee,
+      assigneeId: member.id,
       initials: member.initials,
       dueDate,
       due: formatTaskDate(dueDate),
@@ -77,18 +79,17 @@ export function ReportReview({ report, site, onDone }) {
       createdAt: new Date().toISOString(),
       comments: [],
       activityHistory: [createActivity(`Task created from verified report ${report.id}`, role.user.name)],
-    })
-    return { id, followUp }
+    }
   }
 
-  function verify() {
+  async function verify() {
     const found = showTask ? checkTask() : {}
     setErrors(found)
     if (Object.keys(found).length) return
     try {
-      // The task first: if it cannot be created, nothing else changes.
-      const task = showTask ? assignTask() : null
-      if (open) reviewReport(report.id, 'verified', note.trim() || 'Evidence accepted')
+      const draft = showTask ? taskDraft() : null
+      // A report that is still open is verified and given its task in one step; a verified one only gets another task.
+      const task = open ? await reviewReport(report.id, 'verified', note.trim() || 'Evidence accepted', draft) : draft ? await createTask(draft) : null
       setNote('')
       setBudget('')
       setAddingTask(false)
@@ -98,12 +99,17 @@ export function ReportReview({ report, site, onDone }) {
     }
   }
 
-  function reject() {
+  async function reject() {
     if (note.trim().length < 5) {
       setErrors({ note: 'Write a short reason to reject the report.' })
       return
     }
-    reviewReport(report.id, 'rejected', note.trim())
+    try {
+      await reviewReport(report.id, 'rejected', note.trim())
+    } catch (error) {
+      setErrors({ form: error instanceof Error ? error.message : 'Something went wrong. Try again.' })
+      return
+    }
     setNote('')
     setErrors({})
     onDone(`${report.id} rejected.`)
@@ -145,7 +151,7 @@ export function ReportReview({ report, site, onDone }) {
       {errors.form && <p role="alert" className="text-xs font-medium text-rose-600">{errors.form}</p>}
 
       <div className="flex flex-wrap justify-end gap-2 pt-1">
-        {report.status === 'rejected' && <Button type="button" variant="secondary" onClick={() => reviewReport(report.id, 'under_review', 'Review reopened')} className="h-10 px-5">Reopen review</Button>}
+        {report.status === 'rejected' && <Button type="button" variant="secondary" onClick={async () => { try { await reviewReport(report.id, 'under_review', 'Review reopened') } catch (error) { setErrors({ form: error.message }) } }} className="h-10 px-5">Reopen review</Button>}
         {open && <Button type="button" variant="secondary" onClick={reject} className="h-10 px-5">Reject</Button>}
         {open && <Button type="button" onClick={verify} className="h-10 px-5">{canAssign ? 'Verify and assign task' : 'Verify report'}</Button>}
         {report.status === 'verified' && canAssign && !addingTask && <Button type="button" variant="secondary" onClick={() => setAddingTask(true)} className="h-10 px-5">{report.tasks?.length ? 'Assign another task' : 'Assign a task'}</Button>}

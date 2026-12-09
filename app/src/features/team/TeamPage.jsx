@@ -40,7 +40,7 @@ export function TeamPage() {
     setModalOpen(true)
   }
 
-  function saveMember(changes) {
+  async function saveMember(changes) {
     const duplicate = teamMembers.some((member) => (
       member.id !== editingMember?.id
       && (member.email.toLowerCase() === changes.email.toLowerCase() || member.name.toLowerCase() === changes.name.toLowerCase())
@@ -49,14 +49,18 @@ export function TeamPage() {
       showNotice('A team member with this name or email already exists.')
       return
     }
-    if (editingMember) {
-      updateTeamMember(editingMember.id, changes)
-      showNotice(`${changes.name} updated.`)
-    } else {
-      addTeamMember({ ...changes, id: `member-${Date.now()}` })
-      showNotice(`${changes.name} added.`)
+    try {
+      if (editingMember) {
+        await updateTeamMember(editingMember.id, changes)
+        showNotice(`${changes.name} updated.`)
+      } else {
+        await addTeamMember({ ...changes, id: `member-${Date.now()}` })
+        showNotice(`${changes.name} added.`)
+      }
+      setModalOpen(false)
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The team record could not be saved.')
     }
-    setModalOpen(false)
   }
 
   return (
