@@ -70,3 +70,43 @@ def team_row(auth_user_id, **overrides) -> dict:
     )
     values.update(overrides)
     return values
+
+
+class FakeAuth:
+    """Stands in for Supabase Auth's admin API: remembers what it was asked and can be told to fail."""
+
+    def __init__(self):
+        self.calls: list[tuple] = []
+        self.fail_with: Exception | None = None
+        self.next_id: UUID | None = None
+
+    def _record(self, *call):
+        self.calls.append(call)
+        if self.fail_with:
+            raise self.fail_with
+
+    async def create_user(self, email, password, name):
+        self._record("create_user", email, password, name)
+        return self.next_id or uuid4()
+
+    async def invite_user(self, email, name):
+        self._record("invite_user", email, name)
+        return self.next_id or uuid4()
+
+    async def set_password(self, user_id, password):
+        self._record("set_password", user_id, password)
+
+    async def set_banned(self, user_id, banned):
+        self._record("set_banned", user_id, banned)
+
+    async def send_recovery(self, email):
+        self._record("send_recovery", email)
+
+    async def delete_user(self, user_id):
+        self.calls.append(("delete_user", user_id))
+
+    async def close(self):
+        pass
+
+    def named(self, name):
+        return [call for call in self.calls if call[0] == name]
