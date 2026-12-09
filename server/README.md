@@ -4,7 +4,7 @@ Everything that runs on a server lives here; the React frontend is in [`../app`]
 
 The target backend is **FastAPI + Supabase** (Postgres, auth and file storage). The foundation is built and tested:
 sign-in with a team gate, admin account management, the database schema and a background worker (see
-[docs/PHASE_1.md](docs/PHASE_1.md), which also says how to test it, and [docs/PHASE_0.md](docs/PHASE_0.md) for the local
+[docs/PHASE_1.md](docs/PHASE_1.md) and [docs/PHASE_2.md](docs/PHASE_2.md), which also say how to test them, and [docs/PHASE_0.md](docs/PHASE_0.md) for the local
 setup and model weights). The records themselves (sites, tasks, reports, ...) arrive in Phase 2. Until then, the working
 backend is the small Node layer in [`node/`](node), which the frontend's dev server starts by itself.
 
@@ -12,7 +12,7 @@ backend is the small Node layer in [`node/`](node), which the frontend's dev ser
 
 ```
 server/
-├── app/                     FastAPI application (foundation built: see docs/PHASE_1.md)
+├── app/                     FastAPI application (accounts and the core records API: see docs/PHASE_1.md, docs/PHASE_2.md)
 │   ├── api/
 │   │   └── v1/
 │   │       └── routes/      One router per resource: workspace, photos, reports, sites, tasks, budget, team, email

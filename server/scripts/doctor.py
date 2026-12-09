@@ -57,7 +57,7 @@ def docker_running():
         return False
 
 
-API_PACKAGES = ("fastapi", "uvicorn", "asyncpg", "jwt", "httpx", "pydantic_settings")
+API_PACKAGES = ("fastapi", "uvicorn", "asyncpg", "jwt", "httpx", "pydantic_settings", "shapely")
 
 
 def missing_packages(modules=API_PACKAGES):
