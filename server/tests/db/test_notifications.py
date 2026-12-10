@@ -25,7 +25,7 @@ class FakeMailer:
         if email.to_email in self.refuse:
             raise EmailRejected("550 no such mailbox")
         if email.to_email in self.fail:
-            raise EmailFailed("The mail server was busy")
+            raise EmailFailed("The mail server was busy.")
         self.sent.append(email)
         return f"<{len(self.sent)}@test>"
 

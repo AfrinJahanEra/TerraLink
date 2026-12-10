@@ -131,8 +131,9 @@ async def test_an_email_really_goes_over_smtp_with_login_and_a_refused_address_i
                 ics="BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
             )
         )
-        with pytest.raises(EmailRejected):
+        with pytest.raises(EmailRejected) as refused:
             await mailer.send(Email("gone@t.test", None, "s", "t", "<p>h</p>"))
+        assert str(refused.value) == "The mail server refused this address (550 5.1.1 no such user)."
     finally:
         server.stop()
     assert logins[0] == (b"mail@terralink.test", b"abcdef")  # the spaces in an app password are not part of it

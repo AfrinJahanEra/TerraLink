@@ -176,7 +176,7 @@ export function TaskDetailDrawer({
                   </li>
                 ))}
               </ol>
-              {logs.length > 0 && <div className="mt-3"><CommunicationHistory logs={logs} onResend={resendInvitations && can(role.id, 'schedule.manage') ? (meetingId) => { void resendInvitations(meetingId).catch(() => undefined) } : undefined} /></div>}
+              {logs.length > 0 && <div className="mt-3"><CommunicationHistory logs={logs} onResend={resendInvitations && can(role.id, 'schedule.manage') ? resendInvitations : undefined} /></div>}
             </details>
           )}
         </div>
