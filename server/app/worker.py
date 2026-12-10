@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable
 
 from app.core.config import Settings, get_settings
 from app.db.pool import create_pool
+from app.integrations.dynamic_world import GeeDynamicWorldEstimator
 from app.integrations.email import Mailer, SmtpMailer
 from app.integrations.storage import DiskStorage
 from app.repositories.jobs import Job, JobsRepository
@@ -49,7 +50,7 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
     async def remind(job: Job) -> dict:
         return await remind_due_tasks(pool)
 
-    sat = SatelliteService(pool, storage)
+    sat = SatelliteService(pool, storage, dw_estimator=GeeDynamicWorldEstimator.from_settings(settings))
 
     async def satellite_observe(job: Job) -> dict:
         return await sat.run_observation_job(job)

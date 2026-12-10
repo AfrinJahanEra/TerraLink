@@ -135,18 +135,20 @@ class SatelliteRepository:
         mask_media_id: UUID | None,
         result: dict[str, Any],
         created_by: UUID | None,
+        dw_water_area_m2: float | None = None,
     ) -> ObservationOut:
         obs_id = await self.db.fetchval(
             """insert into satellite_observations (
                  site_id, scene_id, method, water_area_m2, uncertainty_m2, valid_percent, quality,
-                 rgb_media_id, mask_media_id, result, created_by
+                 dw_water_area_m2, rgb_media_id, mask_media_id, result, created_by
                )
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)
                on conflict (site_id, scene_id, method) do update set
                  water_area_m2 = excluded.water_area_m2,
                  uncertainty_m2 = excluded.uncertainty_m2,
                  valid_percent = excluded.valid_percent,
                  quality = excluded.quality,
+                 dw_water_area_m2 = coalesce(excluded.dw_water_area_m2, satellite_observations.dw_water_area_m2),
                  rgb_media_id = coalesce(excluded.rgb_media_id, satellite_observations.rgb_media_id),
                  mask_media_id = coalesce(excluded.mask_media_id, satellite_observations.mask_media_id),
                  result = excluded.result
@@ -158,6 +160,7 @@ class SatelliteRepository:
             uncertainty_m2,
             valid_percent,
             quality,
+            dw_water_area_m2,
             rgb_media_id,
             mask_media_id,
             json.dumps(result),

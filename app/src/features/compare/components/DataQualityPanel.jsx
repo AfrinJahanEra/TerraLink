@@ -6,11 +6,15 @@ const qualityTone = { suitable: 'emerald', limited: 'amber', unavailable: 'slate
 
 /** What a reader needs to judge whether the numbers can be trusted. */
 export function DataQualityPanel({ site, earlier, later, result }) {
+  const hasDynamicWorld = earlier?.dwWaterAreaM2 != null || later?.dwWaterAreaM2 != null
   const rows = [
     ['Taken', (o) => formatAcquired(o.acquiredAt).date],
     ['Cloud cover', (o) => (o.cloudCover === null ? 'Unknown' : `${o.cloudCover.toFixed(1)}%`)],
     ['Lake visible', (o) => `${o.validPercent}%`],
     ['ESA water layer', (o) => `${formatHa(o.sclWaterAreaM2)}, ${Math.round(o.agreement * 100)}% agree`],
+    ...(hasDynamicWorld
+      ? [['Dynamic World', (o) => (o.dwWaterAreaM2 == null ? 'Unavailable' : `${formatHa(o.dwWaterAreaM2)}${o.dwAgreement != null ? `, ${Math.round(o.dwAgreement * 100)}% agree` : ''}`)]]
+      : []),
     ['Image quality', (o) => <Badge tone={qualityTone[o.quality]} className="px-2 py-0.5 text-[10px]">{QUALITY[o.quality].label}</Badge>],
     ['Scene', (o) => <span className="break-all font-mono text-[10px] font-normal text-slate-500">{o.sceneId}</span>],
   ]

@@ -14,6 +14,7 @@ import asyncpg
 
 from app.core.clock import today_in_dhaka
 from app.core.errors import Invalid, NotFound
+from app.integrations.dynamic_world import DynamicWorldEstimator, DynamicWorldResult, apply_dynamic_world
 from app.integrations.satellite import (
     BUFFER_METERS,
     METHOD_COMPOSITE,
@@ -78,6 +79,10 @@ def _observation_payload(
     method: str,
     rgb_media_id: UUID,
     mask_media_id: UUID,
+    agreement: float,
+    quality: str,
+    dw_result: DynamicWorldResult | None = None,
+    dw_agreement: float | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Result JSON stored in satellite_observations.result — mirrors observation.js observe() output."""
@@ -98,11 +103,16 @@ def _observation_payload(
         "waterAreaM2": analysis.water_area_m2,
         "uncertaintyM2": analysis.uncertainty_m2,
         "sclWaterAreaM2": analysis.scl_water_area_m2,
-        "agreement": analysis.agreement,
+        "agreement": agreement,
         "edgePixels": analysis.edge_pixels,
-        "quality": analysis.quality,
+        "quality": quality,
         "imageKeys": {"rgb": str(rgb_media_id), "mask": str(mask_media_id)},
     }
+    if dw_result is not None:
+        payload["dwWaterAreaM2"] = dw_result.water_area_m2
+        payload["dwMeanWaterProb"] = dw_result.mean_water_prob
+        payload["dwSceneCount"] = dw_result.scene_count
+        payload["dwAgreement"] = dw_agreement
     if extra:
         payload.update(extra)
     return payload
@@ -118,11 +128,13 @@ class SatelliteService:
         *,
         scene_finder: Callable[[list[list[float]], str, int], list[SceneCandidate]] = find_scenes,
         scene_reader: Callable[[SceneCandidate, list[float]], SceneRaster] = read_scene,
+        dw_estimator: DynamicWorldEstimator | None = None,
     ):
         self.pool = pool
         self.storage = storage
         self._find_scenes = scene_finder
         self._read_scene = scene_reader
+        self._dw_estimator = dw_estimator
 
     async def request_observation(self, member: Member, req: ObservationRequestIn) -> ObservationJobOut:
         """Returns a cached observation if one already covers the window, otherwise enqueues a background job."""
@@ -262,6 +274,26 @@ class SatelliteService:
         )
         return rgb_id, mask_id, written
 
+    async def _estimate_dynamic_world(
+        self,
+        site: SiteOut,
+        target_date: str,
+        window_days: int,
+    ) -> DynamicWorldResult | None:
+        if self._dw_estimator is None:
+            return None
+        try:
+            return await asyncio.to_thread(
+                self._dw_estimator.estimate_water_area,
+                site.outline,
+                site.holes,
+                target_date,
+                window_days,
+            )
+        except Exception as exc:
+            log.warning("Dynamic World estimate failed for %s (%s): %s", site.id, target_date, exc)
+            return None
+
     async def _persist_observation(
         self,
         *,
@@ -273,8 +305,11 @@ class SatelliteService:
         rgb_bytes: bytes,
         mask_bytes: bytes,
         created_by: UUID | None,
+        dw_result: DynamicWorldResult | None = None,
         extra: dict[str, Any] | None = None,
     ) -> ObservationOut:
+        dw_area = dw_result.water_area_m2 if dw_result is not None else None
+        agreement, dw_agreement, quality = apply_dynamic_world(analysis, dw_area)
         written: list[str] = []
         try:
             async with self.pool.acquire() as connection, connection.transaction():
@@ -298,6 +333,10 @@ class SatelliteService:
                     method=method,
                     rgb_media_id=rgb_id,
                     mask_media_id=mask_id,
+                    agreement=agreement,
+                    quality=quality,
+                    dw_result=dw_result,
+                    dw_agreement=dw_agreement,
                     extra=extra,
                 )
                 obs = await sat_repo.upsert_observation(
@@ -307,7 +346,8 @@ class SatelliteService:
                     water_area_m2=analysis.water_area_m2,
                     uncertainty_m2=analysis.uncertainty_m2,
                     valid_percent=analysis.valid_percent,
-                    quality=analysis.quality,
+                    quality=quality,
+                    dw_water_area_m2=dw_area,
                     rgb_media_id=rgb_id,
                     mask_media_id=mask_id,
                     result=result_json,
@@ -357,6 +397,7 @@ class SatelliteService:
         raster = await asyncio.to_thread(self._read_scene, scene, image_box)
         analysis = await asyncio.to_thread(analyse_scene, raster, site.outline, site.holes)
         rgb_bytes, mask_bytes = await asyncio.to_thread(render_images, raster, analysis.classes, image_box)
+        dw_result = await self._estimate_dynamic_world(site, scene.acquired_at[:10], window_days)
 
         obs = await self._persist_observation(
             site=site,
@@ -367,6 +408,7 @@ class SatelliteService:
             rgb_bytes=rgb_bytes,
             mask_bytes=mask_bytes,
             created_by=requested_by,
+            dw_result=dw_result,
         )
         return {
             "status": "done",
@@ -408,6 +450,7 @@ class SatelliteService:
         merged = await asyncio.to_thread(composite_rasters, rasters)
         analysis = await asyncio.to_thread(analyse_scene, merged, site.outline, site.holes)
         rgb_bytes, mask_bytes = await asyncio.to_thread(render_images, merged, analysis.classes, image_box)
+        dw_result = await self._estimate_dynamic_world(site, target_date[:10], window_days)
 
         anchor = picked[0]
         synthetic_scene = SceneCandidate(
@@ -428,6 +471,7 @@ class SatelliteService:
             rgb_bytes=rgb_bytes,
             mask_bytes=mask_bytes,
             created_by=requested_by,
+            dw_result=dw_result,
             extra={"sceneCount": len(picked), "sceneIds": [s.id for s in picked]},
         )
         return {
