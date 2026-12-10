@@ -85,11 +85,13 @@ class SmtpMailer:
         from_name: str = "TerraLink",
         reply_to: str = "",
         timeout: float = 20,
+        require_tls: bool = True,  # False only for the test's local mail server, which has no certificate
     ):
         self.host, self.port, self.user = host, port, user.strip()
         # Gmail shows app passwords in groups of four; the spaces are not part of the password.
         self.password = re.sub(r"\s+", "", password)
         self.from_name, self.reply_to, self.timeout = from_name, reply_to.strip(), timeout
+        self.require_tls = require_tls
 
     @classmethod
     def from_settings(cls, settings) -> "SmtpMailer":
@@ -122,7 +124,7 @@ class SmtpMailer:
                 username=self.user,
                 password=self.password,
                 use_tls=self.port == 465,  # port 465 is TLS from the first byte; 587 and others upgrade with STARTTLS
-                start_tls=None if self.port == 465 else True,
+                start_tls=None if self.port == 465 or not self.require_tls else True,
                 timeout=self.timeout,
             )
         except (
