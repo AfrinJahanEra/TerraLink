@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import math
+import warnings
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -553,7 +554,8 @@ def composite_rasters(rasters: list[SceneRaster]) -> SceneRaster:
 
     has_valid = valid_counts > 0
     # Suppress all-NaN slice warnings on pixels that were cloudy in every scene.
-    with np.errstate(all="ignore"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
         g_med = np.nanmedian(green_stack, axis=0)
         n_med = np.nanmedian(nir_stack, axis=0)
         rgb_med = np.nanmedian(rgb_stack, axis=0)
