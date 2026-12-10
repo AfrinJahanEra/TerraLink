@@ -52,6 +52,8 @@ echo "seed       seed.sql" >&2
 sql < "$SERVER/supabase/seed.sql" >/dev/null
 
 export TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:${PORT}/terralink"
+# For a command that starts containers of its own: they reach the database by this name over a shared Docker network.
+export TEST_DATABASE_CONTAINER="$NAME"
 if [ $# -gt 0 ]; then
   echo "Running: $*" >&2
   (cd "$SERVER" && "$@")
