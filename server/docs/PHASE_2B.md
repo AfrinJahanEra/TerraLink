@@ -14,6 +14,9 @@ VITE_SUPABASE_URL=http://127.0.0.1:54321
 VITE_SUPABASE_ANON_KEY=<the anon key `supabase status` prints>
 ```
 
+`make db-up` loads the five pilot lakes from `seed.sql`. A stack that was started before they were added needs
+`make db-reset` once, which clears its data.
+
 The Supabase `site_url` is `http://localhost:5173`, so invite and password-reset links land on the app's
 `/set-password` page. Use `localhost`, not `127.0.0.1`, in the browser when following one of those links.
 

@@ -97,6 +97,8 @@ def scenario(seed: int, sites: list[dict]) -> dict:
 async def load(db, workspace: dict, sites: list[dict]) -> None:
     """Writes the same workspace into the database."""
     reviewer = await make_member(db, "Oracle Reviewer", "oracle@t.test")
+    # The seed holds the pilot lakes already; these tests load their own copies (rolled back with the rest).
+    await db.execute("delete from sites where id = any($1)", [site["id"] for site in sites])
     for index, site in enumerate(sites):
         offset = index * 0.02
         await db.execute(
