@@ -43,7 +43,8 @@ These are not bugs; each waits for a later phase, and the app says so in plain w
 - **Photos** came with Phase 3 ([PHASE_3.md](PHASE_3.md)): residents send and scan photos from the public form, and
   coordinators send completion proof and receipts. (In Phase 2b alone, before that, none of these could be sent.)
 - **Saving a satellite comparison** and **Reset demo data** (Phases 5 and 8).
-- **Email, calendar and Discord** are no longer sent by the browser in this mode; the server sends them from Phase 4.
+- **Email** is sent by the server in this mode, and the Discord bot reads the API: see [PHASE_4.md](PHASE_4.md). Google
+  Calendar events are still created by the browser.
 - **The Copilot** is still the rule-based one in the browser (Phase 7).
 
 ## How it was checked
