@@ -34,7 +34,9 @@ jwt_expiry = 3600
 enable_signup = false
 
 [auth.email]
-enable_signup = false
+# The email provider itself, which staff need to sign in with a password. Turning it off refuses every sign-in
+# ("Email logins are disabled"); public sign-up is already blocked by [auth] enable_signup above.
+enabled = true
 enable_confirmations = false
 
 [storage]
