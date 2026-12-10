@@ -25,6 +25,7 @@ from app.schemas.tasks import (
     TaskOut,
 )
 from app.schemas.team import Member
+from app.services import notify
 from app.services import workflow as w
 
 DEFAULT_TOP_UP_REASON = "Budget added by the project manager"
@@ -132,6 +133,7 @@ class TasksService:
             "manual": "Task created",
         }[origin]
         await repo.add_activity(task_id, "created", by.id, source)
+        await notify.task_assigned(connection, task_id)
         return task_id
 
     # --- changing the plan -------------------------------------------------------------------------------------------
@@ -159,6 +161,8 @@ class TasksService:
                 text = "Plan updated: " + ", ".join(sorted(key.replace("_", " ") for key in changes))
             await repo.update_plan(task_id, changes, by.id if reassigned else None)
             await repo.add_activity(task_id, "reassigned" if reassigned else "plan_updated", by.id, text)
+            if reassigned:
+                await notify.task_assigned(connection, task_id)
         return await self.get(by, task_id)
 
     # --- working the task --------------------------------------------------------------------------------------------
@@ -223,6 +227,7 @@ class TasksService:
             await repo.add_activity(
                 task_id, "submitted", member.id, f"Completion evidence submitted ({len(ids)} photo{plural})"
             )
+            await notify.task_completed(connection, task_id)
         return await self.get(member, task_id)
 
     async def review(self, by: Member, task_id: str, data: ReviewIn) -> TaskOut:
@@ -253,6 +258,7 @@ class TasksService:
                 await repo.decide_submission(latest["id"], "returned", note, by.id)
                 await repo.send_back(task_id, {"note": note, "by": by.name, "at": now.isoformat()})
                 await repo.add_activity(task_id, "returned", by.id, f"Returned for more work: {note}")
+                await notify.task_returned(connection, task_id, note, by.name)
         return await self.get(by, task_id)
 
     async def comment(self, member: Member, task_id: str, data: CommentIn) -> TaskOut:
@@ -282,6 +288,21 @@ class TasksService:
         return await self.get(by, task_id)
 
     # --- helpers -----------------------------------------------------------------------------------------------------
+
+    async def remind(self, by: Member, task_id: str) -> dict:
+        """The manager's "send a reminder": queued for the assignee of a task that is still open."""
+        async with self.pool.acquire() as connection, connection.transaction():
+            repo = TasksRepository(connection)
+            task = await self._lock(repo, task_id)
+            if task["status"] in w.TASK_CLOSED:
+                raise Conflict(
+                    f"This task is {task['status']}, so there is nothing to remind about.", code="task_closed"
+                )
+            if not task["assignee_id"] or task["due_date"] is None:
+                raise Conflict("This task needs an assignee and a deadline before a reminder.", code="nobody_to_remind")
+            assignee = await TeamRepository(connection).by_id(task["assignee_id"])
+            queued = await notify.task_reminder(connection, task_id, task["assignee_id"])
+        return {"queued": queued, "recipient": assignee.name, "email": assignee.email}
 
     async def _lock(self, repo: TasksRepository, task_id: str):
         task = await repo.lock(task_id)

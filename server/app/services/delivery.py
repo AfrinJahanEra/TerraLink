@@ -1,0 +1,163 @@
+"""What the worker does with a queued email: look up what it is about, write it, send it, and record the result.
+
+The words are written at send time from what the database holds then. An email that no longer applies (the task was
+cancelled or handed to someone else before the worker got to it) is dropped without a trace in the history.
+
+A mail server that is unreachable or busy is tried again by the job queue; the history gets one "failed" row, after the
+last attempt. A refused address, or email that is not set up, is recorded at once, since trying again cannot help."""
+
+from datetime import timedelta
+from uuid import UUID
+
+from app.core.clock import today_in_dhaka
+from app.integrations.email import Email, EmailFailed, EmailNotConfigured, EmailRejected, Mailer
+from app.mail import templates
+from app.repositories.jobs import Job
+from app.repositories.notifications import NotificationsRepository
+from app.repositories.team import TeamRepository
+from app.services import notify
+
+CLOSED = ("completed", "cancelled")
+
+
+def _urls(app_url: str):
+    base = app_url.rstrip("/")
+    return (lambda task_id: f"{base}/tasks?task={task_id}"), f"{base}/budget"
+
+
+async def _write(repo: NotificationsRepository, settings, payload: dict, name: str, email: str, member_id):
+    """(rendered email, what the history row points at), or None when there is nothing left to say."""
+    kind = payload["kind"]
+    task_url, budget_url = _urls(settings.app_url)
+
+    if kind in ("task_assigned", "task_reminder", "task_returned", "task_completed"):
+        task = await repo.task(payload["task_id"])
+        if task is None:
+            return None
+        about = {"task_id": task["id"]}
+        if kind == "task_completed":
+            if task["status"] != "awaiting_verification":
+                return None
+            latest = await repo.db.fetchrow(
+                """select s.summary, m.name from task_submissions s join team_members m on m.id = s.submitted_by
+                   where s.task_id = $1 order by s.round desc limit 1""",
+                task["id"],
+            )
+            if latest is None:
+                return None
+            return templates.task_completed(
+                task_id=task["id"], title=task["title"], site_name=task["site_name"], assignee_name=latest["name"],
+                manager_name=name, summary=latest["summary"], task_url=task_url(task["id"]),
+            ), about  # fmt: skip
+        # The rest go to the assignee: not if the task has since closed or been given to someone else.
+        if task["status"] in CLOSED or task["assignee_id"] != member_id:
+            return None
+        common = {"task_id": task["id"], "title": task["title"], "site_name": task["site_name"], "assignee_name": name}
+        if kind == "task_returned":
+            return templates.task_returned(
+                **common, reviewer_name=payload["reviewer"], note=payload["note"], task_url=task_url(task["id"])
+            ), about
+        if task["due_date"] is None:
+            return None
+        if kind == "task_reminder":
+            return templates.task_reminder(
+                **common, due=task["due_date"], priority=task["priority"], site_location=task["site_location"],
+                task_url=task_url(task["id"]),
+            ), about  # fmt: skip
+        directions = f"https://www.google.com/maps/dir/?api=1&destination={task['lat']},{task['lon']}"
+        return templates.task_assigned(
+            **common, description=task["description"] or "", priority=task["priority"], due=task["due_date"],
+            site_location=task["site_location"], budget=task["budget"], assigned_by=task["assigned_by"] or "",
+            assignee_email=email, task_url=task_url(task["id"]), directions_url=directions,
+            with_calendar=task["notify_calendar"], organizer_email=settings.smtp_user,
+        ), about  # fmt: skip
+
+    if kind == "over_budget":
+        site = await repo.site_name(payload["site_id"])
+        if site is None:
+            return None
+        return templates.over_budget(
+            site_name=site,
+            planned=payload["planned"],
+            actual=payload["actual"],
+            manager_name=name,
+            budget_url=budget_url,
+        ), {}
+
+    if kind == "expense_decided":
+        expense = await repo.expense(payload["expense_id"])
+        if expense is None or expense["approval_status"] == "pending":
+            return None
+        task_id = expense["task_id"]
+        return templates.expense_decided(
+            expense_id=expense["id"], approved=expense["approval_status"] == "approved", amount=expense["amount"],
+            topup=expense["topup"], description=expense["description"], task_id=task_id or "",
+            site_name=expense["site_name"], note=expense["review_note"] or "", requester_name=name,
+            reviewer_name=expense["reviewer"] or "The manager", link_url=task_url(task_id) if task_id else budget_url,
+        ), {"task_id": task_id}  # fmt: skip
+
+    if kind == "meeting_invite":
+        meeting = await repo.meeting(payload["meeting_id"])
+        if meeting is None or meeting["status"] == "cancelled" or not meeting["meet_url"]:
+            return None
+        task_id = meeting["task_id"]
+        return templates.meeting_invite(
+            title=meeting["title"], day=meeting["date"], start=meeting["start_time"],
+            minutes=meeting["duration_minutes"], agenda=meeting["agenda"] or "", recipient_name=name,
+            organizer_name=meeting["organizer"] or "TerraLink", meet_url=meeting["meet_url"],
+            calendar_url=meeting["calendar_url"] or "", task_id=task_id or "", task_title=meeting["task_title"] or "",
+            site_name=meeting["site_name"] or "", site_location=meeting["site_location"] or "",
+            task_url=task_url(task_id) if task_id else "",
+        ), {"meeting_id": meeting["id"], "task_id": task_id}  # fmt: skip
+
+    raise ValueError(f"Unknown email kind: {kind}")
+
+
+async def deliver(pool, mailer: Mailer, settings, job: Job) -> dict:
+    payload = job.payload
+    repo = NotificationsRepository(pool)
+    member_id = None
+    if payload.get("to_member_id"):
+        member_id = UUID(payload["to_member_id"])
+        member = await TeamRepository(pool).by_id(member_id)
+        if member is None or member.deactivated:
+            return {"skipped": "the person is no longer on the team"}
+        name, email = member.name, member.email
+    else:
+        name, email = payload.get("to_name") or "", payload["to_email"]
+
+    written = await _write(repo, settings, payload, name, email, member_id)
+    if written is None:
+        return {"skipped": "it no longer applies"}
+    rendered, about = written
+    record = {
+        "kind": payload["kind"],
+        "subject": rendered.subject,
+        "recipient_name": name or None,
+        "recipient_email": email,
+        **about,
+    }
+    try:
+        message_id = await mailer.send(
+            Email(email, name or None, rendered.subject, rendered.text, rendered.html, rendered.ics)
+        )
+    except (EmailNotConfigured, EmailRejected) as error:
+        await repo.log(status="failed", reason=str(error)[:500], **record)
+        return {"failed": str(error)[:500]}
+    except EmailFailed as error:
+        if job.attempts >= job.max_attempts:
+            await repo.log(status="failed", reason=str(error)[:500], **record)
+        raise
+    await repo.log(status="sent", **record)
+    return {"sent": message_id}
+
+
+async def remind_due_tasks(pool, today=None) -> dict:
+    """The optional daily job: remind the people whose tasks are due tomorrow or are overdue. Nothing schedules it unless
+    the host's cron inserts it, so it is off by default."""
+    today = today or today_in_dhaka()
+    queued = 0
+    async with pool.acquire() as connection, connection.transaction():
+        for task in await NotificationsRepository(connection).due_for_reminder(today, today + timedelta(days=1)):
+            queued += await notify.task_reminder(connection, task["id"], task["assignee_id"])
+    return {"queued": queued}

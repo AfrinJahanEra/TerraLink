@@ -9,7 +9,7 @@ from app.core.permissions import can
 from app.repositories.sites import SitesRepository
 from app.schemas.sites import BudgetIn, DecisionIn, SiteBudgetOut, SiteCreateIn, SiteOut
 from app.schemas.team import Member
-from app.services import geo
+from app.services import geo, notify
 from app.services.workflow import need_text
 
 PHOTO_KINDS = ("baseline",)
@@ -111,7 +111,10 @@ class SitesService:
             if not await sites.exists(site_id):
                 raise NotFound("No such water body.")
             before = await sites.planned_for_update(site_id)
+            position = await sites.budget_row(site_id)
             if before != data.planned:
                 await sites.set_planned(site_id, data.planned, by.id, (data.reason or "").strip() or None, before)
             row = await sites.budget_row(site_id)
+            # Lowering the plan below what is already spent crosses it too (BACKEND_PLAN.md §2a).
+            await notify.overspend(connection, site_id, position, row)
         return SiteBudgetOut(**row)

@@ -42,3 +42,10 @@ async def get_meeting(
     meeting_id: str, member: Annotated[Member, Depends(require_permission("tasks.view"))], meetings: Meetings
 ):
     return await meetings.get(member, meeting_id)
+
+
+@router.post("/{meeting_id}/resend", status_code=202)
+async def resend_invitations(
+    meeting_id: str, manager: Annotated[Member, Depends(require_permission("schedule.manage"))], meetings: Meetings
+):
+    return await meetings.resend(manager, meeting_id)
