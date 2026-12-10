@@ -7,6 +7,9 @@
 node/node_modules/
 node/local-data/
 
+# Model weights, fetched by ml/fetch_models.py
+models/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -15,3 +18,6 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Uploaded photos (STORAGE_DIR)
+storage/

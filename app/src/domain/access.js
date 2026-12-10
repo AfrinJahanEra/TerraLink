@@ -4,6 +4,7 @@
  *
  * "Own" permissions (marked in comments) also require the task to be assigned to the person.
  */
+const ADMIN = 'admin' // makes accounts and runs the team list; never sees the programme's work or money
 const MANAGER = 'manager'
 const COORDINATOR = 'coordinator'
 
@@ -16,7 +17,7 @@ export const PERMISSIONS = {
   'community.view': [MANAGER],
   'tasks.view': [MANAGER, COORDINATOR], // coordinator sees own tasks only
   'budget.view': [MANAGER],
-  'team.view': [MANAGER],
+  'team.view': [ADMIN, MANAGER],
   'reports.view': [MANAGER],
   'assistant.use': [MANAGER, COORDINATOR],
 
@@ -36,7 +37,10 @@ export const PERMISSIONS = {
   'measurement.save': [MANAGER],
   'community.review': [MANAGER],
   'schedule.manage': [MANAGER], // create Google Calendar meetings with a Meet link
-  'team.manage': [MANAGER],
+  'team.manage': [ADMIN, MANAGER],
+  'accounts.manage': [ADMIN], // turn sign-in on or off, set the role and password, deactivate
+  'community.enter': [MANAGER], // enter a report for a resident who has no smartphone
+  'satellite_waste.review': [MANAGER], // confirm or dismiss what the satellite model found
   'reports.share': [MANAGER],
   'workspace.reset': [MANAGER], // restore the sample data, from Report & settings
 }
@@ -47,6 +51,18 @@ export function can(roleId, permission) {
 
 /** Plain-language summary shown on the Settings tab of Report & settings. Keep it in step with PERMISSIONS above. */
 export const ROLE_ACCESS = {
+  admin: {
+    headline: 'Makes accounts and keeps the team list',
+    can: [
+      'Give someone a sign-in, by invite link or a temporary password',
+      'Choose each person’s role, and turn their sign-in on or off',
+      'Add, edit and deactivate team records',
+    ],
+    cannot: [
+      'See tasks, lakes, reports or budgets',
+      'Change your own access; another admin does that',
+    ],
+  },
   manager: {
     headline: 'Decides, assigns and approves',
     can: [

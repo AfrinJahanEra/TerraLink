@@ -93,25 +93,29 @@ export function SiteDetailsPage() {
   const canSchedule = can('schedule.manage')
   const scheduleVisit = canSchedule ? () => openMeeting({ siteId: site.id, title: `${site.name} field verification visit`, agenda: `Field verification at ${site.name}: check the reported change on site and photograph the shoreline.` }) : null
 
-  function handleDecision({ status: outcome, note }) {
+  async function handleDecision({ status: outcome, note }) {
     const now = new Date()
-    recordDecision({
+    try {
+      await recordDecision({
       siteId: site.id,
       status: outcome,
       note,
       decidedBy: role.user.name,
       decidedAt: now.toISOString(),
       displayDate: new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(now),
-    })
-    showNotice('Decision saved and workspace status updated.')
+      })
+      showNotice('Decision saved and workspace status updated.')
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The decision could not be saved.')
+    }
   }
 
-  function handleCreateTask(task) {
+  async function handleCreateTask(task) {
     const highestId = tasks.reduce((highest, item) => Math.max(highest, Number(item.id.replace('TL-', '')) || 0), 100)
-    const taskId = `TL-${highestId + 1}`
-    createTask({
+    try {
+      const { id: taskId } = await createTask({
       ...task,
-      id: taskId,
+      id: `TL-${highestId + 1}`,
       description: task.notes,
       site: site.name,
       siteId: site.id,
@@ -123,9 +127,12 @@ export function SiteDetailsPage() {
       comments: [],
       activityHistory: [createActivity(`Task created from ${site.name} analysis`, role.user.name)],
       createdAt: new Date().toISOString(),
-    })
-    setTaskOpen(false)
-    showNotice(`${taskId} created and added to the task list.`)
+      })
+      setTaskOpen(false)
+      showNotice(`${taskId} created and added to the task list.`)
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The task could not be created.')
+    }
   }
 
   return (

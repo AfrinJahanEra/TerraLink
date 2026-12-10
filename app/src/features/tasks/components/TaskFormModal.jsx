@@ -32,7 +32,7 @@ export function TaskFormModal({ open, sites, members, initialSiteId, initialAssi
     const member = members.find((item) => item.name === assignee)
     onCreate({
       title: title.trim(), description: description.trim(), site: site.name, siteId,
-      assignee, initials: member.initials, dueDate, estimatedCost: Number(estimatedCost),
+      assignee, assigneeId: member.id, initials: member.initials, dueDate, estimatedCost: Number(estimatedCost),
       priority, notifications: { email: true, calendar: true }, reportId: report?.id ?? null,
     })
   }

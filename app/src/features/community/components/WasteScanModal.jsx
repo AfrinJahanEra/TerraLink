@@ -1,6 +1,7 @@
 import { Circle, CircleCheck, FileText, LoaderCircle, ScanSearch, ShieldAlert, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { detectWaste, renderAnnotated } from '@/features/community/services/wasteDetection'
+import { analyzePhoto } from '@/features/community/services/photoCheck'
+import { apiMode } from '@/shared/services/api'
 import { SEVERITY } from '@/domain/waste'
 import { cn } from '@/shared/utils/cn'
 import { Button } from '@/shared/components/Button'
@@ -45,10 +46,9 @@ function useScan(url, file, onResult, onFailed) {
     const timer = window.setInterval(() => setStep((current) => Math.min(current + 1, STEPS.length - 1)), STEP_MS)
     async function run() {
       try {
-        const detecting = detectWaste(file).then((result) => { if (!cancelled) setPreview(result); return result })
-        const [analysis] = await Promise.all([detecting, wait(STEPS.length * STEP_MS + 300)])
-        const annotatedBlob = analysis.hasWaste ? await renderAnnotated(file, analysis.detections) : null
-        if (!cancelled) callbacks.current.onResult(url, { analysis, annotatedBlob })
+        const detecting = analyzePhoto(file).then((result) => { if (!cancelled) setPreview(result.analysis); return result })
+        const [checked] = await Promise.all([detecting, wait(STEPS.length * STEP_MS + 300)])
+        if (!cancelled) callbacks.current.onResult(url, checked)
       } catch (error) {
         if (!cancelled) callbacks.current.onFailed(error instanceof Error ? error.message : 'The photo could not be analysed.')
       }
@@ -85,7 +85,7 @@ export function WasteScanModal({ items, onResult, onRemove, onClose }) {
             <h2 id="waste-scan-title" className="text-sm font-semibold text-slate-900">AI waste detection</h2>
             <p className="truncate text-[11px] text-slate-500">Photo {Math.min(index, items.length - 1) + 1} of {items.length} · {item.file.name}</p>
           </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">Prototype model</span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">{apiMode ? 'TerraLink detector' : 'Prototype model'}</span>
         </header>
 
         {result || failed
@@ -171,7 +171,7 @@ function ResultView({ item, result, failed, last, onNext, onRemove }) {
               <p className="mt-1 text-xs leading-5 text-slate-700">{result.summary}</p>
             </div>
             <p className="rounded-lg bg-green-50 px-3 py-2 text-[11px] font-medium leading-4 text-green-800">{result.recommendation}</p>
-            <p className="flex items-start gap-2 text-[11px] leading-4 text-slate-500"><FileText size={14} className="mt-px shrink-0" />A PDF report with the marked photo is attached when you submit.</p>
+            <p className="flex items-start gap-2 text-[11px] leading-4 text-slate-500"><FileText size={14} className="mt-px shrink-0" />{apiMode ? 'A PDF report with the marked photo is available once you submit.' : 'A PDF report with the marked photo is attached when you submit.'}</p>
           </>
         ) : (
           <>

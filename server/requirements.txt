@@ -1,19 +1,34 @@
-# Python dependencies of the FastAPI + Supabase backend (server/app).
-# No backend code is written yet: pin exact versions when it is.
+# Runtime packages of the FastAPI backend (server/app), pinned to the versions the tests ran with.
+# Database access is asyncpg and httpx (Supabase Auth admin API, Storage), so the `supabase` SDK is not used.
 
 # Web framework and server
-fastapi
-uvicorn[standard]
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
 
 # Settings from server/.env
-pydantic-settings
+pydantic-settings==2.16.4
 
-# Supabase: Postgres database, auth and file storage
-supabase
+# Postgres (the local Supabase stack)
+asyncpg==0.32.0
+
+# Verifying Supabase sign-in tokens
+pyjwt[crypto]==2.15.1
+
+# Calls to Supabase Auth and Storage
+httpx==0.29.0
 
 # File uploads (report and evidence photos)
-python-multipart
+python-multipart==0.0.34
 
-# Tests
-pytest
-httpx
+# Run the ONNX models (phone waste detector, satellite waste segmenter) and handle their arrays
+onnxruntime==1.32.0
+numpy==2.5.5
+
+# Checking, orienting and re-encoding uploaded photos, and drawing the detector's boxes on them
+pillow==13.0.0
+
+# Sending email over SMTP (task emails, meeting links, budget warnings)
+aiosmtplib==5.1.3
+
+# Checking drawn lake outlines (a polygon that crosses itself is refused)
+shapely==2.2.0

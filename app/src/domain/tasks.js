@@ -6,7 +6,19 @@ export const FIELD_ROLE = 'Field Coordinator'
 
 export const isFieldCoordinator = (member) => member?.role === FIELD_ROLE
 
-export const assignableMembers = (members) => members.filter(isFieldCoordinator)
+/** The server says who can be given work (a coordinator who can sign in); the local demo only knows the job title. */
+export const canBeAssigned = (member) => member?.canBeAssigned ?? isFieldCoordinator(member)
+
+export const assignableMembers = (members) => members.filter(canBeAssigned)
+
+/**
+ * Is this task this person's? The id decides when both have one (the server's records); the name is the fallback for the
+ * local demo, whose older records were written before tasks carried an assignee id.
+ */
+export const isAssignedTo = (task, person) => {
+  if (!task || !person) return false
+  return task.assigneeId && person.id ? task.assigneeId === person.id : task.assignee === person.name
+}
 
 export function isTaskOverdue(task) {
   if (!task.dueDate || isTaskClosed(task)) return false

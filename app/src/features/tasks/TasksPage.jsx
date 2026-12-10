@@ -90,37 +90,41 @@ export function TasksPage() {
     setSearchParams({ new: 'task' })
   }
 
-  function handleCreate(task) {
+  async function handleCreate(task) {
     const highestId = tasks.reduce((highest, item) => Math.max(highest, Number(item.id.replace('TL-', '')) || 0), 100)
-    const id = `TL-${highestId + 1}`
-    const followUp = createTask({
-      ...task,
-      id,
-      due: formatTaskDate(task.dueDate),
-      status: 'open',
-      assignedBy: role.user.name,
-      createdAt: new Date().toISOString(),
-      comments: [],
-      activityHistory: [createActivity(task.reportId ? `Task created from verified report ${task.reportId}` : 'Task created', role.user.name)],
-    })
-    setSearchParams({ task: id }, { replace: true })
-    // A new task is active work: show the list it is in.
-    setTabId(tabs.find((item) => item.match({ status: 'open' }))?.id ?? tabId)
-    showNotice(`${id} created and added to the TerraLink schedule.`)
-    followUp.then((logs) => showNotice(describeTaskFollowUp(id, logs)))
+    try {
+      // With the server the id comes back from it; the number made here is only used by the local demo.
+      const { id, followUp } = await createTask({
+        ...task,
+        id: `TL-${highestId + 1}`,
+        due: formatTaskDate(task.dueDate),
+        status: 'open',
+        assignedBy: role.user.name,
+        createdAt: new Date().toISOString(),
+        comments: [],
+        activityHistory: [createActivity(task.reportId ? `Task created from verified report ${task.reportId}` : 'Task created', role.user.name)],
+      })
+      setSearchParams({ task: id }, { replace: true })
+      // A new task is active work: show the list it is in.
+      setTabId(tabs.find((item) => item.match({ status: 'open' }))?.id ?? tabId)
+      showNotice(`${id} created and added to the TerraLink schedule.`)
+      followUp.then((logs) => showNotice(describeTaskFollowUp(id, logs)))
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The task could not be created.')
+    }
   }
 
   function handleUpdate(changes) {
     const memberChanged = changes.assignee !== selectedTask.assignee
     const action = memberChanged ? `Task reassigned to ${changes.assignee}` : 'Task plan updated'
-    updateTaskPlan(selectedTask.id, { ...changes, due: formatTaskDate(changes.dueDate) }, createActivity(action, role.user.name))
-    showNotice(`${selectedTask.id} updated.`)
+    return guarded(() => updateTaskPlan(selectedTask.id, { ...changes, due: formatTaskDate(changes.dueDate) }, createActivity(action, role.user.name)), `${selectedTask.id} updated.`)()
   }
 
+  /** Runs a change that may be refused (by a local rule, or by the server) and says so in the notice instead of throwing. */
   function guarded(action, success) {
-    return (...args) => {
+    return async (...args) => {
       try {
-        action(...args)
+        await action(...args)
         if (success) showNotice(success)
       } catch (error) {
         showNotice(error instanceof Error ? error.message : 'That change was not allowed.')
@@ -131,22 +135,21 @@ export function TasksPage() {
   async function handleExpense(expense) {
     const highestId = expenses.reduce((highest, item) => Math.max(highest, Number(item.id.replace('EXP-', '')) || 0), 0)
     const id = `EXP-${String(highestId + 1).padStart(3, '0')}`
-    const entry = addExpense({ ...expense, id, createdBy: role.user.name, createdAt: new Date().toISOString() }, createActivity(expense.topUp ? `${formatBdt(expense.amount)} expense recorded with a request for ${formatBdt(expense.topUp.amount)} extra budget` : `${formatBdt(expense.amount)} expense recorded`, role.user.name))
+    const entry = await addExpense({ ...expense, id, createdBy: role.user.name, createdAt: new Date().toISOString() }, createActivity(expense.topUp ? `${formatBdt(expense.amount)} expense recorded with a request for ${formatBdt(expense.topUp.amount)} extra budget` : `${formatBdt(expense.amount)} expense recorded`, role.user.name))
     setExpenseFormOpen(false)
     showNotice(entry.approvalStatus === 'approved'
-      ? `${id} recorded${entry.autoApproved ? ' within the budget and accepted' : ' and approved'}.`
-      : `${id} sent for approval with a request for ${formatBdt(entry.topUp?.amount)} of extra budget.`)
+      ? `${entry.id} recorded${entry.autoApproved ? ' within the budget and accepted' : ' and approved'}.`
+      : `${entry.id} sent for approval with a request for ${formatBdt(entry.topUp?.amount)} of extra budget.`)
   }
 
   function handleComment(text) {
     const now = new Date()
     const displayDate = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(now)
-    addTaskComment(
+    return guarded(() => addTaskComment(
       selectedTask.id,
       { id: `comment-${Date.now()}`, author: role.user.name, text, time: displayDate },
       createActivity('Inspection note added', role.user.name),
-    )
-    showNotice('Inspection note added.')
+    ), 'Inspection note added.')()
   }
 
   return (
@@ -201,7 +204,7 @@ export function TasksPage() {
           onReviewCompletion={guarded((review) => reviewCompletion(selectedTask.id, review), 'Review recorded.')}
           onAddExpense={() => setExpenseFormOpen(true)}
           onReviewExpense={guarded((expenseId, decision, note) => reviewExpense(expenseId, decision, note))}
-          onAddBudget={(amount, reason) => { addTaskBudget(selectedTask.id, amount, reason); showNotice(`${formatBdt(amount)} added to ${selectedTask.id}'s budget.`) }}
+          onAddBudget={guarded((amount, reason) => addTaskBudget(selectedTask.id, amount, reason), `${selectedTask.id}'s budget was raised.`)}
           onEmailReminder={() => emailTaskReminder(selectedTask).then((log) => showNotice(describeEmailResult([log], 'reminder')))}
         />
       )}

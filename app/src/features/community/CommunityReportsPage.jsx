@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ReportCard } from './ReportCard'
 import { ReportDetail } from '@/features/community/components/ReportDetail'
 import { ReportReview } from '@/features/community/components/ReportReview'
+import { ResidentReportModal } from '@/features/community/components/ResidentReportModal'
 import { ComparisonModal } from '@/features/compare/ComparisonModal'
 import { Button } from '@/shared/components/Button'
 import { Toast } from '@/shared/components/Toast'
@@ -23,15 +24,18 @@ const FILTERS = [
 ]
 
 export function CommunityReportsPage() {
-  const { can, sites, communityReports } = useApp()
+  const { can, sites, communityReports, enterReport } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const [statusFilter, setStatusFilter] = useState(() => (communityReports.some(FILTERS[0].match) ? 'review' : 'all'))
   const [comparingId, setComparingId] = useState(null)
+  const [residentOpen, setResidentOpen] = useState(false)
   const [notice, showNotice] = useNotice(4000)
   const siteFilter = searchParams.get('site') ?? 'all'
   const selectedId = searchParams.get('report')
   const canReview = can('community.review')
   const canCompare = can('measurement.run')
+  // Entering a report for a resident is a server feature (`community.enter`): the local demo has nowhere to mark it as staff-entered.
+  const canEnter = can('community.enter') && Boolean(enterReport)
 
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((filter) => [filter.id, communityReports.filter(filter.match).length])), [communityReports])
   const matchesStatus = FILTERS.find((filter) => filter.id === statusFilter).match
@@ -83,6 +87,7 @@ export function CommunityReportsPage() {
             {label}<span className={cn('tabular-nums', statusFilter === id ? 'text-slate-500' : 'text-slate-400')}>{counts[id]}</span>
           </button>
         ))}
+        {canEnter && <button type="button" onClick={() => setResidentOpen(true)} className="ml-auto inline-flex h-9 shrink-0 items-center rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-800">New report for a resident</button>}
         <select aria-label="Water body" value={siteFilter} onChange={(event) => setParam('site', event.target.value)} className="ml-auto h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-400">
           <option value="all">All water bodies</option>
           {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
@@ -123,6 +128,12 @@ export function CommunityReportsPage() {
       </div>
 
       {comparing && <ComparisonModal site={comparing} onClose={closeComparison} />}
+      <ResidentReportModal key={String(residentOpen)} open={residentOpen} sites={sites} onClose={() => setResidentOpen(false)} onSave={async (report) => {
+        const id = await enterReport(report)
+        setResidentOpen(false)
+        setStatusFilter('review')
+        showNotice(`${id} saved for the resident. It is waiting for review.`)
+      }} />
       <Toast message={notice} />
     </div>
   )

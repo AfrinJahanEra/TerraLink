@@ -1,0 +1,56 @@
+"""What routes depend on: the signed-in member, and permission checks. Routes never read headers or tables directly."""
+
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from app.core.errors import Forbidden, ServiceUnavailable, Unauthorized
+from app.core.permissions import can
+from app.repositories.team import TeamRepository
+from app.schemas.team import Member
+from app.services.auth import require_team_member
+
+
+def get_pool(request: Request):
+    pool = request.app.state.pool
+    if pool is None:
+        raise ServiceUnavailable("The database is not reachable.")
+    return pool
+
+
+def get_media(request: Request):
+    """Photo uploads and reads: the shared storage and, when its weights are installed, the waste detector."""
+    from app.services.media import MediaService
+
+    state = request.app.state
+    return MediaService(get_pool(request), state.storage, state.detector)
+
+
+def bearer_token(request: Request) -> str:
+    header = request.headers.get("Authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise Unauthorized("Sign in to continue.", code="not_signed_in")
+    return token.strip()
+
+
+async def current_member(request: Request, token: Annotated[str, Depends(bearer_token)]) -> Member:
+    """The signed-in team member. Raises 401 without a valid token and 403 unless the team row lets them in (§1a)."""
+    identity = await request.app.state.verifier.verify(token)
+    member = await TeamRepository(get_pool(request)).by_auth_user_id(identity.user_id)
+    return require_team_member(member)
+
+
+CurrentMember = Annotated[Member, Depends(current_member)]
+
+
+def require_permission(permission: str) -> Callable:
+    """Passes only when the member's role has the permission: Depends(require_permission("budget.view"))."""
+
+    async def check(member: CurrentMember) -> Member:
+        if not can(member.app_role, permission):
+            raise Forbidden("You don't have permission to do that.", code="forbidden")
+        return member
+
+    return check

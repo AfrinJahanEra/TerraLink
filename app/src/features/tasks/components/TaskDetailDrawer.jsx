@@ -8,7 +8,7 @@ import { useMeeting } from '@/features/meetings/useMeeting'
 import { cn } from '@/shared/utils/cn'
 import { formatBdt } from '@/shared/utils/currency'
 import { directionsUrl } from '@/shared/utils/directions'
-import { isTaskOverdue, relativeDue } from '@/domain/tasks'
+import { isAssignedTo, isTaskOverdue, relativeDue } from '@/domain/tasks'
 import { CommunicationHistory } from '@/features/notifications/CommunicationHistory'
 import { Badge } from '@/shared/components/Badge'
 import { CompletionReview } from './CompletionReview'
@@ -35,7 +35,9 @@ function TaskPlan({ task, members, onUpdate }) {
   function save(event) {
     event.preventDefault()
     const member = options.find((item) => item.name === assignee)
-    onUpdate({ assignee, initials: member.initials, dueDate, estimatedCost: Number(budget) })
+    // The placeholder for a person who is no longer offered has no real id, and an unchanged person needs none.
+    const assigneeId = assignee !== task.assignee && member.id !== 'current-assignee' ? member.id : undefined
+    onUpdate({ assignee, assigneeId, initials: member.initials, dueDate, estimatedCost: Number(budget) })
   }
 
   return (
@@ -62,7 +64,7 @@ export function TaskDetailDrawer({
   const permitted = (permission) => can(role.id, permission)
   // The field coordinator sees what the work needs; the manager also gets the plan, the follow-ups and the record.
   const fieldView = role.id === 'coordinator'
-  const ownTask = fieldView && task.assignee === role.user.name
+  const ownTask = fieldView && isAssignedTo(task, role.user)
   // A coordinator can act only on their own tasks; the manager acts on any task their permissions allow.
   const forThisTask = (permission) => permitted(permission) && (!fieldView || ownTask)
   const closed = isTaskClosed(task)

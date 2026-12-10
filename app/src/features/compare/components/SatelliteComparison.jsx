@@ -60,9 +60,9 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
     onDatesChange(next)
   }
 
-  function save() {
+  async function save() {
     try {
-      saveComparison({ siteId: site.id, earlier: earlier.observation, later: later.observation, result })
+      await saveComparison({ siteId: site.id, earlier: earlier.observation, later: later.observation, result })
       showNotice('Measurement saved to the site record.')
     } catch (error) {
       showNotice(error instanceof Error ? error.message : 'The measurement could not be saved.')

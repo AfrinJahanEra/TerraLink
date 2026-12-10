@@ -1,0 +1,18 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["node", "models", ".venv"]
+
+[lint]
+# E/F: errors and unused code, I: import order, B: likely bugs, UP: outdated syntax
+select = ["E", "F", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# SQL strings in tests read better on one line.
+"tests/**" = ["E501"]
+
+# SQL reads best on one line per clause, so long strings are fine in the repositories.
+"app/repositories/*" = ["E501"]
+# Messages shown to people are kept whole, not split to fit a line.
+"app/services/*" = ["E501"]
+# The words and HTML of emails are kept whole so they can be read and edited as they will be sent.
+"app/mail/*" = ["E501"]

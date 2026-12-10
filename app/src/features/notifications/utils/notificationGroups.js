@@ -1,10 +1,13 @@
 import { REPORT_CATEGORIES } from '@/domain/reports'
 import { isTaskClosed } from '@/domain/status'
 import { formatBdt } from '@/shared/utils/currency'
-import { formatShortDate } from '@/shared/utils/dates'
+import { addDays, formatShortDate, todayInDhaka } from '@/shared/utils/dates'
 import { daysUntilDue, isTaskOverdue } from '@/domain/tasks'
 
 const late = (task) => `${-daysUntilDue(task.dueDate)}d late`
+const dhakaDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date(iso))
+/** How long an answer to a request for extra money stays in the bell. */
+export const DECIDED_DAYS = 7
 
 /**
  * What waits for the signed-in person, in groups for the bell in the top bar. Each item links to the thing itself
@@ -21,6 +24,18 @@ export function notificationGroups(roleId, scope) {
         {
           id: 'returned', label: 'Sent back to you', to: '/tasks',
           items: open.filter((task) => task.status === 'in_progress' && task.lastReturn).map((task) => ({ id: `returned:${task.id}:${task.lastReturn.at}`, title: task.title, detail: task.lastReturn.note, to: taskLink(task) })),
+        },
+        {
+          // A request for extra budget has no task to finish, so its answer is shown for a week and then leaves the bell.
+          id: 'decided', label: 'Money requests decided', to: '/tasks',
+          items: scope.expenses
+            .filter((expense) => expense.topUp && ['approved', 'rejected'].includes(expense.approvalStatus) && expense.reviewedAt && dhakaDay(expense.reviewedAt) >= addDays(todayInDhaka(), -DECIDED_DAYS))
+            .map((expense) => ({
+              id: `decided:${expense.id}:${expense.reviewedAt}`,
+              title: `${formatBdt(expense.topUp.amount)} extra · ${expense.description}`,
+              detail: `${expense.approvalStatus === 'approved' ? 'Approved' : 'Rejected'}${expense.reviewNote ? `: ${expense.reviewNote}` : ''}`,
+              to: expense.taskId ? `/tasks?task=${expense.taskId}` : '/tasks',
+            })),
         },
         {
           id: 'late', label: 'Late', to: '/tasks',

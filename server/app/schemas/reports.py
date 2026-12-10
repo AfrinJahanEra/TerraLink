@@ -1,0 +1,125 @@
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.schemas.tasks import TaskDraft
+
+Category = Literal["waste_dumping", "water_pollution", "encroachment", "water_level", "other"]
+ReportStatus = Literal["pending", "under_review", "verified", "rejected"]
+Stage = Literal["submitted", "under_review", "verified", "action_taken", "resolved", "rejected"]
+
+
+class PinIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class ReportIn(BaseModel):
+    """A report from the public form, or entered by staff for a resident (BACKEND_PLAN.md §2a)."""
+
+    category: Category
+    description: str
+    location: PinIn
+    observed_at: date
+    reporter_name: str | None = None
+    reporter_contact: str | None = None
+    reporter_email: str | None = None
+    # Media ids from the photo upload step. The photos were scanned when they were uploaded.
+    photo_ids: list[UUID] = Field(default_factory=list, max_length=3)
+
+
+class Created(BaseModel):
+    id: str
+    tracking_token: str | None
+    stage: Stage
+    site_id: str | None
+    site_name: str | None
+
+
+class TaskRef(BaseModel):
+    id: str
+    title: str
+    status: str
+    resolution: dict | None
+
+
+class HistoryEntry(BaseModel):
+    status: ReportStatus
+    by: str
+    at: datetime
+    note: str | None
+
+
+class Reporter(BaseModel):
+    name: str | None
+    contact: str | None
+    email: str | None
+
+
+class StaffReportOut(BaseModel):
+    """Everything the manager sees, including who reported it."""
+
+    id: str
+    site_id: str | None
+    site_name: str | None
+    category: Category
+    description: str
+    observed_at: date
+    status: ReportStatus
+    stage: Stage
+    resolved: bool
+    latitude: float
+    longitude: float
+    reporter: Reporter
+    submitted_via: Literal["web", "staff"]
+    entered_by: str | None
+    has_photo_evidence: bool
+    photo_ids: list[UUID]
+    tasks: list[TaskRef]
+    history: list[HistoryEntry]
+    created_at: datetime
+
+
+class PublicReportOut(BaseModel):
+    """What the public map shows: no name, no contact, no email, and no rejected reports."""
+
+    id: str
+    site_id: str | None
+    site_name: str | None
+    category: Category
+    observed_at: date
+    stage: Stage
+    latitude: float
+    longitude: float
+    photo_ids: list[UUID]
+    # What the photo check found, in the shape the pages read (see services/waste.py). None when nothing was scanned.
+    ai_analysis: dict | None = None
+
+
+class MineOut(BaseModel):
+    """What a resident sees about their own report: where it is, and the reviewer's latest note."""
+
+    id: str
+    stage: Stage
+    note: str | None
+
+
+class ReviewIn(BaseModel):
+    status: ReportStatus
+    note: str | None = None
+    # Verify and assign in one step: the task is created first, in the same transaction, so if it fails nothing changes.
+    task: TaskDraft | None = None
+
+
+class PublicSiteOut(BaseModel):
+    id: str
+    name: str
+    location: str
+    type: str
+    area_ha: float
+    center: list[float]
+    outline: list[list[float]]
+    holes: list[list[list[float]]]
+    public_group: Literal["stable", "attention", "neutral"]

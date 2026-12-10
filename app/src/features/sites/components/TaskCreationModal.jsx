@@ -25,7 +25,7 @@ export function TaskCreationModal({ open, site, members, onClose, onCreate }) {
   function submitTask(event) {
     event.preventDefault()
     const selectedAssignee = members.find((item) => item.name === assignee)
-    onCreate({ title: title.trim(), assignee, initials: selectedAssignee.initials, dueDate, priority, estimatedCost: Number(estimatedCost), notes: notes.trim() })
+    onCreate({ title: title.trim(), assignee, assigneeId: selectedAssignee.id, initials: selectedAssignee.initials, dueDate, priority, estimatedCost: Number(estimatedCost), notes: notes.trim() })
   }
 
   return (

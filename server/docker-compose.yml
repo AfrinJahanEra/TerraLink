@@ -1,0 +1,44 @@
+# The API and the worker, from one image. The database, Auth and Storage come from the local Supabase stack
+# (`supabase start`), which runs outside this file. Everything runs on this machine (BACKEND_PLAN.md §1b).
+#
+#   cp .env.example .env     then fill in SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY from `supabase status`
+#   docker compose up --build
+#
+# Settings are read from .env. The two addresses below override it on purpose: inside a container, 127.0.0.1 is the
+# container itself, so the Supabase stack on this machine is reached as host.docker.internal.
+
+x-backend: &backend
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    SUPABASE_URL: http://host.docker.internal:54321
+    DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54322/postgres
+    MODEL_DIR: /app/models
+    STORAGE_DIR: /app/storage
+  extra_hosts:
+    - "host.docker.internal:host-gateway" # already defined on Docker Desktop; needed on Linux
+  volumes:
+    - ./models:/app/models:ro # fetched by ml/fetch_models.py
+    - photos:/app/storage # uploaded photos: shared by the API and the worker (which deletes unused ones)
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend
+    ports:
+      # Only the API is published, and only to this machine. Never publish Supabase's ports (BACKEND_PLAN.md §1b).
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    healthcheck:
+      disable: true # no HTTP port; the API's /ready covers the shared database
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  photos:

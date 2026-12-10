@@ -28,7 +28,7 @@ The frontend changes as little as possible.
 
 | Topic | Decision |
 |---|---|
-| Hosting | One Docker image on a container host (Render, Railway, Fly.io or Cloud Run) runs FastAPI plus a worker. Supabase provides Postgres (with PostGIS), Auth and Storage. The frontend stays on Vercel. |
+| Hosting | **Everything but the frontend runs in Docker on one machine of ours; nothing on a cloud host.** `docker compose` runs FastAPI and the worker; the local Supabase stack (`supabase start`) provides Postgres with PostGIS, Auth and Storage; the models are read from `server/models`. **For now the demonstration runs completely locally, frontend included** (Vite dev server, API and Supabase all on localhost, nothing public). When the app goes public later, only the React frontend moves to Vercel, and the API then needs a public HTTPS address that points at this machine: §1b. The hosted Supabase project that was created in the dashboard is not used. |
 | Phone waste model | **RF-DETR Nano**, Apache-2.0 licensed, served with onnxruntime. Wrap it behind a `WasteDetector` interface so YOLO26n stays a drop-in alternative. |
 | Satellite waste model | **SegFormer-B0**, trained on MARIDA + MADOS (11 Sentinel-2 bands, 5 classes), served with onnxruntime behind a `SatelliteWasteSegmenter` interface so U-Net (ResNet-34) stays a drop-in alternative. Its findings are leads for the manager to confirm or dismiss, never automatic status changes. See §4c. |
 | Water measurement | Port the existing NDWI + SCL pipeline to Python now. Add Dynamic World through Google Earth Engine as a third water estimate once GEE access is approved. |
@@ -41,14 +41,14 @@ The frontend changes as little as possible.
 ## 1. Architecture
 
 ```
-Vercel (React SPA) ──HTTPS + Supabase JWT──► FastAPI (container)
+Vercel (React SPA) ──HTTPS + Supabase JWT──► tunnel (§1b) ──► FastAPI (Docker, on our machine)
                                               ├── api/v1/routes/*      validate input, check permission, call a service
                                               ├── services/*           business rules (ported from AppProvider.jsx and domain/)
                                               ├── repositories/*       SQL through asyncpg / Supabase
                                               ├── integrations/*       SMTP, Discord, GEE, STAC, Anthropic, Storage
                                               ├── ml/                  WasteDetector (RF-DETR, ONNX), SatelliteWasteSegmenter (SegFormer-B0, ONNX)
                                               └── worker.py            job runner (satellite runs, scheduled monitoring, emails)
-Supabase: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (photos, rasters, PDFs)
+Supabase, local Docker stack: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (photos, rasters, PDFs)
 ```
 
 **FastAPI is the only writer.** The browser uses Supabase JS only to sign in, and to upload through signed URLs that FastAPI issues. RLS stays on as defence in depth.
@@ -100,7 +100,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 
 **How it works with Supabase Auth.**
 
-- **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml` locally, and turn sign-ups off in the hosted project. Nobody can create an Auth user from the browser.
+- **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml`. Nobody can create an Auth user from the browser, and the Supabase ports are never exposed outside the machine (§1b).
 - **Giving a member sign-in.** The manager or the admin adds the person (§2b); the admin then turns sign-in on for them on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
 - **A request gate on every authenticated call.** FastAPI verifies the JWT, then loads the `team_members` row by `auth_user_id`. No row, sign-in off, or deactivated → **403**. A valid Supabase session alone is never enough.
 - **Deactivating a member.** The row is flagged, the Auth user is banned through the admin API, and the member's tasks stay attached to their id for history. A coordinator with open tasks can't be deactivated, or have sign-in turned off, until the manager reassigns those tasks (§2a). Only the assignee can move a task, so otherwise it would be stuck.
@@ -113,7 +113,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 - The password is stored as a bcrypt hash (`crypt('123', gen_salt('bf'))`) directly in `auth.users`, with a matching `auth.identities` row. This is the standard Supabase seeding pattern.
 - Seeding bypasses Supabase's sign-up password-length check (minimum 6), so the 3-character password works. A password set later through the API must follow the normal rules.
 - The seeded manager, coordinators and office staff are created as `team_members` rows with sign-in **off**. The admin turns sign-in on and sets a password for whoever needs to log in, for example the manager and a coordinator for the demo.
-- **This account is for local and demo use only.** The seed runs only from `supabase db reset` and when `DEMO_MODE=true`. Before a public deployment, change the password or remove the account, and create the real admin through the Supabase dashboard.
+- **This account is for local and demo use only.** The seed runs only from `supabase db reset` and when `DEMO_MODE=true`. Before real staff use, change the password or remove the account, and create the real admin in the local Supabase Studio.
 
 **Local stack with Docker.**
 
@@ -123,6 +123,30 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 - The frontend (`npm run dev` with `VITE_API_URL=http://localhost:8000` and the local `VITE_SUPABASE_*` values) then signs in with the seeded admin.
 
 ---
+
+### 1b. Where it runs
+
+- **Now: a fully local demonstration.** The frontend (`npm run dev`, http://localhost:5173), the API (http://localhost:8000) and the Supabase stack all run on one machine, and nothing is reachable from outside it. Settings: `VITE_API_URL=http://localhost:8000` and `CORS_ORIGINS=http://localhost:5173`. No Vercel, tunnel or Cloudflare/Tailscale account is needed yet, and the exposure rules below do not apply until the app goes public.
+
+**When it goes public (later):**
+
+- **One machine runs everything except the frontend:** a laptop or desktop of ours that is on whenever people use the app. `docker compose` runs the API and the worker. `supabase start` runs the database, Auth and Storage. The models are files in `server/models`, loaded by the API at start-up. There is no cloud host and no hosted Supabase project.
+- **Vercel serves only the built React app.** The app's code runs in each person's browser (the manager's laptop, a coordinator's phone, a resident's phone), so the browser calls the API directly. `localhost` means "this machine" to a browser, so a coordinator's phone can't reach it. The API needs a **public HTTPS address that forwards to our machine**, set as `VITE_API_URL` in Vercel, and its Vercel address goes in `CORS_ORIGINS`.
+
+| Way to get that address | Good | Watch out |
+|---|---|---|
+| Cloudflare Tunnel | Free, stable hostname, no open ports on the router | Needs a domain on Cloudflare for a permanent name |
+| Tailscale Funnel | Free, stable `https://<machine>.<tailnet>.ts.net`, no domain | Public traffic limits apply; check them before the launch |
+| ngrok with a reserved domain | Quick to set up | The free tier has one static domain and request limits |
+| A "quick" tunnel (random address each start) | Fine for a demo | The address changes on every restart, so Vercel's `VITE_API_URL` goes stale |
+
+Pick one when going public; the API doesn't care which. Rules that follow from this setup:
+
+- **Expose only the API port** (FastAPI) through the tunnel. Never forward Supabase's ports (54321 API, 54322 Postgres, 54323 Studio): Studio can read and change every table.
+- **The machine must be awake and online** for anyone to use the app. Use `restart: unless-stopped` in `docker-compose.yml`, start Docker at login, and stop the laptop sleeping. The userflow's residents reporting at night need it up too.
+- **All data sits on this machine's disk.** Phase 8 adds a nightly backup (`pg_dump` plus a copy of the Storage volume) to somewhere else. A lost laptop must not mean lost reports.
+- **Public endpoints matter more** because the machine is reachable from the internet: rate limits and Turnstile (phase 8), upload checks, and no seeded demo admin with `DEMO_MODE=true` once real staff use it.
+- Satellite reads and model scoring run on the same machine and share its CPU with the API. At 28–182 ms a photo or tile, that is fine for a handful of lakes.
 
 ## 2. Data model (Supabase migrations in `server/supabase/migrations/`)
 
@@ -360,7 +384,7 @@ The browser no longer sends these. Today they come from whichever browser makes 
   - mean of the `water` probability (or label == 0) inside the outline, over the same scene/date window;
   - stored as `dw_water_area_m2`;
   - added to the agreement check and the Data quality tab.
-  - **Blocker B2:** GEE Cloud project registration (noncommercial) and a service-account key.
+  - **Blocker B2:** the noncommercial Earth Engine registration is done. Still needed: the Cloud project ID and a service-account key file (the account must be registered for Earth Engine). The key is mounted into the API container, never committed.
 - Missing data stays explicit: `quality`, `validPercent`, and the "no scene" suggestion are returned as now.
 
 ### 4c. Satellite waste model (phase 6): SegFormer-B0
@@ -415,13 +439,13 @@ The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0
 
 - **Domain gap.** It was trained on sea scenes with ACOLITE-corrected reflectance. TerraLink reads Sen2Cor L2A from Earth Search, and the lakes are small inland waters. The Bangladesh preview is only a visual check; there are no Dhaka labels yet.
 - **Size limit.** At 10 m a pixel is 100 m². Lakes under about 1 ha (Gol Talab is 0.6 ha) get "insufficient data", as the water measurement already does.
-- **Licence.** The encoder starts from `nvidia/mit-b0`, which NVIDIA releases under its SegFormer licence for non-commercial use. Confirm that TerraLink's NGO use qualifies (blocker B3). If it doesn't, U-Net (ResNet-34) is the drop-in fallback.
+- **Licence.** The encoder starts from `nvidia/mit-b0`, which NVIDIA releases under its SegFormer licence for non-commercial use. TerraLink is used non-commercially (the team confirmed this), so SegFormer-B0 stays the default. If that ever changes, U-Net (ResNet-34) is the drop-in fallback.
 - **First field check.** Before findings are shown to the public, compare the first months of detections with the manager's confirm/dismiss decisions and with ground reports. Publish precision per class in the model card, and re-tune the thresholds.
 
 **Publishing the weights.** The `models/` folders are git-ignored, so the weights are published to a versioned store: a **private Hugging Face model repo** (`<owner>/terralink-models`), one git tag per version.
 
 - `ml/models.json` lists every file with its checksum, contract, metrics and licence. `ml/publish_models.py` checks the checksums, uploads and tags; it never overwrites a version.
-- Version `v1` holds SegFormer-B0 (used), U-Net ResNet-34 (fallback) and the RF-DETR Nano phone model. **The upload has not been run yet** (blocker B3).
+- Version `v1` holds SegFormer-B0 (used), U-Net ResNet-34 (fallback) and the RF-DETR Nano phone model. **The upload has not been run yet** (blocker B1).
 - The backend picks the satellite model with `SAT_WASTE_MODEL` (`segformer_b0` by default, or `unet_r34`), downloads the pinned tag at start-up with a read-only `HF_TOKEN`, and checks the checksum.
 
 ### 4d. AI assistant (phase 7)
@@ -438,7 +462,7 @@ The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0
 - **Answers explain saved results only**: saved comparisons, decisions, tasks and costs, never a guess.
   - Bangla and Banglish input works natively. Answer in the user's language, or keep English as now (product choice).
 - **Fallback:** if the API key is missing or the call fails, the existing `answerQuestion` rule engine answers. It moves server-side, or stays in the browser.
-- **Blocker B4:** which official guides (for example DoE, Bangladesh Water Act 2013 rules, Ramsar handbooks), their licence to redistribute, and an `ANTHROPIC_API_KEY` for the deployed server.
+- **Blocker B4:** which official guides (for example DoE, Bangladesh Water Act 2013 rules, Ramsar handbooks), their licence to redistribute, and an `ANTHROPIC_API_KEY` for the server.
 
 ---
 
@@ -493,8 +517,8 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | Phase | Contents | Depends on |
 |---|---|---|
-| **P0** | Supabase project (PostGIS on). Container host account. Pull model weights (B1). Apply for GEE (B2, takes days to weeks, start now). Publish the model weights with `ml/publish_models.py` and confirm the `mit-b0` licence (B1, B3). Pick the guides and get an API key (B4). | none |
-| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker locally; P0 Supabase only for the hosted deploy |
+| **P0** | Local setup: Docker, the Supabase CLI, model weights in `server/models`, PostGIS migration (all in `server/docs/PHASE_0.md`). Earth Engine registered (B2; project ID and service-account key still to add). Publish the model weights with `ml/publish_models.py` (B1). `mit-b0` licence settled: non-commercial use (B3). (Later, when going public: choose how Vercel reaches the machine, §1b.) Pick the guides and get an API key (B4). | none |
+| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker and the Supabase CLI on the machine (P0) |
 | **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
 | **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
 | **P3 Waste inference** | §4a. | P1 storage; B1 |
@@ -503,7 +527,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 | **P5b Dynamic World** | §4b. | P5a; B2 |
 | **P6 Satellite waste** | §4c: `ml/satellite_waste.py` with the model contract, the `satellite_waste_scan` job after each observation, findings and summary, review endpoint, task from a finding, the manager's bell group, the second map layer. | P5a (shares its band reader); B3 |
 | **P7 Assistant** | §4d. | P2; B4 |
-| **P8 Hardening** | Rate limits + Cloudflare Turnstile on public endpoints. Upload validation (magic bytes, 10 MB, 3 photos). PII redaction tests. Structured logging. Backups. Deploy, and update the README "Real services" table and `server/README.md`. | all |
+| **P8 Hardening** | Rate limits + Cloudflare Turnstile on public endpoints. Upload validation (magic bytes, 10 MB, 3 photos). PII redaction tests. Structured logging. Nightly backups of the database and the Storage volume to somewhere off the machine. Tunnel, start on boot and keep-awake settings (§1b). Update the README "Real services" table and `server/README.md`. | all |
 
 **Critical path:** P1 → P2 → P2b. P3, P5a and P7 can go in parallel once P1 is done.
 
@@ -511,11 +535,11 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | # | Blocker | Blocks | Who unblocks |
 |---|---|---|---|
-| B1 | RF-DETR ONNX weights are only on the ML machine until `ml/publish_models.py` is run; training was cut short | P3 | ML owner: run the upload (optionally resume the run first and publish as `v2`) |
-| B2 | Google Earth Engine noncommercial project + service account | P5b | Team lead applies; approval lead time |
-| B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) run `ml/publish_models.py` (needs a Hugging Face token with write access) and give the server a read token; (2) confirm the `nvidia/mit-b0` non-commercial licence covers NGO use, or set `SAT_WASTE_MODEL=unet_r34`; (3) merge the `ml/waste-detection` branch, where the ML code is pushed, into `main` | P6 | ML owner; product owner for the licence |
+| B1 | **Local demo: done.** All the weights are in the downloaded `models/` folder, and `make models FOLDER=...` checks them against `ml/models.json` and copies them into `server/models`. Still open, for sharing with other machines: run `ml/publish_models.py` to put them in the private Hugging Face repo. RF-DETR training was cut short | P3 | ML owner (the upload is optional until a second machine needs the weights; optionally resume the run first and publish as `v2`) |
+| B2 | Earth Engine: **registered** (noncommercial). Still needed: the Cloud project ID and a service-account key | P5b | Team lead |
+| B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) run `ml/publish_models.py` (needs a Hugging Face token with write access) and give the server a read token; (2) licence: **settled**, TerraLink is non-commercial; (3) merge the `ml/waste-detection` branch, where the ML code is pushed, into `main` | P6 | ML owner |
 | B4 | Official guide list + redistribution rights; Anthropic API key for the server | P7 | Product owner |
-| B5 | Supabase project + container host account (billing) | P1+ | Team lead |
+| B5 | Docker Desktop and the Supabase CLI on the machine that will run the stack; a tunnel only when it goes public (§1b). No cloud host and no hosted Supabase project | P1+ | Team lead |
 | B6 | Real staff emails to add, and a real admin account with a strong password in place of the seeded `user123@iut-dhaka.edu` / `123` | Public go-live | Product owner; the admin then adds the staff |
 
 ---
@@ -547,7 +571,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
   - a member added by the manager has sign-in off and can't be given a task until the admin turns it on;
   - `POST /meetings` emails the link to every person picked and logs each one; posting the same `google_event_id` twice stores one meeting;
   - "observed today" is accepted at 00:30 Dhaka time, when it is still the previous day in UTC, and a UTC-based check would call it a future date.
-- **End-to-end:** walk the example week in [`docs/userflow.md`](../../docs/userflow.md) §10 against the deployed backend with three browsers: a resident who never signs in, the manager and a coordinator. Confirm all three see the same data without the Node server, and that each email in the flow arrives. Then confirm:
+- **End-to-end:** walk the example week in [`docs/userflow.md`](../../docs/userflow.md) §10 against the running backend (through the tunnel) with three browsers: a resident who never signs in, the manager and a coordinator. Confirm all three see the same data without the Node server, and that each email in the flow arrives. Then confirm:
   - a non-waste photo cannot be submitted;
   - the resident's tracker moves Submitted → Verified → Action taken → Resolved;
   - a staff-entered report with no photo can't be verified until its field-check task is completed;

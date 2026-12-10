@@ -1,3 +1,4 @@
+import { isAssignedTo } from '@/domain/tasks'
 import { Children, useRef, useState } from 'react'
 import { can } from '@/domain/access'
 import { isTaskClosed } from '@/domain/status'
@@ -150,7 +151,7 @@ export function TaskWorkflow({ task, role, onSetStatus, onSubmitCompletion, chil
   const [panel, setPanel] = useState(null)
   const canCancel = can(role.id, 'tasks.cancel')
   // Only the assignee does the work. The manager reviews it, so approving and doing are never the same person.
-  const canMove = can(role.id, 'tasks.progress') && task.assignee === role.user.name
+  const canMove = can(role.id, 'tasks.progress') && isAssignedTo(task, role.user)
   const active = ['open', 'in_progress', 'blocked'].includes(task.status)
   const close = () => setPanel(null)
 

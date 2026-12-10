@@ -7,6 +7,8 @@ import { homePathFor } from '@/domain/roles'
 import { AppProvider } from '@/store/AppProvider'
 import { useApp } from '@/store/useApp'
 import { LandingPage } from '@/features/landing/LandingPage'
+import { SetPasswordPage } from '@/features/auth/SetPasswordPage'
+import { apiMode } from '@/shared/services/api'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 function page(loader, name) {
@@ -44,9 +46,27 @@ function MyReportsRedirect() {
   return <Navigate to={`/explore?${params}`} replace />
 }
 
+/** The API cannot be reached (or answered with an error) before anything has loaded; the person can try again. */
+function Unreachable({ message, onRetry }) {
+  return (
+    <main className="grid min-h-svh place-items-center bg-slate-50 px-6">
+      <div className="max-w-sm text-center">
+        <h1 className="text-lg font-bold text-slate-900">TerraLink could not load</h1>
+        <p role="alert" className="mt-2 text-sm text-slate-600">{message}</p>
+        <button type="button" onClick={onRetry} className="mt-5 h-10 rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">Try again</button>
+      </div>
+    </main>
+  )
+}
+
 function ProtectedLayout() {
-  const { role } = useApp()
-  return role ? <AppLayout /> : <Navigate to="/login" replace />
+  const { role, auth, workspaceLoaded, workspaceError, refresh } = useApp()
+  // After a reload the session is still being checked with the server; do not bounce to the sign-in page meanwhile.
+  if (auth.status === 'loading') return <PageSkeleton />
+  if (auth.status === 'offline') return <Unreachable message={auth.notice} onRetry={auth.retry} />
+  if (!role) return <Navigate to="/login" replace />
+  if (!workspaceLoaded) return workspaceError ? <Unreachable message={workspaceError.message} onRetry={refresh} /> : <PageSkeleton />
+  return <AppLayout />
 }
 
 /** The community pages are open to everyone without an account; signed-in staff stay in their workspace. */
@@ -61,7 +81,9 @@ function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        {/* An invite email sends the person to the site root with tokens in the fragment; hand them to the password page. */}
+        <Route path="/" element={apiMode && /[#&]access_token=|[#&]error_code=/.test(window.location.hash) ? <Navigate to={{ pathname: '/set-password', hash: window.location.hash }} replace /> : <LandingPage />} />
+        <Route path="/set-password" element={apiMode ? <SetPasswordPage /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<UserSideLayout />}>

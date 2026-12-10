@@ -2,15 +2,18 @@
 
 Everything that runs on a server lives here; the React frontend is in [`../app`](../app).
 
-The target backend is **FastAPI + Supabase** (Postgres, auth and file storage). Its folders are laid out in
-[`app/`](app) but **no backend code is written yet**. Until it is, the backend is the small Node layer in
-[`node/`](node), which the frontend's dev server starts by itself.
+The target backend is **FastAPI + Supabase** (Postgres, auth and file storage). The foundation and the core records API are built and tested:
+sign-in with a team gate, admin account management, the database schema, a background worker, and sites, reports, tasks,
+expenses, the team, meetings and a role-scoped workspace snapshot (see
+[docs/PHASE_1.md](docs/PHASE_1.md) and [docs/PHASE_2.md](docs/PHASE_2.md) and [docs/PHASE_2B.md](docs/PHASE_2B.md) (the frontend on the API) and [docs/PHASE_3.md](docs/PHASE_3.md) (photos and the waste detector), which also say how to test them, and [docs/PHASE_0.md](docs/PHASE_0.md) for the local
+setup and model weights). The frontend does not call it yet (Phase 2b), so for now the working
+backend is the small Node layer in [`node/`](node), which the frontend's dev server starts by itself.
 
 ## Folder structure
 
 ```
 server/
-├── app/                     FastAPI application (empty skeleton)
+├── app/                     FastAPI application (accounts and the core records API: see docs/PHASE_1.md, docs/PHASE_2.md; the app uses it per docs/PHASE_2B.md)
 │   ├── api/
 │   │   └── v1/
 │   │       └── routes/      One router per resource: workspace, photos, reports, sites, tasks, budget, team, email

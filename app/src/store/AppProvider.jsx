@@ -9,7 +9,10 @@ import { initialMeetings } from '@/data/meetings'
 import { clearPhotos } from '@/shared/services/photoStore'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { useLocalStorage } from '@/shared/hooks/useLocalStorage'
-import { useSharedWorkspace } from './useSharedWorkspace'
+import { api, apiMode } from '@/shared/services/api'
+import { createApiActions } from './apiActions'
+import { useWorkspace } from './useWorkspace'
+import { useAuth } from './useAuth'
 import {
   automateBudgetOverrun,
   automateTaskAssignment,
@@ -21,7 +24,7 @@ import {
 import { buildSiteBudgetRows, calculateBudgetSummary } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
 import { deriveReports, deriveSites, deriveTasks } from '@/domain/siteState'
-import { beforeReportFor, createActivity, isFieldCoordinator } from '@/domain/tasks'
+import { beforeReportFor, createActivity, isAssignedTo, isFieldCoordinator } from '@/domain/tasks'
 import { AppContext } from './appContext'
 
 const WORKSPACE_KEY = 'terralink.workspace.v3'
@@ -221,17 +224,30 @@ function workspaceReducer(state, action) {
 }
 
 export function AppProvider({ children }) {
-  const [roleId, setRoleId] = useLocalStorage('terralink.role', null)
+  const auth = useAuth()
+  const [localRoleId, setRoleId] = useLocalStorage('terralink.role', null)
+  // With the API the role is the server's answer (GET /me); without it, the demo role chosen on the sign-in screen.
+  const roleId = apiMode ? auth.me?.role ?? null : localRoleId
   // Reports are sent without an account, so "My reports" follows the ones sent from this browser.
   const [myReportIds, setMyReportIds] = useLocalStorage('terralink.myReports', [])
-  const [workspace, dispatch] = useSharedWorkspace({ key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace })
+  // What was sent from this browser, with its tracking token: that is what lets a resident without an account follow a report.
+  const [reportTokens, setReportTokens] = useLocalStorage('terralink.reportTokens', {})
+  const publicOwn = useMemo(() => Object.values(reportTokens ?? {}).filter((entry) => entry?.token), [reportTokens])
+  const { workspace, dispatch, refresh, loaded: workspaceLoaded, error: workspaceError } = useWorkspace({
+    key: WORKSPACE_KEY, reducer: workspaceReducer, parse: parseWorkspace, initial: initialWorkspace,
+    // Signed in: the person's own view (the admin is given the team list, never the programme's records). Signed out: the public one.
+    enabled: auth.status === 'ready' || auth.status === 'signedOut',
+    admin: auth.me?.role === 'admin',
+    publicOwn: auth.status === 'signedOut' ? publicOwn : null,
+  })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
     if (!baseRole) return null
+    if (apiMode) return { ...baseRole, user: { id: auth.me.id, name: auth.me.name, email: auth.me.email, initials: auth.me.initials } }
     const profileIds = { manager: 'member-nusrat', coordinator: 'member-rahim' }
     const profile = workspace.teamMembers.find((member) => member.id === profileIds[roleId])
-    return profile ? { ...baseRole, user: { name: profile.name, email: profile.email } } : baseRole
-  }, [roleId, workspace.teamMembers])
+    return profile ? { ...baseRole, user: { id: profile.id, name: profile.name, email: profile.email } } : baseRole
+  }, [auth.me, roleId, workspace.teamMembers])
   // Derived state lives in utils/siteState.js so the Discord bot computes exactly the same thing.
   const tasks = useMemo(() => deriveTasks(workspace), [workspace])
   const communityReports = useMemo(() => deriveReports(workspace, tasks), [tasks, workspace])
@@ -240,7 +256,7 @@ export function AppProvider({ children }) {
     () => buildSiteBudgetRows(sites, tasks, workspace.siteBudgets, workspace.expenses),
     [sites, tasks, workspace.expenses, workspace.siteBudgets],
   )
-  const memberId = useMemo(() => workspace.teamMembers.find((member) => member.name === role?.user.name)?.id, [role, workspace.teamMembers])
+  const memberId = useMemo(() => apiMode ? role?.user.id : workspace.teamMembers.find((member) => member.name === role?.user.name)?.id, [role, workspace.teamMembers])
   // Everything a page shows should come from `scope`, so a role never receives data it is not meant to see.
   // The manager sees the whole programme; a coordinator sees only their own tasks and what hangs off them.
   const scope = useMemo(() => {
@@ -248,7 +264,7 @@ export function AppProvider({ children }) {
     if (role.id !== 'coordinator') {
       return { tasks, sites, expenses: workspace.expenses, meetings: workspace.meetings, communityReports, evidenceReports: communityReports, siteIds: new Set(sites.map((site) => site.id)) }
     }
-    const mine = tasks.filter((task) => task.assignee === role.user.name)
+    const mine = tasks.filter((task) => isAssignedTo(task, role.user))
     const siteIds = new Set(mine.map((task) => task.siteId))
     const reportIds = new Set(mine.map((task) => task.reportId).filter(Boolean))
     // The "before" photo of a task can come from a report on the same lake that the task is not linked to; only that report is shared.
@@ -274,9 +290,10 @@ export function AppProvider({ children }) {
     [siteBudgetRows, tasks],
   )
 
+  // With the API the server keeps the communication log; the browser has nothing to add to it.
   const recordNotification = useCallback((notification) => {
-    dispatch({ type: 'ADD_NOTIFICATION_LOG', payload: notification })
-  }, [dispatch, ])
+    if (!apiMode) dispatch({ type: 'ADD_NOTIFICATION_LOG', payload: notification })
+  }, [dispatch])
 
   const manager = useMemo(
     () => workspace.teamMembers.find((member) => member.id === 'member-nusrat') ?? workspace.teamMembers.find((member) => member.role === 'Project Manager'),
@@ -331,12 +348,6 @@ export function AppProvider({ children }) {
     return created
   }, [dispatch, setMyReportIds, workspace.communityReports])
 
-  const reviewReport = useCallback((reportId, status, note) => {
-    guard('community.review', 'Only the project manager can verify or reject a report.')
-    const entry = { id: `h-${reportId}-${Date.now()}`, status, by: role?.user.name ?? 'Reviewer', at: new Date().toISOString(), note }
-    dispatch({ type: 'REVIEW_REPORT', payload: { reportId, entry } })
-  }, [dispatch, guard, role])
-
   const saveComparison = useCallback((comparison) => {
     guard('measurement.save', 'Only the project manager can record a measurement.')
     const highest = workspace.comparisons.reduce((max, item) => Math.max(max, Number(item.id.replace('CMP-', '')) || 0), 0)
@@ -355,9 +366,18 @@ export function AppProvider({ children }) {
     requireFieldCoordinator(task.assignee)
     const normalizedTask = normalizeTask({ ...task, assignedAt: task.assignedAt ?? task.createdAt ?? new Date().toISOString() })
     dispatch({ type: 'ADD_TASK', payload: normalizedTask })
-    // Resolves with what the email and calendar follow-ups did, so the page can tell the person.
-    return triggerTaskAssignment(normalizedTask)
+    // followUp resolves with what the email and calendar follow-ups did, so the page can tell the person.
+    return { id: normalizedTask.id, followUp: triggerTaskAssignment(normalizedTask) }
   }, [dispatch, guard, requireFieldCoordinator, triggerTaskAssignment])
+
+  /** Verifying with a task creates the task first: if it cannot be created, nothing else changes. Resolves to the task, if any. */
+  const reviewReport = useCallback((reportId, status, note, task = null) => {
+    guard('community.review', 'Only the project manager can verify or reject a report.')
+    const created = task ? createTask(task) : null
+    const entry = { id: `h-${reportId}-${Date.now()}`, status, by: role?.user.name ?? 'Reviewer', at: new Date().toISOString(), note }
+    dispatch({ type: 'REVIEW_REPORT', payload: { reportId, entry } })
+    return created
+  }, [createTask, dispatch, guard, role])
 
   const updateTask = useCallback((taskId, nextChanges, activity) => {
     const currentTask = tasks.find((task) => task.id === taskId)
@@ -383,7 +403,7 @@ export function AppProvider({ children }) {
   const addTaskComment = useCallback((taskId, comment, activity) => {
     guard('tasks.comment', 'You cannot comment on tasks.')
     const task = tasks.find((item) => item.id === taskId)
-    if (role?.id === 'coordinator' && task?.assignee !== role.user.name) throw new Error('You can only comment on your own tasks.')
+    if (role?.id === 'coordinator' && !isAssignedTo(task, role.user)) throw new Error('You can only comment on your own tasks.')
     dispatch({ type: 'ADD_TASK_COMMENT', payload: { taskId, comment, activity } })
   }, [dispatch, guard, role, tasks])
 
@@ -422,7 +442,7 @@ export function AppProvider({ children }) {
   const addExpense = useCallback((expense, activity) => {
     const task = tasks.find((item) => item.id === expense.taskId)
     const isManager = role?.id === 'manager'
-    const ownTask = role?.id === 'coordinator' && task?.assignee === role.user.name
+    const ownTask = role?.id === 'coordinator' && isAssignedTo(task, role.user)
     if (!isManager && !ownTask) throw new Error('You cannot record expenses for this task.')
     if (task && isTaskClosed(task)) throw new Error('This task is closed, so no more expenses can be added.')
     // Within the money given for the task an expense is accepted at once. Above it, the field coordinator asks for
@@ -499,7 +519,7 @@ export function AppProvider({ children }) {
     const task = tasks.find((item) => item.id === taskId)
     if (!task) return
     // The assignee does the work (start, block, resume); the manager only reopens or cancels. Nobody approves their own work.
-    const ownTask = role?.id === 'coordinator' && task.assignee === role.user.name
+    const ownTask = role?.id === 'coordinator' && isAssignedTo(task, role.user)
     const fieldMove = ['in_progress', 'blocked'].includes(status)
     if (fieldMove ? !ownTask : !(roleCan(role?.id, 'tasks.cancel') && ['open', 'cancelled'].includes(status))) throw new Error('You cannot change the status of this task.')
     if (fieldMove && !['open', 'in_progress', 'blocked'].includes(task.status)) throw new Error('This task is no longer being worked on.')
@@ -512,7 +532,7 @@ export function AppProvider({ children }) {
   const submitCompletion = useCallback((taskId, submission) => {
     const task = tasks.find((item) => item.id === taskId)
     if (!task) return
-    const ownTask = role?.id === 'coordinator' && task.assignee === role.user.name
+    const ownTask = role?.id === 'coordinator' && isAssignedTo(task, role.user)
     if (!ownTask) throw new Error('Only the person assigned to this task can submit its completion evidence.')
     if (task.status !== 'in_progress') throw new Error('Start the task before submitting completion evidence.')
     const entry = { id: `sub-${taskId}-${Date.now()}`, ...submission, submittedBy: role.user.name, submittedAt: new Date().toISOString() }
@@ -589,13 +609,46 @@ export function AppProvider({ children }) {
     dispatch({ type: 'RESET_DEMO' })
     void clearPhotos()
   }, [dispatch, guard])
-  const signOut = useCallback(() => setRoleId(null), [setRoleId])
+  const signOut = useCallback(() => (apiMode ? auth.signOut() : setRoleId(null)), [auth, setRoleId])
+
+  // With the API each action goes to its endpoint instead of the reducer. The local versions above stay for the demo without a server.
+  const live = useMemo(() => {
+    if (!apiMode) return null
+    const actions = createApiActions({
+      api,
+      refresh,
+      teamMembers: workspace.teamMembers,
+      rememberReport: (entry) => {
+        setMyReportIds((ids) => [...(Array.isArray(ids) ? ids : []), entry.id])
+        setReportTokens((tokens) => ({ ...tokens, [entry.id]: entry }))
+      },
+    })
+    return {
+      ...actions,
+      // The Google event is made here, in the manager's browser; the server then stores the meeting and who is in it.
+      async scheduleMeeting({ task = null, siteId = '', title, date, startTime, durationMinutes, agenda, guests }) {
+        guard('schedule.manage', 'Only the project manager can schedule meetings.')
+        const site = sites.find((item) => item.id === (task?.siteId ?? siteId))
+        const meeting = { id: 'MTG-new', title, date, startTime, durationMinutes, agenda }
+        const result = await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification })
+        await actions.saveMeeting({
+          ...meeting, siteId: site?.id ?? '', taskId: task?.id ?? '', guests: guests.map((guest) => guest.email),
+          meetUrl: result.meetUrl, calendarUrl: result.calendarUrl,
+        })
+        return result
+      },
+    }
+  }, [guard, recordNotification, refresh, role, setMyReportIds, setReportTokens, sites, workspace.teamMembers])
 
   const value = useMemo(
     () => ({
       role,
       selectRole: setRoleId,
       signOut,
+      auth,
+      refresh,
+      workspaceLoaded,
+      workspaceError,
       myReportIds: Array.isArray(myReportIds) ? myReportIds : [],
       sites,
       tasks,
@@ -632,8 +685,10 @@ export function AppProvider({ children }) {
       emailTaskReminder,
       shareReport,
       resetDemo,
+      ...live,
+      reportTokens,
     }),
-    [can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

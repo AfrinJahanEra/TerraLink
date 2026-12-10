@@ -17,22 +17,28 @@ const heading = 'text-sm font-semibold text-slate-900'
  * Meeting creates a Google Meet with whichever team members are picked.
  */
 export function TeamPage() {
-  const { can, tasks, teamMembers, addTeamMember, updateTeamMember } = useApp()
+  const { can, tasks, teamMembers, addTeamMember, updateTeamMember, createAccount, changeAccount, setAccountPassword, resendInvite } = useApp()
   const { openMeeting, canMeet } = useMeeting()
   const [editingMember, setEditingMember] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [modalVersion, setModalVersion] = useState(0)
   const [notice, showNotice] = useNotice(2600)
   const canManage = can('team.manage')
+  // Only the admin (and only with the server) can give someone a sign-in; the dialogs grow those controls for them.
+  const accounts = can('accounts.manage') && createAccount ? { create: createAccount, change: changeAccount, setPassword: setAccountPassword, resendInvite } : null
 
   const openTasks = useMemo(() => {
     const byPerson = new Map()
-    for (const task of orderTasks(tasks.filter((item) => !isTaskClosed(item)))) byPerson.set(task.assignee, [...(byPerson.get(task.assignee) ?? []), task])
+    for (const task of orderTasks(tasks.filter((item) => !isTaskClosed(item)))) byPerson.set(task.assigneeId || task.assignee, [...(byPerson.get(task.assigneeId || task.assignee) ?? []), task])
     return byPerson
   }, [tasks])
 
-  const crew = teamMembers.filter(isFieldCoordinator)
-  const staff = teamMembers.filter((member) => !isFieldCoordinator(member))
+  const active = teamMembers.filter((member) => !member.deactivated)
+  const crew = active.filter(isFieldCoordinator)
+  const staff = active.filter((member) => !isFieldCoordinator(member))
+  const former = teamMembers.filter((member) => member.deactivated)
+  // The dialog follows the person as the admin changes their access, so it always shows the current state.
+  const editing = editingMember ? teamMembers.find((member) => member.id === editingMember.id) ?? editingMember : null
 
   function openForm(member = null) {
     setEditingMember(member)
@@ -40,7 +46,7 @@ export function TeamPage() {
     setModalOpen(true)
   }
 
-  function saveMember(changes) {
+  async function saveMember(changes) {
     const duplicate = teamMembers.some((member) => (
       member.id !== editingMember?.id
       && (member.email.toLowerCase() === changes.email.toLowerCase() || member.name.toLowerCase() === changes.name.toLowerCase())
@@ -49,14 +55,18 @@ export function TeamPage() {
       showNotice('A team member with this name or email already exists.')
       return
     }
-    if (editingMember) {
-      updateTeamMember(editingMember.id, changes)
-      showNotice(`${changes.name} updated.`)
-    } else {
-      addTeamMember({ ...changes, id: `member-${Date.now()}` })
-      showNotice(`${changes.name} added.`)
+    try {
+      if (editingMember) {
+        await updateTeamMember(editingMember.id, changes)
+        showNotice(`${changes.name} updated.`)
+      } else {
+        await addTeamMember({ ...changes, id: `member-${Date.now()}` })
+        showNotice(`${changes.name} added.`)
+      }
+      setModalOpen(false)
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The team record could not be saved.')
     }
-    setModalOpen(false)
   }
 
   return (
@@ -71,7 +81,7 @@ export function TeamPage() {
         </div>
         {crew.length ? (
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {crew.map((member) => <CrewCard key={member.id} member={member} tasks={openTasks.get(member.name) ?? []} canEdit={canManage} canAssign={can('tasks.create')} onEdit={openForm} />)}
+            {crew.map((member) => <CrewCard key={member.id} member={member} tasks={openTasks.get(member.id) ?? openTasks.get(member.name) ?? []} canEdit={canManage} canAssign={can('tasks.create')} onEdit={openForm} />)}
           </div>
         ) : <p className="mt-3 rounded-xl border border-dashed border-slate-300 px-5 py-10 text-center text-xs text-slate-500">No field coordinators yet.</p>}
       </section>
@@ -85,7 +95,16 @@ export function TeamPage() {
         </section>
       )}
 
-      <MemberModal key={`${editingMember?.id ?? 'new'}-${modalVersion}`} open={modalOpen} member={editingMember} onClose={() => setModalOpen(false)} onSave={saveMember} />
+      {former.length > 0 && (
+        <section aria-label="Deactivated">
+          <h2 className={heading}>Deactivated{count(former.length)}</h2>
+          <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+            {former.map((member) => <StaffRow key={member.id} member={member} canEdit={canManage} onEdit={openForm} />)}
+          </ul>
+        </section>
+      )}
+
+      <MemberModal key={`${editingMember?.id ?? 'new'}-${modalVersion}`} open={modalOpen} member={editing} onClose={() => setModalOpen(false)} onSave={saveMember} accounts={accounts} onAccountDone={(message) => { showNotice(message); if (!editingMember) setModalOpen(false) }} />
       <Toast message={notice} />
     </div>
   )

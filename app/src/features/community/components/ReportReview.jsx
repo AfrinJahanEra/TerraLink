@@ -5,6 +5,7 @@ import { cn } from '@/shared/utils/cn'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { assignableMembers, createActivity, formatTaskDate } from '@/domain/tasks'
 import { Button } from '@/shared/components/Button'
+import { apiMode } from '@/shared/services/api'
 
 const REQUIRED = 'This field is required.'
 const field = (error) => cn(
@@ -41,7 +42,12 @@ export function ReportReview({ report, site, onDone }) {
 
   const open = report.status === 'pending' || report.status === 'under_review'
   const canAssign = Boolean(site) && can('tasks.create') && members.length > 0 && report.status !== 'rejected'
-  const showTask = canAssign && (open || addingTask)
+  // The server will not verify a report that has no photo until someone has checked the place: send them first (the report
+  // goes under review with the field task), then verify once that task is done. The local demo has no such rule.
+  const noPhoto = apiMode && !report.photos?.length
+  const sendToCheck = noPhoto && report.status === 'pending' && canAssign
+  const waitingForCheck = noPhoto && report.status === 'under_review'
+  const showTask = canAssign && ((open && !waitingForCheck) || addingTask)
   const last = report.history.at(-1)
 
   function checkTask() {
@@ -55,16 +61,18 @@ export function ReportReview({ report, site, onDone }) {
     return found
   }
 
-  function assignTask() {
+  /** The task to create alongside the review. Not created here: the review does it in one step, so a failure changes nothing. */
+  function taskDraft() {
     const member = members.find((item) => item.name === assignee)
     const id = `TL-${tasks.reduce((highest, item) => Math.max(highest, Number(item.id.replace('TL-', '')) || 0), 100) + 1}`
-    const followUp = createTask({
+    return {
       id,
       title: title.trim(),
       description: `Report ${report.id}: ${report.description}\n\nVisit the site, photograph the problem and the work done, and record the cost.`,
       site: site.name,
       siteId: site.id,
       assignee,
+      assigneeId: member.id,
       initials: member.initials,
       dueDate,
       due: formatTaskDate(dueDate),
@@ -77,33 +85,37 @@ export function ReportReview({ report, site, onDone }) {
       createdAt: new Date().toISOString(),
       comments: [],
       activityHistory: [createActivity(`Task created from verified report ${report.id}`, role.user.name)],
-    })
-    return { id, followUp }
+    }
   }
 
-  function verify() {
+  async function verify() {
     const found = showTask ? checkTask() : {}
     setErrors(found)
     if (Object.keys(found).length) return
     try {
-      // The task first: if it cannot be created, nothing else changes.
-      const task = showTask ? assignTask() : null
-      if (open) reviewReport(report.id, 'verified', note.trim() || 'Evidence accepted')
+      const draft = showTask ? taskDraft() : null
+      // A report that is still open is verified and given its task in one step; a verified one only gets another task.
+      const task = open ? await reviewReport(report.id, sendToCheck ? 'under_review' : 'verified', note.trim() || (sendToCheck ? 'Sent for a field check' : 'Evidence accepted'), draft) : draft ? await createTask(draft) : null
       setNote('')
       setBudget('')
       setAddingTask(false)
-      onDone(task ? `${report.id} verified. ${task.id} assigned to ${assignee}.` : `${report.id} verified.`, task)
+      onDone(sendToCheck ? `${task.id} assigned to ${assignee} to check ${report.id}. Verify the report once it is done.` : task ? `${report.id} verified. ${task.id} assigned to ${assignee}.` : `${report.id} verified.`, task)
     } catch (error) {
       setErrors({ form: error instanceof Error ? error.message : 'Something went wrong. Try again.' })
     }
   }
 
-  function reject() {
+  async function reject() {
     if (note.trim().length < 5) {
       setErrors({ note: 'Write a short reason to reject the report.' })
       return
     }
-    reviewReport(report.id, 'rejected', note.trim())
+    try {
+      await reviewReport(report.id, 'rejected', note.trim())
+    } catch (error) {
+      setErrors({ form: error instanceof Error ? error.message : 'Something went wrong. Try again.' })
+      return
+    }
     setNote('')
     setErrors({})
     onDone(`${report.id} rejected.`)
@@ -145,9 +157,9 @@ export function ReportReview({ report, site, onDone }) {
       {errors.form && <p role="alert" className="text-xs font-medium text-rose-600">{errors.form}</p>}
 
       <div className="flex flex-wrap justify-end gap-2 pt-1">
-        {report.status === 'rejected' && <Button type="button" variant="secondary" onClick={() => reviewReport(report.id, 'under_review', 'Review reopened')} className="h-10 px-5">Reopen review</Button>}
+        {report.status === 'rejected' && <Button type="button" variant="secondary" onClick={async () => { try { await reviewReport(report.id, 'under_review', 'Review reopened') } catch (error) { setErrors({ form: error.message }) } }} className="h-10 px-5">Reopen review</Button>}
         {open && <Button type="button" variant="secondary" onClick={reject} className="h-10 px-5">Reject</Button>}
-        {open && <Button type="button" onClick={verify} className="h-10 px-5">{canAssign ? 'Verify and assign task' : 'Verify report'}</Button>}
+        {open && <Button type="button" onClick={verify} className="h-10 px-5">{sendToCheck ? 'Send someone to check' : canAssign && !waitingForCheck ? 'Verify and assign task' : 'Verify report'}</Button>}
         {report.status === 'verified' && canAssign && !addingTask && <Button type="button" variant="secondary" onClick={() => setAddingTask(true)} className="h-10 px-5">{report.tasks?.length ? 'Assign another task' : 'Assign a task'}</Button>}
         {report.status === 'verified' && addingTask && (
           <>

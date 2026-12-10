@@ -2,12 +2,15 @@ import { Ban } from 'lucide-react'
 import { cn } from '@/shared/utils/cn'
 
 const STEPS = ['Submitted', 'Under review', 'Verified', 'Action taken', 'Resolved']
+const STAGE_STEP = { submitted: 0, under_review: 1, verified: 2, action_taken: 3, resolved: 4 }
 
 /** Where a report is on its way from submission to an outcome. */
 export function ReportProgress({ report }) {
   const hasAction = report.tasks?.some((task) => task.status !== 'cancelled')
-  const index = report.resolved ? 4 : report.status === 'verified' ? (hasAction ? 3 : 2) : report.status === 'under_review' ? 1 : 0
-  const rejected = report.status === 'rejected'
+  // The server says how far a report has got (`stage`); without it (the local demo) it is worked out from the report and its tasks.
+  const worked = report.resolved ? 4 : report.status === 'verified' ? (hasAction ? 3 : 2) : report.status === 'under_review' ? 1 : 0
+  const index = STAGE_STEP[report.stage] ?? worked
+  const rejected = report.status === 'rejected' || report.stage === 'rejected'
   const reason = rejected ? report.history.filter((entry) => entry.status === 'rejected').pop()?.note : ''
 
   return (

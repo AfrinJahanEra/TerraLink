@@ -1,3 +1,4 @@
+import { apiMode } from '@/shared/services/api'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ROLE_ACCESS } from '@/domain/access'
@@ -55,7 +56,7 @@ export function AccountSettings({ onClose }) {
           </section>
         )}
 
-        {can('workspace.reset') && (
+        {can('workspace.reset') && !apiMode && (
           <section aria-labelledby="sample-title" className={`${card} flex flex-wrap items-center gap-3`}>
             <div className="mr-auto">
               <h3 id="sample-title" className="text-sm font-semibold text-slate-900">Sample data</h3>

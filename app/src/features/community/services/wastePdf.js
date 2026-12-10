@@ -166,15 +166,18 @@ export async function createWastePdf(report, siteName) {
   return doc.output('blob')
 }
 
+/** Where this browser keeps the PDF. Reports from the server carry no id for it (the PDF is rebuilt from the saved analysis), so the report's own id names it. */
+const pdfKey = (report) => report.aiAnalysis.pdfId ?? `ai-report-${report.id}`
+
 /** Generates the PDF and keeps it with the report's evidence. */
 export async function attachWastePdf(report, siteName) {
   const blob = await createWastePdf(report, siteName)
-  await putPhoto(report.aiAnalysis.pdfId, blob)
+  await putPhoto(pdfKey(report), blob)
   return blob
 }
 
 /** The attached PDF, rebuilt from the saved analysis when this browser does not hold a copy. */
 export async function getWastePdf(report, siteName) {
-  const stored = await getPhoto(report.aiAnalysis.pdfId).catch(() => undefined)
+  const stored = await getPhoto(pdfKey(report)).catch(() => undefined)
   return stored ?? attachWastePdf(report, siteName)
 }

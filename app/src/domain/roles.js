@@ -1,6 +1,17 @@
-import { ClipboardCheck, ShieldCheck } from 'lucide-react'
+import { ClipboardCheck, KeyRound, ShieldCheck } from 'lucide-react'
 
 export const ROLES = {
+  // Only with the server: the demo has no accounts, so the sign-in screen never offers this role.
+  admin: {
+    id: 'admin',
+    label: 'Administrator',
+    description: 'Make accounts, choose roles and turn sign-in on or off.',
+    icon: KeyRound,
+    staff: true,
+    serverOnly: true,
+    capabilities: ['Give people a sign-in', 'Choose each role', 'Keep the team list'],
+    user: { name: 'Administrator', email: '' },
+  },
   manager: {
     id: 'manager',
     label: 'Project Manager',
@@ -30,10 +41,11 @@ export const ROLES = {
   },
 }
 
-export const ROLE_LIST = Object.values(ROLES)
+export const ROLE_LIST = Object.values(ROLES).filter((role) => !role.serverOnly)
 
 /** Where a signed-in role lands: the manager on Reports, where new work arrives; the coordinator on their own tasks. */
 export function homePathFor(roleId) {
+  if (roleId === 'admin') return '/team'
   return roleId === 'coordinator' ? '/tasks' : '/community'
 }
 

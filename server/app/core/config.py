@@ -1,0 +1,95 @@
+"""Every setting of the backend, read from the environment and server/.env (see .env.example for what each one does)."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SERVER_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    # extra="ignore": server/.env also holds the Node backend's SMTP_* and DISCORD_* values.
+    # env_ignore_empty: a line such as `HF_TOKEN=` in .env.example means "use the default", not "empty string".
+    model_config = SettingsConfigDict(
+        env_file=SERVER_DIR / ".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+    )
+
+    app_env: Literal["local", "production"] = "local"
+    # Turns on POST /admin/reset-demo and the seeded demo admin. Never allowed in production.
+    demo_mode: bool = False
+    # Comma separated browser origins allowed to call the API.
+    cors_origins: str = "http://localhost:5173"
+
+    supabase_url: str = "http://127.0.0.1:54321"
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    # Only for Supabase stacks that sign tokens with a shared secret (HS256). Newer stacks publish keys (JWKS) instead.
+    supabase_jwt_secret: str = ""
+    # Optional: refuse tokens whose issuer differs (for example http://127.0.0.1:54321/auth/v1). Off by default, because
+    # inside Docker the API reaches Supabase on a different address than the one Auth puts in its tokens.
+    supabase_jwt_issuer: str = ""
+    database_url: str = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+
+    model_dir: Path = SERVER_DIR / "models"
+    model_hf_repo: str = ""
+    hf_token: str = ""
+    sat_waste_model: Literal["segformer_b0", "unet_r34"] = "segformer_b0"
+    # Where uploaded photos are kept: a folder on this machine (a Docker volume in docker-compose.yml), with the bucket
+    # name as its first folder. A Supabase Storage backend can replace it behind app/integrations/storage.py.
+    storage_dir: Path = SERVER_DIR / "storage"
+    # The phone-photo waste detector: RF-DETR Nano. 0.214 is the score the training run chose on its validation set.
+    waste_threshold: float = 0.214
+
+    # Email over SMTP. For Gmail, SMTP_PASS is a 16-character app password (spaces are ignored). Without SMTP_USER
+    # and SMTP_PASS the server still runs: each email is recorded as "failed: email is not set up" in the history.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: str = ""
+    smtp_pass: str = ""
+    smtp_from_name: str = "TerraLink"
+    smtp_reply_to: str = ""
+    # Where the app is served: the buttons in emails and Discord posts link here (task pages, the budget page).
+    app_url: str = "http://localhost:5173"
+
+    gee_project: str = ""
+    gee_service_account_json: str = ""
+    anthropic_api_key: str = ""
+    turnstile_secret: str = ""
+    workspace_service_token: str = ""
+
+    @property
+    def waste_model_path(self) -> Path:
+        return self.model_dir / "waste-detection" / "rfdetr_nano" / "model.onnx"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @model_validator(mode="after")
+    def refuse_unsafe_production(self):
+        if not self.is_production:
+            return self
+        problems = []
+        if self.demo_mode:
+            problems.append("DEMO_MODE must be false (it seeds a known admin password)")
+        if not self.supabase_service_role_key:
+            problems.append("SUPABASE_SERVICE_ROLE_KEY is required")
+        if not self.supabase_anon_key:
+            problems.append("SUPABASE_ANON_KEY is required")
+        if "*" in self.cors_origin_list:
+            problems.append("CORS_ORIGINS must name the allowed origins, not *")
+        if problems:
+            raise ValueError("APP_ENV=production: " + "; ".join(problems))
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -2,7 +2,9 @@
  * Evidence photos live in IndexedDB and, when it runs, the local data server; the workspace JSON keeps only a photo id.
  * Images are downscaled in the browser before they are stored.
  */
+import { apiMode, serverPhotos } from './api'
 import { deleteUploadedPhotos, downloadPhoto, hasLocalServer, uploadPhoto } from './localServer'
+import { isServerPhotoId } from './serverPhotos'
 
 const DB_NAME = 'terralink.evidence'
 const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -48,6 +50,8 @@ const backfilled = new Set()
 
 /** This browser's copy first; otherwise the uploaded file, which is then kept locally. */
 export async function getPhoto(id) {
+  // On the TerraLink server a photo is asked for by the id the server made; satellite images and PDFs stay in this browser.
+  if (apiMode && isServerPhotoId(id)) return serverPhotos.getPhoto(id)
   const local = await getLocal(id).catch(() => undefined)
   if (local) {
     if (isUploadable(local) && !backfilled.has(id) && await hasLocalServer()) {
@@ -87,6 +91,11 @@ export async function compressImage(file) {
 export async function storePhotos(files, prefix) {
   const stamp = Date.now()
   const stored = []
+  if (apiMode) {
+    // `prefix` is the kind of photo the server is told it is: completion, receipt or baseline.
+    for (const file of files) stored.push({ id: await serverPhotos.uploadPhoto(file, prefix), name: file.name })
+    return stored
+  }
   for (const [index, file] of files.entries()) {
     const id = `${prefix}-${stamp}-${index}`
     await putPhoto(id, await compressImage(file))
