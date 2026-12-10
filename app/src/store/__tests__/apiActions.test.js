@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { publicShape } from '../workspaceSync.js'
-import { accountBody, createApiActions, draftBody, expenseBody, expenseResult, memberBody, memberIdFor, planBody, reportBody, taskBody } from '../apiActions.js'
+import { accountBody, createApiActions, draftBody, expenseBody, expenseResult, inviteStatuses, memberBody, memberIdFor, planBody, queuedInvites, reportBody, taskBody } from '../apiActions.js'
 
 const team = [
   { id: 'u-1', name: 'Nusrat Jahan', role: 'Project Manager' },
@@ -211,4 +211,26 @@ test('the public list carries what the photo check found, when it found anything
   })
   assert.deepEqual(shaped.communityReports[0].aiAnalysis, analysis)
   assert.equal('aiAnalysis' in shaped.communityReports[1], false)
+})
+
+test('a reminder is asked of the server, which says who it is going to', async () => {
+  const { made, calls } = actions({ 'POST /tasks/TL-7/reminder': { queued: true, recipient: 'Rahim Uddin', email: 'rahim@t.test' } })
+  const log = await made.emailTaskReminder({ id: 'TL-7' })
+  assert.equal(calls[0].path, '/tasks/TL-7/reminder')
+  assert.deepEqual([log.status, log.recipient], ['Queued', 'Rahim Uddin · rahim@t.test'])
+})
+
+test('invitations are followed per person, and an old failure is not mistaken for the result of sending again', () => {
+  const lines = queuedInvites([{ name: 'Rahim', email: 'rahim@t.test' }, { name: '', email: 'partner@t.test' }])
+  assert.deepEqual(lines.map((line) => [line.recipient, line.status]), [['Rahim · rahim@t.test', 'Queued'], ['partner@t.test', 'Queued']])
+  const first = inviteStatuses(lines, [
+    { id: 11, recipient: 'partner@t.test', status: 'Failed', detail: '550 no such mailbox' },
+    { id: 10, recipient: 'Rahim · rahim@t.test', status: 'Sent', detail: '' },
+    { id: 9, recipient: 'Someone · other-rahim@t.test', status: 'Failed', detail: 'x' },
+  ])
+  assert.deepEqual(first.map((line) => [line.status, line.rowId]), [['Sent', 10], ['Failed', 11]])
+  // Sending again: the line goes back to Queued, and row 11 (the old failure) must not answer for the new attempt.
+  const again = first.map((line) => (line.status === 'Failed' ? { ...line, status: 'Queued' } : line))
+  assert.equal(inviteStatuses(again, [{ id: 11, recipient: 'partner@t.test', status: 'Failed', detail: '' }])[1].status, 'Queued')
+  assert.equal(inviteStatuses(again, [{ id: 12, recipient: 'partner@t.test', status: 'Sent', detail: '' }])[1].status, 'Sent')
 })

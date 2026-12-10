@@ -160,7 +160,7 @@ export function emailTaskReminder({ task, assignee, site, record }) {
  * lets Google invite every guest (it lands in their calendar), and sends each guest a branded email with the link.
  * Start it straight from a click: the first time, Google asks the manager to sign in.
  */
-export async function createTaskMeeting({ meeting, task, site, guests, organizerName, record }) {
+export async function createTaskMeeting({ meeting, task, site, guests, organizerName, record, sendEmails = true }) {
   await ensureGoogleCalendar()
   const taskUrl = task ? getTaskLink(task) : ''
   const description = [
@@ -187,7 +187,8 @@ export async function createTaskMeeting({ meeting, task, site, guests, organizer
   if (!meetUrl) throw new Error('Google Calendar created the event but did not return a Meet link.')
   const base = { meetingId: meeting.id, taskId: task?.id ?? '', source: 'Tasks', actionUrl: meetUrl }
   record(createLog({ ...base, recipient: 'Google Calendar', channel: 'Calendar', message: `Google Meet created: ${meeting.title}`, detail: `Invitations sent by Google to ${guests.length} ${guests.length === 1 ? 'guest' : 'guests'}.`, actionUrl: created.htmlLink ?? meetUrl }))
-  const logs = await Promise.all(guests.map((guest) => attempt(record, {
+  // With the TerraLink server, it sends the link emails itself once the meeting is saved.
+  const logs = !sendEmails ? [] : await Promise.all(guests.map((guest) => attempt(record, {
     ...base,
     recipient: guest.name ? `${guest.name} · ${guest.email}` : guest.email,
     channel: 'Email',
