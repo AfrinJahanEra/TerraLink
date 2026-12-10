@@ -32,3 +32,8 @@ aiosmtplib==5.1.3
 
 # Checking drawn lake outlines (a polygon that crosses itself is refused)
 shapely==2.2.0
+
+# Satellite water-change analysis (Earth Search STAC, windowed COG reads, UTM projection)
+pystac-client==0.9.1
+rasterio==1.5.2
+pyproj==3.8.0
