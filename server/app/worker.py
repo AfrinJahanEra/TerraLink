@@ -16,6 +16,7 @@ from app.integrations.storage import DiskStorage
 from app.repositories.jobs import Job, JobsRepository
 from app.services.delivery import deliver, remind_due_tasks
 from app.services.media_cleanup import purge_unattached
+from app.services.satellite import SatelliteService
 
 log = logging.getLogger("terralink.worker")
 
@@ -48,7 +49,22 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
     async def remind(job: Job) -> dict:
         return await remind_due_tasks(pool)
 
-    return {"purge_unattached_media": purge_unattached_media, "send_email": send_email, "remind_due_tasks": remind}
+    sat = SatelliteService(pool, storage)
+
+    async def satellite_observe(job: Job) -> dict:
+        return await sat.run_observation_job(job)
+
+    async def monthly_monitoring(job: Job) -> dict:
+        return await sat.run_monthly_monitoring(job)
+
+    return {
+        "purge_unattached_media": purge_unattached_media,
+        "send_email": send_email,
+        "remind_due_tasks": remind,
+        "satellite_observe": satellite_observe,
+        "satellite_composite": satellite_observe,
+        "monthly_monitoring": monthly_monitoring,
+    }
 
 
 def backoff_seconds(attempts: int) -> float:

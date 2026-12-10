@@ -17,11 +17,13 @@ from app.repositories.inbox import InboxRepository
 from app.repositories.media import MediaRepository
 from app.repositories.meetings import MeetingsRepository
 from app.repositories.reports import ReportsRepository
+from app.repositories.satellite import SatelliteRepository
 from app.repositories.tasks import TasksRepository
 from app.repositories.team import TeamRepository
 from app.schemas.expenses import ExpenseOut
 from app.schemas.meetings import MeetingOut
 from app.schemas.reports import StaffReportOut
+from app.schemas.satellite import ComparisonOut
 from app.schemas.sites import SiteOut
 from app.schemas.tasks import TaskOut
 from app.schemas.team import Member
@@ -253,6 +255,26 @@ def before_report(task: TaskOut, reports: list[StaffReportOut]) -> StaffReportOu
     return on_site[0] if on_site else linked
 
 
+def comparison_record(c: ComparisonOut) -> dict:
+    return {
+        "id": c.id,
+        "siteId": c.site_id,
+        "earlier": c.earlier.result if c.earlier else {"id": str(c.earlier_obs_id)},
+        "later": c.later.result if c.later else {"id": str(c.later_obs_id)},
+        "result": {
+            "deltaM2": c.delta_m2,
+            "percent": c.percent,
+            "uncertaintyM2": c.uncertainty_m2,
+            "verdict": c.verdict,
+            "reliable": c.reliable,
+            "seasonGapDays": c.season_gap_days,
+            "warnings": c.warnings,
+        },
+        "savedAt": iso(c.saved_at),
+        "savedBy": c.saved_by or "System",
+    }
+
+
 class WorkspaceService:
     def __init__(self, pool: asyncpg.Pool):
         self.pool = pool
@@ -279,6 +301,10 @@ class WorkspaceService:
         meetings = await MeetingsRepository(self.pool).all(own)
         roster = [m for m, _ in await TeamRepository(self.pool).roster() if not m.deactivated]
         logs = await InboxRepository(self.pool).communications(member_id=own)
+        comparisons = await SatelliteRepository(self.pool).list_comparisons()
+        if coordinator:
+            visible_sites = {s.id for s in sites}
+            comparisons = [c for c in comparisons if c.site_id in visible_sites]
         creators = {
             r["id"]: r["name"]
             for r in await self.pool.fetch(
@@ -308,8 +334,7 @@ class WorkspaceService:
             "expenses": [expense_record(e) for e in expenses],
             "meetings": [meeting_record(m) for m in meetings],
             "communityReports": [report_record(r, manager=manager, scans=scans.get(r.id)) for r in reports],
-            # Saved satellite comparisons arrive with the satellite phase (BACKEND_PLAN.md §4b).
-            "comparisons": [],
+            "comparisons": [comparison_record(c) for c in comparisons],
             "notificationLogs": [
                 {
                     "id": f"log-{c.id}",
