@@ -71,3 +71,9 @@ async def add_comment(task_id: str, member: needs("tasks.comment"), tasks: Tasks
 async def add_budget(task_id: str, manager: needs("tasks.assign"), tasks: Tasks, body: BudgetIn):
     """Give the task more money directly."""
     return await tasks.add_budget(manager, task_id, body)
+
+
+@router.post("/{task_id}/reminder", status_code=202)
+async def remind(task_id: str, manager: needs("tasks.remind"), tasks: Tasks):
+    """Email the assignee a deadline reminder. The result appears in the communication history once sent."""
+    return await tasks.remind(manager, task_id)

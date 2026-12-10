@@ -7,6 +7,7 @@ and what hangs off them, no budgets, no reporter details and no one else's email
 import hashlib
 import json
 from datetime import UTC, date, datetime
+from uuid import UUID
 
 import asyncpg
 
@@ -327,6 +328,21 @@ class WorkspaceService:
             ],
             "customSites": [custom_site_record(s, creators.get(s.id, "")) for s in sites if s.is_custom],
         }
+
+    async def for_service(self) -> dict:
+        """The workspace as the Discord bot may read it: what lake status, tasks, reports and budgets are made of, and
+        nothing personal (no reporter details, team list, meetings or email history)."""
+        reader = Member(
+            id=UUID(int=0), auth_user_id=None, name="Service", initials="S", email="service@localhost",
+            job_title="Service", app_role="manager", can_sign_in=False, deactivated=False, availability="available",
+            capacity=None,
+        )  # fmt: skip
+        snapshot = await self.snapshot(reader)
+        nobody = {"name": "", "email": "", "contact": ""}
+        for report in snapshot["communityReports"]:
+            report["reporter"] = nobody
+            report.pop("history", None)
+        return {**snapshot, "teamMembers": [], "meetings": [], "notificationLogs": []}
 
     @staticmethod
     def etag(snapshot: dict) -> str:

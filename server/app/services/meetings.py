@@ -1,7 +1,7 @@
 """Meetings the manager schedules (BACKEND_PLAN.md §2b, §5).
 
 Google Calendar and Meet stay in the manager's browser for now: it creates the event with its own Google sign-in and sends
-the link and the event id here, which stores the meeting, who was invited, and, in Phase 4, sends our own invitation
+the link and the event id here, which stores the meeting, who was invited, and queues our own invitation
 emails. The event id is unique, so saving the same event twice returns the first meeting instead of inviting everyone again."""
 
 import re
@@ -12,8 +12,10 @@ import asyncpg
 from app.core.clock import today_in_dhaka
 from app.core.errors import Invalid, NotFound
 from app.repositories.meetings import MeetingsRepository
+from app.repositories.notifications import NotificationsRepository
 from app.schemas.meetings import MeetingIn, MeetingOut
 from app.schemas.team import Member
+from app.services import notify
 from app.services import workflow as w
 
 EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -89,7 +91,23 @@ class MeetingsService:
             attendees = [by.id, *await repo.members_by_email(guests)]
             await repo.add_attendees(meeting_id, list(dict.fromkeys(attendees)))
             await repo.add_guests(meeting_id, guests)
+            # The link goes to everyone picked, once the meeting is saved. Without a link there is nothing to send.
+            if meet_url:
+                names = await repo.names_by_email(guests)
+                await notify.meeting_invites(connection, meeting_id, [(g, names.get(g)) for g in guests])
         return await self._one(meeting_id), True
+
+    async def resend(self, by: Member, meeting_id: str) -> dict:
+        """Sends the link again to the people whose latest invitation failed, and to no one else."""
+        meeting = await self.get(by, meeting_id)
+        if not meeting.meet_url:
+            raise Invalid("This meeting has no link to send.", code="no_link")
+        async with self.pool.acquire() as connection, connection.transaction():
+            # Lock the meeting so two clicks at once cannot queue the same invitation twice.
+            await connection.execute("select 1 from meetings where id = $1 for update", meeting_id)
+            failed = await NotificationsRepository(connection).failed_invites(meeting_id)
+            queued = await notify.meeting_invites(connection, meeting_id, failed)
+        return {"queued": queued}
 
     async def _one(self, meeting_id: str) -> MeetingOut:
         meeting = await MeetingsRepository(self.pool).get(meeting_id)

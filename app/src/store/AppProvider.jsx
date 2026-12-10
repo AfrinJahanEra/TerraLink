@@ -10,7 +10,7 @@ import { clearPhotos } from '@/shared/services/photoStore'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { useLocalStorage } from '@/shared/hooks/useLocalStorage'
 import { api, apiMode } from '@/shared/services/api'
-import { createApiActions } from './apiActions'
+import { createApiActions, inviteStatuses, queuedInvites } from './apiActions'
 import { useWorkspace } from './useWorkspace'
 import { useAuth } from './useAuth'
 import {
@@ -630,12 +630,18 @@ export function AppProvider({ children }) {
         guard('schedule.manage', 'Only the project manager can schedule meetings.')
         const site = sites.find((item) => item.id === (task?.siteId ?? siteId))
         const meeting = { id: 'MTG-new', title, date, startTime, durationMinutes, agenda }
-        const result = await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification })
-        await actions.saveMeeting({
+        const result = await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification, sendEmails: false })
+        const saved = await actions.saveMeeting({
           ...meeting, siteId: site?.id ?? '', taskId: task?.id ?? '', guests: guests.map((guest) => guest.email),
           meetUrl: result.meetUrl, calendarUrl: result.calendarUrl,
         })
-        return result
+        // The server emails the link once the meeting is saved; these let the dialog follow each one and send again.
+        return {
+          ...result,
+          logs: queuedInvites(guests),
+          follow: async (lines) => inviteStatuses(lines, await actions.meetingEmails(saved.id)),
+          resend: () => actions.resendInvitations(saved.id),
+        }
       },
     }
   }, [guard, recordNotification, refresh, role, setMyReportIds, setReportTokens, sites, workspace.teamMembers])

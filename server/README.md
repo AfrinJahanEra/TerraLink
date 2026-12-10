@@ -5,9 +5,10 @@ Everything that runs on a server lives here; the React frontend is in [`../app`]
 The target backend is **FastAPI + Supabase** (Postgres, auth and file storage). The foundation and the core records API are built and tested:
 sign-in with a team gate, admin account management, the database schema, a background worker, and sites, reports, tasks,
 expenses, the team, meetings and a role-scoped workspace snapshot (see
-[docs/PHASE_1.md](docs/PHASE_1.md) and [docs/PHASE_2.md](docs/PHASE_2.md) and [docs/PHASE_2B.md](docs/PHASE_2B.md) (the frontend on the API) and [docs/PHASE_3.md](docs/PHASE_3.md) (photos and the waste detector), which also say how to test them, and [docs/PHASE_0.md](docs/PHASE_0.md) for the local
-setup and model weights). The frontend does not call it yet (Phase 2b), so for now the working
-backend is the small Node layer in [`node/`](node), which the frontend's dev server starts by itself.
+[docs/PHASE_1.md](docs/PHASE_1.md) and [docs/PHASE_2.md](docs/PHASE_2.md) and [docs/PHASE_2B.md](docs/PHASE_2B.md) (the frontend on the API) and [docs/PHASE_3.md](docs/PHASE_3.md) (photos and the waste detector) and [docs/PHASE_4.md](docs/PHASE_4.md) (emails and the Discord bot), which also
+say how to test them, and [docs/PHASE_0.md](docs/PHASE_0.md) for the local setup and model weights). The frontend uses it
+when `VITE_API_URL` is set. Without it, the app runs as the local demo, with the small Node layer in [`node/`](node), which
+the frontend's dev server starts by itself.
 
 ## Folder structure
 

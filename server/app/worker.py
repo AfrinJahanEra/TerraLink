@@ -11,8 +11,10 @@ from collections.abc import Awaitable, Callable
 
 from app.core.config import Settings, get_settings
 from app.db.pool import create_pool
+from app.integrations.email import Mailer, SmtpMailer
 from app.integrations.storage import DiskStorage
 from app.repositories.jobs import Job, JobsRepository
+from app.services.delivery import deliver, remind_due_tasks
 from app.services.media_cleanup import purge_unattached
 
 log = logging.getLogger("terralink.worker")
@@ -31,13 +33,22 @@ async def ping(job: Job) -> dict:
 HANDLERS: dict[str, Handler] = {"ping": ping}
 
 
-def pool_handlers(pool, storage) -> dict[str, Handler]:
+def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Mailer | None = None) -> dict[str, Handler]:
     """Handlers that need the database. The host's cron (or pg_cron) inserts these jobs; see docs/PHASE_2.md."""
+
+    settings = settings or get_settings()
+    mailer = mailer or SmtpMailer.from_settings(settings)
 
     async def purge_unattached_media(job: Job) -> dict:
         return await purge_unattached(pool, storage.remove)
 
-    return {"purge_unattached_media": purge_unattached_media}
+    async def send_email(job: Job) -> dict:
+        return await deliver(pool, mailer, settings, job)
+
+    async def remind(job: Job) -> dict:
+        return await remind_due_tasks(pool)
+
+    return {"purge_unattached_media": purge_unattached_media, "send_email": send_email, "remind_due_tasks": remind}
 
 
 def backoff_seconds(attempts: int) -> float:
@@ -95,7 +106,7 @@ async def main(settings: Settings | None = None) -> None:
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(signum, stop.set)  # `docker stop` sends SIGTERM: finish the current job, then exit
-    handlers = {**HANDLERS, **pool_handlers(pool, DiskStorage(settings.storage_dir))}
+    handlers = {**HANDLERS, **pool_handlers(pool, DiskStorage(settings.storage_dir), settings)}
     log.info("worker started; handling: %s", ", ".join(sorted(handlers)))
     try:
         await run_forever(pool, stop, handlers)

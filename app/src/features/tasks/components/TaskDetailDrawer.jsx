@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { can } from '@/domain/access'
 import { canAccessPath } from '@/domain/navigation'
+import { useApp } from '@/store/useApp'
 import { TASK_STATUS, isTaskClosed } from '@/domain/status'
 import { useMeeting } from '@/features/meetings/useMeeting'
 import { cn } from '@/shared/utils/cn'
@@ -61,6 +62,7 @@ export function TaskDetailDrawer({
   const [comment, setComment] = useState('')
   const [sendingEmail, setSendingEmail] = useState(false)
   const { openMeeting, canMeet } = useMeeting()
+  const { resendInvitations } = useApp() // only with the TerraLink server
   const permitted = (permission) => can(role.id, permission)
   // The field coordinator sees what the work needs; the manager also gets the plan, the follow-ups and the record.
   const fieldView = role.id === 'coordinator'
@@ -174,7 +176,7 @@ export function TaskDetailDrawer({
                   </li>
                 ))}
               </ol>
-              {logs.length > 0 && <div className="mt-3"><CommunicationHistory logs={logs} /></div>}
+              {logs.length > 0 && <div className="mt-3"><CommunicationHistory logs={logs} onResend={resendInvitations && can(role.id, 'schedule.manage') ? resendInvitations : undefined} /></div>}
             </details>
           )}
         </div>

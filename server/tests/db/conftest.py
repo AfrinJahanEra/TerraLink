@@ -197,6 +197,9 @@ async def purge_test_data(connection) -> None:
     sites = f"select id from sites where id like 'zz-%' or id = 'acct-test-site' or created_by in ({members})"
     tasks = f"select id from tasks where assignee_id in ({members}) or site_id in ({sites})"
     reports = f"select id from community_reports where reporter_email like $1 or entered_by in ({members}) or site_id in ({sites})"
+    # Emails queued by the tests' changes, and the history rows the tests' deliveries wrote (the seed's have no kind).
+    await connection.execute("delete from jobs where type = 'send_email'")
+    await connection.execute("delete from notification_logs where kind is not null")
     # Photos the upload step scanned (by the test detector) are removed with their marked-up copies.
     scanned = "select media_id from waste_analyses where model = 'test-detector'"
     marked = (

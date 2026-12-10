@@ -1,12 +1,14 @@
 import fs from 'node:fs'
 import { ChannelType, Client, EmbedBuilder, Events, GatewayIntentBits, REST, Routes, SlashCommandBuilder } from 'discord.js'
 import { DATA_DIR, THREADS_FILE, WORKSPACE_FILE } from './paths.js'
+import { apiSource, fileSource, usesApi } from './workspaceSource.js'
 
 /**
  * TerraLink Discord bot, started with the dev server (`npm run dev`).
  * - One post (thread) per water body in a Discord forum channel, created on first start.
- * - Watches server/node/local-data/workspace.json and posts in a lake's thread whenever its status, reports,
- *   measurements, decisions or tasks change.
+ * - Watches the workspace and posts in a lake's thread whenever its status, reports, measurements, decisions or tasks
+ *   change. The workspace is the TerraLink API's when TERRALINK_API_URL and WORKSPACE_SERVICE_TOKEN are set, else the
+ *   local demo's server/node/local-data/workspace.json.
  * - `/status [lake]` shows the current state of one lake, or a summary of all of them.
  * Lake status comes from app/src/domain/siteState.js, the same code the web app uses.
  * Needs DISCORD_TOKEN, DISCORD_APP_ID, DISCORD_GUILD_ID and DISCORD_FORUM_CHANNEL_ID in server/.env.
@@ -27,7 +29,7 @@ const statusCommand = new SlashCommandBuilder()
   .setDescription('Current status of a water body, or of all of them')
   .addStringOption((option) => option.setName('lake').setDescription('Water body').setAutocomplete(true))
 
-async function start(env, loadModule) {
+export async function start(env, loadModule) {
   const { DISCORD_TOKEN: token, DISCORD_APP_ID: appId, DISCORD_GUILD_ID: guildId, DISCORD_FORUM_CHANNEL_ID: forumId } = env
   const appUrl = (env.APP_URL || 'http://localhost:5173').replace(/\/$/, '')
 
@@ -47,10 +49,17 @@ async function start(env, loadModule) {
   const { formatAcquired, formatSignedHa } = observations
   const { formatBdt } = currency
 
-  /** The saved workspace, derived the same way the app does. Null until the app has saved once. */
-  function readState() {
-    const saved = readJson(WORKSPACE_FILE, null)
-    if (!saved?.data) return null
+  const source = usesApi(env)
+    ? apiSource({ apiUrl: env.TERRALINK_API_URL, token: env.WORKSPACE_SERVICE_TOKEN })
+    : fileSource(WORKSPACE_FILE)
+  // The last good read, which /status answers from: a slow or stopped API must not make the command time out.
+  let latest = null
+  let problem = ''
+
+  /** The workspace, derived the same way the app does. Null until there is one. */
+  async function readState() {
+    const saved = await source.read()
+    if (!saved) return null
     const workspace = saved.data
     const derived = state.deriveWorkspace(workspace)
     const budgets = budget.buildSiteBudgetRows(derived.sites, derived.tasks, workspace.siteBudgets ?? {}, workspace.expenses ?? [])
@@ -151,9 +160,27 @@ async function start(env, loadModule) {
     return thread
   }
 
+  let checking = false
+
   async function check() {
-    const current = readState()
-    if (!current || current.rev === lastRev) return
+    if (checking) return // a slow post must not be overtaken by the next read
+    checking = true
+    try {
+      await announce()
+      problem = ''
+    } catch (error) {
+      if (error.message !== problem) log('could not read the workspace:', error.message) // once, not every few seconds
+      problem = error.message
+    } finally {
+      checking = false
+    }
+  }
+
+  async function announce() {
+    const current = await readState()
+    if (!current) return
+    latest = current
+    if (current.rev === lastRev) return
     lastRev = current.rev
     const next = snapshot(current)
     for (const site of current.sites) {
@@ -182,12 +209,13 @@ async function start(env, loadModule) {
       log('could not register /status:', error.message)
     }
     await check()
-    fs.watchFile(WORKSPACE_FILE, { interval: POLL_MS }, () => { void check() })
+    // Reading is cheap either way: a small local file, or a request the API answers with 304 when nothing changed.
+    setInterval(() => { void check() }, POLL_MS)
   })
 
   client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.commandName !== 'status') return
-    const current = readState()
+    const current = latest
     if (interaction.isAutocomplete()) {
       const typed = interaction.options.getFocused().toLowerCase()
       const choices = (current?.sites ?? []).filter((site) => site.name.toLowerCase().includes(typed)).slice(0, 25).map((site) => ({ name: site.name, value: site.id }))
@@ -196,7 +224,7 @@ async function start(env, loadModule) {
     }
     if (!interaction.isChatInputCommand()) return
     if (!current) {
-      await interaction.reply({ content: 'TerraLink has no saved data yet. Open the app once so it can save the workspace.', ephemeral: true })
+      await interaction.reply({ content: 'TerraLink has no data to show yet. Check that the app or the TerraLink API is running.', ephemeral: true })
       return
     }
     // In a lake's thread, /status with no lake means that lake.
@@ -224,6 +252,8 @@ async function start(env, loadModule) {
 
 /** Vite plugin: runs the bot alongside the dev server when the Discord settings are present. */
 export function discordBot(env) {
+  // Run on its own (`npm run discord`), the bot must not also start here: two bots would post everything twice.
+  if (env.DISCORD_IN_DEV_SERVER === 'false') return { name: 'terralink-discord-bot' }
   const missing = ['DISCORD_TOKEN', 'DISCORD_APP_ID', 'DISCORD_GUILD_ID', 'DISCORD_FORUM_CHANNEL_ID'].filter((key) => !env[key])
   return {
     name: 'terralink-discord-bot',

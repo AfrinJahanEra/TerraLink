@@ -205,7 +205,7 @@ export function TasksPage() {
           onAddExpense={() => setExpenseFormOpen(true)}
           onReviewExpense={guarded((expenseId, decision, note) => reviewExpense(expenseId, decision, note))}
           onAddBudget={guarded((amount, reason) => addTaskBudget(selectedTask.id, amount, reason), `${selectedTask.id}'s budget was raised.`)}
-          onEmailReminder={() => emailTaskReminder(selectedTask).then((log) => showNotice(describeEmailResult([log], 'reminder')))}
+          onEmailReminder={() => emailTaskReminder(selectedTask).then((log) => showNotice(describeEmailResult([log], 'reminder'))).catch((error) => showNotice(error.message))}
         />
       )}
       {selectedTask && <ExpenseFormModal key={`expense-${selectedTask.id}`} open={expenseFormOpen} lockTask tasks={[selectedTask]} initialTaskId={selectedTask.id} onClose={() => setExpenseFormOpen(false)} onCreate={handleExpense} />}

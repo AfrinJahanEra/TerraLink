@@ -11,6 +11,7 @@ from app.repositories.sites import SitesRepository
 from app.repositories.tasks import TasksRepository
 from app.schemas.expenses import BudgetSummary, ExpenseIn, ExpenseOut, ExpenseReviewIn
 from app.schemas.team import Member
+from app.services import notify
 from app.services import workflow as w
 
 AUTO_NOTE = "Within the task budget, accepted automatically."
@@ -68,6 +69,10 @@ class ExpensesService:
                 topup_reason=top_up.reason if top_up else None,
             )
             approved = verdict == "approved"
+            if approved:
+                # Lock the lake's plan before reading its position, so two expenses at once warn the managers once.
+                await SitesRepository(connection).planned_for_update(site_id)
+                before = await repo.lake_position(site_id)
             expense_id = await repo.insert(
                 {
                     "task_id": data.task_id,
@@ -94,6 +99,8 @@ class ExpensesService:
                     "" if approved else " (waiting for extra budget approval)"
                 )
                 await tasks.add_activity(data.task_id, "expense", by.id, text)
+            if approved:
+                await notify.overspend(connection, site_id, before, await repo.lake_position(site_id))
         return await self.get(expense_id)
 
     async def review(self, by: Member, expense_id: str, data: ExpenseReviewIn) -> ExpenseOut:
@@ -112,6 +119,8 @@ class ExpensesService:
             amount = float(expense["amount"])
             lake_added = 0.0
             if approved:
+                if expense["task_id"]:
+                    await repo.task(expense["task_id"])  # task before lake, the same lock order as adding an expense
                 sites = SitesRepository(connection)
                 # Lock the lake's plan first, then read its position, so two approvals cannot both think there is room.
                 planned = await sites.planned_for_update(expense["site_id"])
@@ -131,6 +140,7 @@ class ExpensesService:
             if expense["task_id"]:
                 text = self._activity(expense, approved, note)
                 await TasksRepository(connection).add_activity(expense["task_id"], "expense", by.id, text)
+            await notify.expense_decided(connection, expense_id, by.id)
         return await self.get(expense_id)
 
     @staticmethod

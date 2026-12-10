@@ -11,5 +11,9 @@
   "dependencies": {
     "discord.js": "^14.27.0",
     "nodemailer": "^10.1.2"
+  },
+  "scripts": {
+    "discord": "node src/discordStandalone.js",
+    "test": "node --test"
   }
 }

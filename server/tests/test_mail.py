@@ -1,10 +1,11 @@
 """The email building blocks: layout, templates, iCalendar and the MIME message. No database or mail server needed."""
 
+import socket
 from datetime import date, time
 
 import pytest
 
-from app.integrations.email import Email, EmailRejected, build_message
+from app.integrations.email import Email, EmailFailed, EmailRejected, SmtpMailer, build_message
 from app.mail import templates as t
 from app.mail.calendar import Event, invite_ics
 from app.mail.layout import render_email
@@ -85,3 +86,66 @@ def test_ics_text_escapes_backslash_newline_comma_and_semicolon():
     from app.mail.calendar import escape_text
 
     assert escape_text("a\\b\nc,d;e") == r"a\\b\nc\,d\;e"
+
+
+async def test_an_email_really_goes_over_smtp_with_login_and_a_refused_address_is_final():
+    """Against a local SMTP server: the message arrives with its calendar part; a refused address is not retried."""
+    controller_module = pytest.importorskip("aiosmtpd.controller")
+    from aiosmtpd.smtp import AuthResult
+
+    received, logins = [], []
+
+    class Handler:
+        async def handle_RCPT(self, server, session, envelope, address, rcpt_options):
+            if address.startswith("gone"):
+                return "550 5.1.1 no such user"
+            envelope.rcpt_tos.append(address)
+            return "250 OK"
+
+        async def handle_DATA(self, server, session, envelope):
+            received.append((envelope.rcpt_tos, envelope.content.decode()))
+            return "250 OK"
+
+    def accept(server, session, envelope, mechanism, data):
+        logins.append((data.login, data.password))
+        return AuthResult(success=True)
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = controller_module.Controller(
+        Handler(), hostname="127.0.0.1", port=port, authenticator=accept, auth_require_tls=False
+    )
+    server.start()
+    try:
+        mailer = SmtpMailer(
+            host="127.0.0.1", port=port, user="mail@terralink.test", password="ab cd ef", require_tls=False
+        )
+        message_id = await mailer.send(
+            Email(
+                "rahim@t.test",
+                "Rahim Uddin",
+                "New task: ঢাকা",
+                "plain",
+                "<p>html</p>",
+                ics="BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n",
+            )
+        )
+        with pytest.raises(EmailRejected) as refused:
+            await mailer.send(Email("gone@t.test", None, "s", "t", "<p>h</p>"))
+        assert str(refused.value) == "The mail server refused this address (550 5.1.1 no such user)."
+    finally:
+        server.stop()
+    assert logins[0] == (b"mail@terralink.test", b"abcdef")  # the spaces in an app password are not part of it
+    [(to, raw)] = received
+    assert to == ["rahim@t.test"] and message_id in raw
+    assert "text/calendar" in raw and 'method="REQUEST"' in raw
+
+
+async def test_an_unreachable_mail_server_is_worth_another_try():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]  # nothing is listening on it
+    mailer = SmtpMailer(host="127.0.0.1", port=port, user="a@b.co", password="x", require_tls=False, timeout=3)
+    with pytest.raises(EmailFailed):
+        await mailer.send(Email("rahim@t.test", None, "s", "t", "<p>h</p>"))

@@ -55,6 +55,12 @@ class MeetingsRepository:
         )
         return [row["id"] for row in rows]
 
+    async def names_by_email(self, emails: list[str]) -> dict[str, str]:
+        rows = await self.db.fetch(
+            "select email, name from team_members where email = any($1) and deactivated_at is null", emails
+        )
+        return {row["email"]: row["name"] for row in rows}
+
     async def insert(self, v: dict) -> str:
         return await self.db.fetchval(
             """insert into meetings (title, agenda, date, start_time, duration_minutes, site_id, task_id, organizer_id,

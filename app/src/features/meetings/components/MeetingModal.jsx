@@ -1,5 +1,5 @@
 import { Check, Copy, LoaderCircle, Video, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { prepareGoogleSignIn } from '@/shared/services/calendar'
 import { formatLongDate, formatTimeRange } from '@/store/automation/taskEmails'
 import { cn } from '@/shared/utils/cn'
@@ -48,6 +48,38 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
   })
   const [state, setState] = useState({ status: 'idle', error: '', result: null })
   const [copied, setCopied] = useState(false)
+  // With the TerraLink server the link emails go out after saving: follow them until each is sent or has failed.
+  const [round, setRound] = useState(0)
+  const follow = state.result?.follow
+  const lines = useRef([])
+  useEffect(() => { lines.current = state.result?.logs ?? [] }, [state.result])
+
+  useEffect(() => {
+    if (!follow) return undefined
+    let stopped = false
+    let tries = 0
+    let timer = 0
+    async function check() {
+      tries += 1
+      const rows = await follow(lines.current).catch(() => null)
+      if (stopped) return
+      if (rows) setState((current) => ({ ...current, result: { ...current.result, logs: rows } }))
+      if (tries < 15 && (!rows || rows.some((log) => log.status === 'Queued'))) timer = window.setTimeout(check, 2000)
+    }
+    timer = window.setTimeout(check, 1500)
+    return () => { stopped = true; window.clearTimeout(timer) }
+    // Starts again after "Send again" (round).
+  }, [follow, round])
+
+  async function sendAgain() {
+    try {
+      await state.result.resend()
+      setState((current) => ({ ...current, error: '', result: { ...current.result, logs: current.result.logs.map((log) => (log.status === 'Failed' ? { ...log, status: 'Queued', detail: '' } : log)) } }))
+      setRound((current) => current + 1)
+    } catch (error) {
+      setState((current) => ({ ...current, error: error instanceof Error ? error.message : 'The emails could not be sent again.' }))
+    }
+  }
 
   const people = members.filter((member) => member.email)
   const groups = [
@@ -133,10 +165,17 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
               {state.result.logs.map((log) => (
                 <li key={log.id} className="flex items-center gap-3 px-3 py-2 text-xs">
                   <span className="min-w-0 flex-1 truncate text-slate-700">{log.recipient}</span>
-                  <span className={cn('shrink-0 text-[11px] font-semibold', log.status === 'Sent' ? 'text-green-700' : 'text-rose-600')}>{log.status === 'Sent' ? 'Invited' : 'Email not sent'}</span>
+                  <span title={log.detail || undefined} className={cn('shrink-0 text-[11px] font-semibold', log.status === 'Sent' ? 'text-green-700' : log.status === 'Queued' ? 'text-slate-500' : 'text-rose-600')}>{log.status === 'Sent' ? 'Invited' : log.status === 'Queued' ? 'Sending…' : 'Email not sent'}</span>
                 </li>
               ))}
             </ul>
+            {state.result.resend && state.result.logs.some((log) => log.status === 'Failed') && (
+              <div className="space-y-1.5 text-center">
+                <p className="text-[11px] leading-4 text-rose-600">{state.result.logs.find((log) => log.status === 'Failed').detail}</p>
+                <Button type="button" variant="secondary" onClick={sendAgain}>Send again to those it missed</Button>
+              </div>
+            )}
+            {state.error && <p role="alert" className="text-center text-[11px] font-medium text-rose-600">{state.error}</p>}
             <p className="text-center text-[11px] text-slate-500">In your Google Calendar and theirs</p>
             <div className="flex gap-2">
               <Button as="a" href={state.result.meetUrl} target="_blank" rel="noreferrer" className={cn('flex-1', GOOGLE_BLUE)}><Video size={15} />Join now</Button>

@@ -74,6 +74,17 @@ def build_message(email: Email, *, from_name: str, from_address: str, reply_to: 
     return message
 
 
+def refusal(error: Exception) -> str:
+    """What the manager reads in the history, in plain words, keeping the mail server's own code and reason."""
+    if isinstance(error, aiosmtplib.SMTPAuthenticationError):
+        return "The mail server did not accept the sign-in. Check SMTP_USER and SMTP_PASS (for Gmail, an app password)."
+    if isinstance(error, aiosmtplib.SMTPRecipientsRefused) and error.recipients:
+        error = error.recipients[0]
+    reason = " ".join(str(part) for part in (getattr(error, "code", ""), getattr(error, "message", "")) if part)
+    what = "the sender address" if isinstance(error, aiosmtplib.SMTPSenderRefused) else "this address"
+    return f"The mail server refused {what} ({reason or error})."
+
+
 class SmtpMailer:
     def __init__(
         self,
@@ -85,11 +96,13 @@ class SmtpMailer:
         from_name: str = "TerraLink",
         reply_to: str = "",
         timeout: float = 20,
+        require_tls: bool = True,  # False only for the test's local mail server, which has no certificate
     ):
         self.host, self.port, self.user = host, port, user.strip()
         # Gmail shows app passwords in groups of four; the spaces are not part of the password.
         self.password = re.sub(r"\s+", "", password)
         self.from_name, self.reply_to, self.timeout = from_name, reply_to.strip(), timeout
+        self.require_tls = require_tls
 
     @classmethod
     def from_settings(cls, settings) -> "SmtpMailer":
@@ -122,7 +135,7 @@ class SmtpMailer:
                 username=self.user,
                 password=self.password,
                 use_tls=self.port == 465,  # port 465 is TLS from the first byte; 587 and others upgrade with STARTTLS
-                start_tls=None if self.port == 465 else True,
+                start_tls=None if self.port == 465 or not self.require_tls else True,
                 timeout=self.timeout,
             )
         except (
@@ -131,7 +144,9 @@ class SmtpMailer:
             aiosmtplib.SMTPSenderRefused,
             aiosmtplib.SMTPAuthenticationError,
         ) as error:
-            raise EmailRejected(str(error)) from error
+            raise EmailRejected(refusal(error)) from error
         except (aiosmtplib.SMTPException, OSError, TimeoutError) as error:
-            raise EmailFailed(f"The mail server could not be reached or was busy: {error}") from error
+            raise EmailFailed(
+                "The mail server could not be reached or was busy. It was tried more than once."
+            ) from error
         return message["Message-ID"]

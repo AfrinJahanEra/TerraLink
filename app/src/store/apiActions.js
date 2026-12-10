@@ -118,6 +118,19 @@ export function expenseResult(saved) {
   }
 }
 
+/** One line per invited person while the server sends their link: Queued until the history says Sent or Failed. */
+export const queuedInvites = (guests) => guests.map((guest) => ({ id: guest.email, email: guest.email, recipient: guest.name ? `${guest.name} · ${guest.email}` : guest.email, status: 'Queued', detail: '', rowId: 0 }))
+
+/** Brings those lines up to date from the communication history. Only entries newer than the one a line already shows count. */
+export function inviteStatuses(lines, rows) {
+  return lines.map((line) => {
+    const newest = rows
+      .filter((row) => row.id > line.rowId && (row.recipient === line.email || row.recipient.endsWith(` · ${line.email}`)))
+      .sort((a, b) => b.id - a.id)[0]
+    return newest ? { ...line, status: newest.status, detail: newest.detail, rowId: newest.id } : line
+  })
+}
+
 export function createApiActions({ api, refresh, teamMembers, rememberReport = () => {}, offline = {} }) {
   /** Send a change, then pull the new workspace. The refresh failing must not turn a saved change into an error. */
   async function change(request) {
@@ -214,6 +227,17 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       calendar_url: meeting.calendarUrl || null,
       google_event_id: meeting.googleEventId || null,
     })),
+
+    /** The history rows about one meeting, for following its invitations as they go out. */
+    meetingEmails: (meetingId) => api.get(`/communications?meeting=${encodeURIComponent(meetingId)}`),
+    /** Sends the link again to the people it failed for. Resolves to { queued }. */
+    resendInvitations: (meetingId) => change(api.post(`/meetings/${encodeURIComponent(meetingId)}/resend`)),
+
+    /** The server writes and sends the reminder; the result shows in the task's history. */
+    async emailTaskReminder(task) {
+      const saved = await api.post(`/tasks/${encodeURIComponent(task.id)}/reminder`)
+      return { status: 'Queued', channel: 'Email', recipient: `${saved.recipient} · ${saved.email}`, detail: '' }
+    },
 
     // The admin's: sign-in belongs to the admin, not to the team record.
     createAccount: (account) => change(api.post('/admin/accounts', {
