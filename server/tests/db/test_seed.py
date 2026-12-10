@@ -1,6 +1,9 @@
 """The demo seed (supabase/seed.sql) as it ran when the test database was built."""
 
+import json
 from pathlib import Path
+
+from tests.js_oracle import needs_node, pilot_sites
 
 SEED_FILE = Path(__file__).resolve().parents[2] / "supabase" / "seed.sql"
 SEED_EMAIL = "user123@iut-dhaka.edu"
@@ -41,3 +44,27 @@ async def test_the_seed_is_safe_to_run_twice(db):
     await db.execute(SEED_FILE.read_text())
     assert await db.fetchval("select count(*) from team_members where email = $1", SEED_EMAIL) == 1
     assert await db.fetchval("select count(*) from auth.users where email = $1", SEED_EMAIL) == 1
+
+
+def closed(ring):
+    """A [lat, lon] ring as GeoJSON stores it: [lon, lat], ending where it starts."""
+    points = [[lon, lat] for lat, lon in ring]
+    return points if points[0] == points[-1] else [*points, points[0]]
+
+
+@needs_node
+async def test_the_five_pilot_lakes_are_seeded_as_the_app_draws_them(db):
+    for lake in pilot_sites():
+        row = await db.fetchrow(
+            """select *, st_asgeojson(boundary, 6) as outline, st_isvalid(boundary) as valid,
+                      st_y(center) as lat, st_x(center) as lon from sites where id = $1""",
+            lake["id"],
+        )
+        assert row is not None, f"{lake['id']} is not in the seed"
+        assert (row["name"], row["location"], row["type"]) == (lake["name"], lake["location"], "lake")
+        assert (row["base_status"], row["review_note"]) == (lake["status"], lake["reviewNote"])
+        assert row["boundary_source"] == lake["boundarySource"] and not row["is_custom"]
+        assert float(row["area_ha"]) == lake["areaHa"] and [row["lat"], row["lon"]] == lake["center"]
+        assert json.loads(row["bbox"]) == lake["bbox"] and json.loads(row["image_box"]) == lake["imageBox"]
+        rings = [closed(ring) for ring in [lake["outline"], *lake["holes"]]]
+        assert row["valid"] and json.loads(row["outline"])["coordinates"] == rings

@@ -5,18 +5,26 @@
 #   bash scripts/with_test_db.sh bash scripts/smoke_container.sh      (or: make smoke)
 set -euo pipefail
 
-: "${TEST_DATABASE_URL:?Run this through scripts/with_test_db.sh, which sets TEST_DATABASE_URL}"
+: "${TEST_DATABASE_CONTAINER:?Run this through scripts/with_test_db.sh, which sets TEST_DATABASE_CONTAINER}"
 SERVER="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="terralink-api:smoke"
 API="terralink-smoke-api-$$"
 WORKER="terralink-smoke-worker-$$"
+NET="terralink-smoke-net-$$"
 SECRET="smoke-test-secret-that-is-long-enough-1234"
 ADMIN_ID="00000000-0000-4000-8000-0000000000a1" # the seeded admin (supabase/seed.sql)
-# Inside a container, the database that the host published on 127.0.0.1 is reached as host.docker.internal.
-DB_URL="${TEST_DATABASE_URL/127.0.0.1/host.docker.internal}"
+# The containers reach the database by name over a network of their own. Not through the host: the throwaway database
+# listens only on the host's 127.0.0.1, which Docker Desktop lets containers reach and Linux (CI) does not.
+DB_URL="postgresql://postgres:postgres@$TEST_DATABASE_CONTAINER:5432/terralink"
 
-cleanup() { docker rm -f "$API" "$WORKER" >/dev/null 2>&1 || true; }
+cleanup() {
+  docker rm -f "$API" "$WORKER" >/dev/null 2>&1 || true
+  docker network disconnect "$NET" "$TEST_DATABASE_CONTAINER" >/dev/null 2>&1 || true
+  docker network rm "$NET" >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
+docker network create "$NET" >/dev/null
+docker network connect "$NET" "$TEST_DATABASE_CONTAINER"
 
 step() { printf '\n== %s\n' "$*"; }
 fail() { echo "FAILED: $*" >&2; docker logs "$API" 2>&1 | tail -20 >&2 || true; exit 1; }
@@ -24,7 +32,7 @@ fail() { echo "FAILED: $*" >&2; docker logs "$API" 2>&1 | tail -20 >&2 || true; 
 step "Building the image"
 docker build -q -t "$IMAGE" "$SERVER" >/dev/null
 
-COMMON=(-e "DATABASE_URL=$DB_URL" -e "SUPABASE_JWT_SECRET=$SECRET" -e "MODEL_DIR=/app/models" --add-host host.docker.internal:host-gateway)
+COMMON=(-e "DATABASE_URL=$DB_URL" -e "SUPABASE_JWT_SECRET=$SECRET" -e "MODEL_DIR=/app/models" --network "$NET")
 
 step "Starting the API container"
 docker run -d --name "$API" "${COMMON[@]}" -p 127.0.0.1::8000 "$IMAGE" >/dev/null
