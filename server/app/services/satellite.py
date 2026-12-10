@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import asyncpg
 
 from app.core.clock import today_in_dhaka
-from app.core.errors import BadRequest, NotFound
+from app.core.errors import Invalid, NotFound
 from app.integrations.satellite import (
     BUFFER_METERS,
     METHOD_COMPOSITE,
@@ -162,7 +162,7 @@ class SatelliteService:
     async def save_comparison(self, member: Member | None, req: ComparisonCreateIn) -> ComparisonOut:
         """Computes and persists a comparison between two observations of the same water body."""
         if req.earlier_obs_id == req.later_obs_id:
-            raise BadRequest("Pick two different observations to compare.", code="same_observation")
+            raise Invalid("Pick two different observations to compare.", code="same_observation")
 
         site = await SitesRepository(self.pool).get(req.site_id)
         if site is None:
@@ -174,7 +174,7 @@ class SatelliteService:
         if earlier is None or later is None:
             raise NotFound("One or both observations could not be found.")
         if earlier.site_id != req.site_id or later.site_id != req.site_id:
-            raise BadRequest("Both observations must belong to the selected water body.", code="site_mismatch")
+            raise Invalid("Both observations must belong to the selected water body.", code="site_mismatch")
 
         result = compare_observations(
             {
