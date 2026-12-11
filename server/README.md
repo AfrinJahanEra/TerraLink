@@ -2,11 +2,12 @@
 
 Everything that runs on a server lives here; the React frontend is in [`../app`](../app).
 
-The target backend is **FastAPI + Supabase** (Postgres, auth and file storage). The foundation and the core records API are built and tested:
-sign-in with a team gate, admin account management, the database schema, a background worker, and sites, reports, tasks,
-expenses, the team, meetings and a role-scoped workspace snapshot (see
-[docs/PHASE_1.md](docs/PHASE_1.md) and [docs/PHASE_2.md](docs/PHASE_2.md) and [docs/PHASE_2B.md](docs/PHASE_2B.md) (the frontend on the API) and [docs/PHASE_3.md](docs/PHASE_3.md) (photos and the waste detector) and [docs/PHASE_4.md](docs/PHASE_4.md) (emails and the Discord bot), which also
-say how to test them, and [docs/PHASE_0.md](docs/PHASE_0.md) for the local setup and model weights). The frontend uses it
+The backend is **FastAPI + Supabase** (Postgres + PostGIS, Auth and file storage). All phases (1–8) are implemented and tested:
+sign-in with a team gate, admin account management, the database schema, a background worker, core records (sites, reports, tasks,
+expenses, team, meetings, role-scoped workspace snapshot), phone-photo waste detection (RF-DETR Nano), automations & Discord,
+satellite NDWI + Dynamic World water-change analysis, satellite waste segmentation (SegFormer-B0 / U-Net R34), Gemini text-to-SQL
+assistant with 4-layer read-only isolation, and Phase 8 hardening (rate limits, Cloudflare Turnstile, structured JSON logging with
+PII redaction, and nightly backup scripts — see [docs/PHASE_8.md](docs/PHASE_8.md)). The frontend uses it
 when `VITE_API_URL` is set. Without it, the app runs as the local demo, with the small Node layer in [`node/`](node), which
 the frontend's dev server starts by itself.
 
