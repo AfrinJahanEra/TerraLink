@@ -24,6 +24,7 @@ export function TeamPage() {
   const [modalVersion, setModalVersion] = useState(0)
   const [notice, showNotice] = useNotice(2600)
   const canManage = can('team.manage')
+  const canAdd = can('accounts.manage') // only the admin adds and invites people
   // Only the admin (and only with the server) can give someone a sign-in; the dialogs grow those controls for them.
   const managers = teamMembers.filter((member) => member.appRole === 'manager' && !member.deactivated)
   const accounts = can('accounts.manage') && createAccount ? { create: createAccount, change: changeAccount, setPassword: setAccountPassword, resendInvite, managers } : null
@@ -77,7 +78,7 @@ export function TeamPage() {
           <h2 className={heading}>Field team{count(crew.length)}</h2>
           <div className="flex items-center gap-2">
             {canMeet && <button type="button" onClick={() => openMeeting({ title: 'Team meeting' })} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Video size={15} className="text-slate-500" />Meeting</button>}
-            {canManage && <button type="button" onClick={() => openForm()} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-800"><Plus size={15} />Add member</button>}
+            {canAdd && <button type="button" onClick={() => openForm()} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-800"><Plus size={15} />Add member</button>}
           </div>
         </div>
         {crew.length ? (

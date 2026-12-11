@@ -24,8 +24,8 @@ async def list_team(_: Annotated[Member, Depends(require_permission("team.view")
 
 
 @router.post("", response_model=RosterMember, status_code=201)
-async def add_member(by: Annotated[Member, Depends(require_permission("team.manage"))], team: Team, body: MemberIn):
-    """Add a person to the roster. Sign-in is off until the admin gives them an account."""
+async def add_member(by: Annotated[Member, Depends(require_permission("accounts.manage"))], team: Team, body: MemberIn):
+    """Add a person to the roster. Only the admin adds and invites people; sign-in is off until they have an account."""
     return await team.add(by, body)
 
 

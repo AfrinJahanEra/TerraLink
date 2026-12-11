@@ -48,10 +48,10 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "measurement.save": [MANAGER],
         "community.review": [MANAGER],
         "schedule.manage": [MANAGER],
-        "team.manage": [ADMIN, MANAGER],  # add members and edit their details (BACKEND_PLAN.md §1a)
+        "team.manage": [ADMIN, MANAGER],  # edit the details of people already on the team (BACKEND_PLAN.md §1a)
         "reports.share": [MANAGER],
         "workspace.reset": [MANAGER],
-        "accounts.manage": [ADMIN],  # turn sign-in on or off, set the role, passwords, deactivate (§1a)
+        "accounts.manage": [ADMIN],  # add and invite people, sign-in on or off, role, passwords, deactivate (§1a)
         "community.enter": [MANAGER],  # enter a report for a resident without a smartphone (§2a)
         "satellite_waste.review": [MANAGER],  # confirm or dismiss satellite findings (§4c)
     }.items()

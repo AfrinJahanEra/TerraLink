@@ -408,7 +408,7 @@ export function AppProvider({ children }) {
   }, [dispatch, guard, role, tasks])
 
   const addTeamMember = useCallback((member) => {
-    guard('team.manage', 'Only the project manager can change team records.')
+    guard('accounts.manage', 'Only the admin can add people to the team.')
     dispatch({ type: 'ADD_TEAM_MEMBER', payload: member })
   }, [dispatch, guard])
 

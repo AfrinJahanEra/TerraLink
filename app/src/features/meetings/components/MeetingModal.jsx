@@ -1,6 +1,6 @@
 import { Check, Copy, LoaderCircle, Video, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { prepareGoogleSignIn } from '@/shared/services/calendar'
+import { getGoogleCalendarConfiguration, prepareGoogleSignIn } from '@/shared/services/calendar'
 import { formatLongDate, formatTimeRange } from '@/store/automation/taskEmails'
 import { cn } from '@/shared/utils/cn'
 import { todayInDhaka } from '@/shared/utils/dates'
@@ -39,6 +39,8 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
   const { task, site } = request
   const [guests, setGuests] = useState(request.guests ?? [])
   const [draft, setDraft] = useState('')
+  const [note, setNote] = useState('')
+  const googleReady = getGoogleCalendarConfiguration().configured
   const [form, setForm] = useState({
     title: request.title ?? (task ? `${task.id} · ${task.title}` : site ? `${site.name} meeting` : 'Team meeting'),
     date: todayInDhaka(),
@@ -102,6 +104,7 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
     const isMember = (guest) => sameEmail(guest.email, member.email) && (!guest.name || guest.name === member.name)
     setGuests((current) => (current.some(isMember) ? current.filter((guest) => !isMember(guest)) : [...current, { name: member.name, email: member.email }]))
     setState((current) => ({ ...current, error: '' }))
+    setNote('')
   }
 
   function addGuests(text) {
@@ -109,6 +112,9 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
     const valid = found.filter((email) => EMAIL.test(email))
     if (valid.length) setGuests((current) => [...current, ...valid.filter((email) => !current.some((guest) => sameEmail(guest.email, email))).map((email) => ({ name: people.find((member) => sameEmail(member.email, email))?.name ?? '', email }))])
     setDraft(found.filter((email) => !EMAIL.test(email)).join(' '))
+    // A teammate's address ticks their name instead of adding a second entry; say so, or it looks like nothing happened.
+    const team = people.filter((member) => valid.some((email) => sameEmail(email, member.email))).map((member) => member.name)
+    setNote(team.length ? `${team.join(', ')} ${team.length === 1 ? 'is' : 'are'} on the team, so ticked above.` : '')
   }
 
   async function submit(event) {
@@ -213,6 +219,7 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
                       className="h-7 min-w-[140px] flex-1 border-0 px-1 text-base text-slate-700 outline-none sm:text-xs"
                     />
                   </div>
+                  {note && <p role="status" className="text-[11px] font-medium text-brand-700">{note}</p>}
                 </div>
               </fieldset>
               <label className="block"><span className={label}>Title</span><input value={form.title} onChange={set('title')} className={inputClass} /></label>
@@ -222,12 +229,13 @@ export function MeetingModal({ request, members = [], onClose, onCreate }) {
                 <label className="block"><span className={label}>Length</span><select value={form.durationMinutes} onChange={set('durationMinutes')} className={inputClass}>{[15, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}</select></label>
               </div>
               <label className="block"><span className={label}>Agenda <span className="font-normal text-slate-400">(optional)</span></span><textarea value={form.agenda} onChange={set('agenda')} rows={2} className={cn(inputClass, 'h-auto resize-none py-2 leading-5')} /></label>
+              {!googleReady && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium leading-4 text-amber-800">Google Calendar is not set up, so a Meet link can’t be made yet. Add VITE_GOOGLE_CLIENT_ID to app/.env.local and restart the app.</p>}
               {state.error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700">{state.error}</p>}
             </div>
             <footer className="flex shrink-0 items-center gap-2 border-t border-slate-100 px-5 py-3">
               <span className="mr-auto text-[11px] text-slate-500">{guests.length ? `${guests.length} invited` : ''}</span>
               <Button type="button" variant="secondary" onClick={onClose} className="h-9 min-h-9">Cancel</Button>
-              <Button type="submit" disabled={state.status === 'working'} className={cn('h-9 min-h-9', GOOGLE_BLUE)}>{state.status === 'working' ? <LoaderCircle size={15} className="animate-spin" /> : <Video size={15} />}{state.status === 'working' ? 'Creating…' : 'Create meeting'}</Button>
+              <Button type="submit" disabled={!googleReady || state.status === 'working'} className={cn('h-9 min-h-9', GOOGLE_BLUE)}>{state.status === 'working' ? <LoaderCircle size={15} className="animate-spin" /> : <Video size={15} />}{state.status === 'working' ? 'Creating…' : 'Create meeting'}</Button>
             </footer>
           </form>
         )}

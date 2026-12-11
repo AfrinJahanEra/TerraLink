@@ -38,7 +38,7 @@ export const PERMISSIONS = {
   'community.review': [MANAGER],
   'schedule.manage': [MANAGER], // create Google Calendar meetings with a Meet link
   'team.manage': [ADMIN, MANAGER],
-  'accounts.manage': [ADMIN], // turn sign-in on or off, set the role and password, deactivate
+  'accounts.manage': [ADMIN], // add and invite people, turn sign-in on or off, set the role and password, deactivate
   'community.enter': [MANAGER], // enter a report for a resident who has no smartphone
   'satellite_waste.review': [MANAGER], // confirm or dismiss what the satellite model found
   'reports.share': [MANAGER],
@@ -56,7 +56,7 @@ export const ROLE_ACCESS = {
     can: [
       'Give someone a sign-in, by invite link or a temporary password',
       'Choose each person’s role, and turn their sign-in on or off',
-      'Add, edit and deactivate team records',
+      'Add and invite people, and deactivate team records',
       'Ask TerraLink Copilot about team members',
     ],
     cannot: [
@@ -72,12 +72,13 @@ export const ROLE_ACCESS = {
       'Create and assign tasks',
       'Approve finished work, or send it back',
       'Approve expenses and set lake budgets',
-      'Manage the team, send reports and reset sample data',
+      'Update the team’s details, send reports and reset sample data',
     ],
     cannot: [
       'Start or submit field work; that is the assignee’s job',
       'Assign tasks to anyone but field coordinators',
       'Submit community reports',
+      'Add or invite people; only the admin does that',
     ],
   },
   coordinator: {

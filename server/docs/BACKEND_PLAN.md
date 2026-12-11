@@ -103,7 +103,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 **How it works with Supabase Auth.**
 
 - **Sign-ups off.** Set `[auth] enable_signup = false` in `server/supabase/config.toml`. Nobody can create an Auth user from the browser, and the Supabase ports are never exposed outside the machine (§1b).
-- **Giving a member sign-in.** The manager or the admin adds the person (§2b); the admin then turns sign-in on for them on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
+- **Giving a member sign-in.** Only the admin adds the person (§2b) and then turns sign-in on for them on the Team page. FastAPI, holding the service-role key, calls the Supabase Auth admin API: create the user with a temporary password, or send an invite link, chosen in the dialog. The new user's id is stored in `team_members.auth_user_id`.
 - **A request gate on every authenticated call.** FastAPI verifies the JWT, then loads the `team_members` row by `auth_user_id`. No row, sign-in off, or deactivated → **403**. A valid Supabase session alone is never enough.
 - **Deactivating a member.** The row is flagged, the Auth user is banned through the admin API, and the member's tasks stay attached to their id for history. A coordinator with open tasks can't be deactivated, or have sign-in turned off, until the manager reassigns those tasks (§2a). Only the assignee can move a task, so otherwise it would be stuck.
 - **Bulk entry.** A CSV import of team emails is the same call in a loop (phase P8).

@@ -39,6 +39,22 @@ enable_signup = false
 enabled = true
 enable_confirmations = false
 
+# Invitation and password emails are sent by Auth, not by the API worker. Off, they stay in the local inbox (Mailpit,
+# port 54324). To send them for real, put SUPABASE_AUTH_EMAIL_SMTP_ENABLED=true beside SMTP_USER and SMTP_PASS in
+# server/.env, then `supabase stop` and `supabase start`. The server and port below are Gmail's.
+[auth.email.smtp]
+enabled = false
+host = "smtp.gmail.com"
+port = 587
+user = "env(SMTP_USER)"
+pass = "env(SMTP_PASS)"
+admin_email = "env(SMTP_USER)"
+sender_name = "TerraLink"
+
+# Auth's own cap on emails per hour. It applies once real SMTP is on, and the default is too low to invite a team.
+[auth.rate_limit]
+email_sent = 30
+
 [storage]
 enabled = true
 file_size_limit = "50MiB"

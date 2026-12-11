@@ -92,6 +92,7 @@ def test_every_fastapi_key_in_env_example_is_a_setting():
     node_keys = {"SMTP_USER", "SMTP_PASS", "SMTP_HOST", "SMTP_PORT", "SMTP_FROM_NAME", "SMTP_REPLY_TO", "APP_URL"}
     node_keys |= {"DISCORD_TOKEN", "DISCORD_APP_ID", "DISCORD_GUILD_ID", "DISCORD_FORUM_CHANNEL_ID"}
     node_keys |= {"TERRALINK_API_URL", "DISCORD_IN_DEV_SERVER"}  # where the bot reads from, and where it runs
+    node_keys |= {"SUPABASE_AUTH_EMAIL_SMTP_ENABLED"}  # read by `supabase start` (supabase/config.toml)
     text = (Path(SERVER_DIR) / ".env.example").read_text()
     keys = set(re.findall(r"^([A-Z][A-Z0-9_]*)=", text, flags=re.MULTILINE)) - node_keys
     assert keys, "no keys found"

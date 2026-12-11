@@ -13,18 +13,18 @@ const PAGES = [
 ]
 
 /**
- * The tabs in the top bar, in the order the work happens: a report comes in and is reviewed (report,
- * satellite comparison and review all happen on the Reports page), the lakes are kept, work is assigned
- * and tracked, costs are approved, people are managed. A field coordinator gets Tasks and Map (the way to their lakes).
+ * The tabs in the top bar, in the order they are used: a report comes in and is reviewed (report, satellite
+ * comparison and review all happen on the Reports page), work is assigned and tracked, costs are approved, the
+ * lakes are kept, people are managed. A field coordinator gets Tasks and Map (the way to their lakes).
  *
  * `match` lists exact paths, or prefixes ending in "/". What is waiting on each shows in the bell, not on the tabs.
  */
 export const TABS = [
   { label: 'Reports', path: '/community', match: ['/community'], permission: 'community.view' },
-  { label: 'Sites', path: '/sites', match: ['/sites', '/sites/', '/compare/'], permission: 'sites.view' },
   { label: 'Tasks', path: '/tasks', match: ['/tasks'], permission: 'tasks.view' },
   { label: 'Map', path: '/map', match: ['/map'], permission: 'map.directions' },
   { label: 'Budget', path: '/budget', match: ['/budget'], permission: 'budget.view' },
+  { label: 'Sites', path: '/sites', match: ['/sites', '/sites/', '/compare/'], permission: 'sites.view' },
   { label: 'Team', path: '/team', match: ['/team'], permission: 'team.view' },
 ]
 
