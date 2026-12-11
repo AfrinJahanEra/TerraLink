@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     # The assistant (BACKEND_PLAN.md §4d). Free key from Google AI Studio.
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Password of the read-only database login its queries will run as (app/db/assistant_login.py).
+    assistant_db_password: str = ""
     turnstile_secret: str = ""
     workspace_service_token: str = ""
 

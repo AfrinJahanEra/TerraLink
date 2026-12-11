@@ -10,7 +10,7 @@ EXPECTED_TABLES = {
     "task_comments", "task_submissions", "task_submission_media", "task_budget_topups", "cleanup_checks", "expenses",
     "meetings", "meeting_attendees", "meeting_guests", "notification_logs", "satellite_scenes",
     "satellite_observations", "comparisons", "site_decisions", "satellite_waste_detections", "saved_reports",
-    "assistant_sources", "assistant_conversations", "assistant_messages", "jobs",
+    "assistant_conversations", "assistant_messages", "jobs",
 }  # fmt: skip
 
 
