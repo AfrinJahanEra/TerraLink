@@ -3,7 +3,8 @@ from uuid import UUID
 from app.schemas.tasks import Activity, Comment, Submission, TaskOut, TopUp
 
 SELECT_TASKS = """
-select t.id, t.title, t.description, t.site_id, s.name as site_name, t.report_id, t.origin, t.assignee_id,
+select t.id, t.title, t.description, t.site_id, s.name as site_name, t.report_id, t.satellite_detection_id,
+       t.origin, t.assignee_id,
        a.name as assignee, a.initials as assignee_initials, ab.name as assigned_by, t.assigned_at, t.due_date, t.priority,
        t.status, t.overdue, t.estimated_cost::float8 as estimated_cost, t.extra_budget::float8 as extra_budget,
        t.budget::float8 as budget, t.actual_cost::float8 as actual_cost, t.pending_cost::float8 as pending_cost,
@@ -95,11 +96,13 @@ class TasksRepository:
 
     async def insert(self, **v) -> str:
         return await self.db.fetchval(
-            """insert into tasks (title, description, site_id, report_id, origin, assignee_id, assigned_by_id, assigned_at,
-                                  due_date, priority, estimated_cost, notify_email, notify_calendar, created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, now(), $8, $9, $10, $11, $12, $7) returning id""",
-            v["title"], v["description"], v["site_id"], v["report_id"], v["origin"], v["assignee_id"], v["assigned_by"],
-            v["due_date"], v["priority"], v["estimated_cost"], v["notify_email"], v["notify_calendar"],
+            """insert into tasks (title, description, site_id, report_id, satellite_detection_id, origin, assignee_id,
+                                  assigned_by_id, assigned_at, due_date, priority, estimated_cost, notify_email,
+                                  notify_calendar, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, $10, $11, $12, $13, $8) returning id""",
+            v["title"], v["description"], v["site_id"], v["report_id"], v.get("satellite_detection_id"), v["origin"],
+            v["assignee_id"], v["assigned_by"], v["due_date"], v["priority"], v["estimated_cost"], v["notify_email"],
+            v["notify_calendar"],
         )  # fmt: skip
 
     async def update_plan(self, task_id: str, changes: dict, reassigned_by: UUID | None) -> None:

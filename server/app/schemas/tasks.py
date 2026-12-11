@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 Priority = Literal["Low", "Medium", "High", "Urgent"]
 TaskStatus = Literal["open", "in_progress", "blocked", "awaiting_verification", "completed", "cancelled"]
 Outcome = Literal["resolved", "partial", "not_resolved"]
-Origin = Literal["report", "site_review", "manual"]
+Origin = Literal["report", "site_review", "satellite_waste", "manual"]
 
 
 class TaskIn(BaseModel):
@@ -17,7 +17,8 @@ class TaskIn(BaseModel):
     description: str | None = None
     site_id: str
     report_id: str | None = None
-    origin: Origin | None = None  # report when a report is given, else manual unless the site review says otherwise
+    satellite_detection_id: UUID | None = None
+    origin: Origin | None = None  # report/satellite_waste when linked, else manual unless site review says otherwise
     assignee_id: UUID
     due_date: date
     priority: Priority = "Medium"
@@ -129,6 +130,7 @@ class TaskOut(BaseModel):
     site_id: str
     site_name: str
     report_id: str | None
+    satellite_detection_id: UUID | None = None
     origin: str
     assignee_id: UUID | None
     assignee: str | None
