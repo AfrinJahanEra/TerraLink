@@ -317,13 +317,14 @@ class SatelliteService:
                     connection, rgb_bytes, mask_bytes, uploaded_by=created_by
                 )
                 sat_repo = SatelliteRepository(connection)
+                scene_props = {**(scene.properties or {}), **({"_assets": scene.assets} if scene.assets else {})}
                 scene_uuid = await sat_repo.upsert_scene(
                     site_id=site.id,
                     stac_id=scene.id,
                     captured_at=_parse_iso_datetime(scene.acquired_at),
                     cloud_cover=scene.cloud_cover,
                     reflectance_offset=analysis.reflectance_offset,
-                    properties=scene.properties,
+                    properties=scene_props,
                 )
                 result_json = _observation_payload(
                     site=site,
@@ -356,6 +357,10 @@ class SatelliteService:
                 sites_repo = SitesRepository(connection)
                 await sites_repo.attach_media(rgb_id, "satellite_observations", str(obs.id))
                 await sites_repo.attach_media(mask_id, "satellite_observations", str(obs.id))
+                if method == METHOD_SINGLE and site.area_ha >= MIN_RELIABLE_AREA_HA:
+                    await JobsRepository(connection).enqueue(
+                        "satellite_waste_scan", {"observation_id": str(obs.id)}
+                    )
                 return obs
         except Exception:
             if written and self.storage is not None:
