@@ -15,8 +15,8 @@ import numpy as np
 from pyproj import Transformer
 from rasterio.features import shapes
 from rasterio.transform import Affine
+from shapely import transform as shapely_transform
 from shapely.geometry import Polygon, mapping, shape
-from shapely.ops import transform as shapely_transform
 
 from app.core.config import Settings
 from app.integrations.satellite import _inside_ring_grid, utm_transformer
@@ -277,7 +277,7 @@ def extract_findings_and_summary(
             if threshold is not None and mean_prob < threshold:
                 continue
 
-            poly_wgs84 = shapely_transform(to_wgs84, poly_utm)
+            poly_wgs84 = shapely_transform(poly_utm, lambda xy: np.column_stack(to_wgs84(xy[:, 0], xy[:, 1])))
             findings.append(
                 Finding(
                     label=label,
