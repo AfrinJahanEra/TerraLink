@@ -336,5 +336,25 @@ async def test_a_coordinator_who_changes_role_stops_reporting_to_anyone(api):
     assert await manager_of(api, coordinator) is None
 
 
+@pytest.mark.parametrize("change", [{"deactivated": True}, {"role": "coordinator"}])
+async def test_a_manager_who_leaves_the_job_releases_their_coordinators(api, change):
+    boss, manager, _, coordinator = await reporting_line(api)
+    await patch(api, boss, coordinator, manager_id=str(manager))
+    assert (await patch(api, boss, manager, **change)).status_code == 200
+    assert await manager_of(api, coordinator) is None
+    detail = await api.db.fetchval(
+        "select detail from account_events where member_id = $1 and action = 'manager_changed' order by id desc limit 1",
+        coordinator,
+    )
+    assert str(manager) in str(detail)
+
+
+async def test_a_manager_whose_sign_in_is_only_turned_off_keeps_their_coordinators(api):
+    boss, manager, _, coordinator = await reporting_line(api)
+    await patch(api, boss, coordinator, manager_id=str(manager))
+    assert (await patch(api, boss, manager, can_sign_in=False)).status_code == 200
+    assert await manager_of(api, coordinator) == manager
+
+
 def test_initials():
     assert initials_of("Nusrat Jahan") == "NJ" and initials_of("  rahim ") == "R" and initials_of("A B C") == "AB"

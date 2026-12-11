@@ -103,6 +103,10 @@ class TeamRepository:
     async def set_manager(self, member_id: UUID, manager_id: UUID | None) -> None:
         await self.db.execute("update team_members set manager_id = $2 where id = $1", member_id, manager_id)
 
+    async def reporting_to(self, manager_id: UUID) -> list[Member]:
+        rows = await self.db.fetch(f"select {COLUMNS} from team_members where manager_id = $1 for update", manager_id)
+        return [Member(**row) for row in rows]
+
     async def add_event(self, member_id: UUID, action: str, by: UUID | None, detail: dict | None = None) -> None:
         await self.db.execute(
             "insert into account_events (member_id, action, by_member_id, detail) values ($1, $2, $3, $4)",

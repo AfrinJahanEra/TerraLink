@@ -120,6 +120,13 @@ class AccountsService:
             elif updated.manager_id and patch.role not in (None, "coordinator"):
                 updated = await self._change_manager(team, by, updated, None)
 
+            # A manager who is deactivated or given another role leaves their coordinators visible to every manager.
+            # Without this they would still point at that account and no active manager would see them.
+            stops_managing = member.app_role == "manager" and (deactivating or patch.role not in (None, "manager"))
+            if stops_managing:
+                for coordinator in await team.reporting_to(member.id):
+                    await self._change_manager(team, by, coordinator, None)
+
             # Keep Supabase Auth in step: a person who cannot sign in is also banned, so no session can be refreshed.
             if member.auth_user_id and (deactivating or can_sign_in is False):
                 await self.auth.set_banned(member.auth_user_id, True)
