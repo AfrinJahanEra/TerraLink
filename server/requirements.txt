@@ -38,3 +38,7 @@ pystac-client==0.9.1
 rasterio==1.5.2
 pyproj==3.8.0
 earthengine-api==1.7.56
+
+# AI assistant text-to-SQL (Gemini structured JSON + AST SQL guard)
+google-genai==3.9.0
+sqlglot==30.40.0
