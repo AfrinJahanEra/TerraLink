@@ -188,7 +188,7 @@ def run_checks(
             "Cloud Console > IAM > Service accounts: create one, register it for Earth Engine, download its JSON key",
         )
     )
-    checks.append(setting(env, "ANTHROPIC_API_KEY", 7, "Blocker B4: create a key in the Anthropic Console"))
+    checks.append(setting(env, "GEMINI_API_KEY", 7, "Blocker B4: create a free key at https://aistudio.google.com/apikey"))
     checks.append(setting(env, "TURNSTILE_SECRET", 8, "Create a Cloudflare Turnstile site and copy its secret"))
     return checks
 
