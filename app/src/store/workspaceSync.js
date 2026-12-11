@@ -44,6 +44,7 @@ export function adminShape(rows) {
       deactivated: row.deactivated,
       hasLogin: row.has_login,
       openTasks: row.open_tasks,
+      managerId: row.manager_id ?? null,
       canBeAssigned: row.role === 'coordinator' && row.can_sign_in && !row.deactivated,
     })),
   }
