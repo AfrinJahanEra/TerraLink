@@ -84,7 +84,7 @@ export function MemberModal({ open, member, onClose, onSave, accounts = null, on
           <div className="flex justify-end gap-2 pt-1"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={saving}>{member ? 'Save' : 'Add'}</Button></div>
           <AccountProblem error={error} />
         </form>
-        {accounts && member && <SignInPanel key={`${member.appRole}-${member.canSignIn}-${member.deactivated}-${member.hasLogin}`} member={member} accounts={accounts} onDone={onAccountDone} />}
+        {accounts && member && <SignInPanel key={`${member.appRole}-${member.canSignIn}-${member.deactivated}-${member.hasLogin}-${member.managerId}`} member={member} accounts={accounts} onDone={onAccountDone} />}
       </section>
     </div>
   )

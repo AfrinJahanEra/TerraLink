@@ -34,7 +34,8 @@ def test_every_permission_has_the_same_roles_here_and_in_the_frontend():
 
 
 def test_admin_runs_accounts_and_nothing_of_the_programme():
-    assert permissions_for("admin") == ["accounts.manage", "team.manage", "team.view"]
+    # The assistant is on the list for questions about team members only.
+    assert permissions_for("admin") == ["accounts.manage", "assistant.use", "team.manage", "team.view"]
 
 
 def test_only_the_admin_manages_accounts():

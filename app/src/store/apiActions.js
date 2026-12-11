@@ -74,6 +74,8 @@ export function accountBody(changes) {
   if (changes.role !== undefined) body.role = changes.role
   if (changes.canSignIn !== undefined) body.can_sign_in = changes.canSignIn
   if (changes.deactivated !== undefined) body.deactivated = changes.deactivated
+  // null is a real value here: "every manager".
+  if (changes.managerId !== undefined) body.manager_id = changes.managerId || null
   return body
 }
 

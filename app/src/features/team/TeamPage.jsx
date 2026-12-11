@@ -25,7 +25,8 @@ export function TeamPage() {
   const [notice, showNotice] = useNotice(2600)
   const canManage = can('team.manage')
   // Only the admin (and only with the server) can give someone a sign-in; the dialogs grow those controls for them.
-  const accounts = can('accounts.manage') && createAccount ? { create: createAccount, change: changeAccount, setPassword: setAccountPassword, resendInvite } : null
+  const managers = teamMembers.filter((member) => member.appRole === 'manager' && !member.deactivated)
+  const accounts = can('accounts.manage') && createAccount ? { create: createAccount, change: changeAccount, setPassword: setAccountPassword, resendInvite, managers } : null
 
   const openTasks = useMemo(() => {
     const byPerson = new Map()

@@ -20,6 +20,8 @@ class Member(BaseModel):
     deactivated: bool
     availability: str
     capacity: int | None
+    # The manager a field coordinator reports to. None = every manager sees them.
+    manager_id: UUID | None = None
 
 
 class RosterMember(BaseModel):
@@ -37,3 +39,4 @@ class RosterMember(BaseModel):
     availability: Literal["available", "limited", "leave"]
     capacity: int | None
     open_tasks: int = 0
+    manager_id: UUID | None = None

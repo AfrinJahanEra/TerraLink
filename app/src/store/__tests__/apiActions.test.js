@@ -160,6 +160,8 @@ test('a draft leaves the report to the server', () => {
 test('an account change names only what changed', () => {
   assert.deepEqual(accountBody({ canSignIn: false }), { can_sign_in: false })
   assert.deepEqual(accountBody({ role: 'manager', deactivated: false }), { role: 'manager', deactivated: false })
+  assert.deepEqual(accountBody({ managerId: 'u-1' }), { manager_id: 'u-1' })
+  assert.deepEqual(accountBody({ managerId: '' }), { manager_id: null })
 })
 
 test('a new account by invite sends no password, by password sends one', async () => {

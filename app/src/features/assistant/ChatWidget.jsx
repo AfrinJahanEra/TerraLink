@@ -2,17 +2,19 @@ import { ArrowUp, Globe, Lock, MessageCircle, RotateCcw, ShieldX, Sparkles, User
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '@/store/useApp'
 import { ACCESS, answerQuestion } from '@/features/assistant/engine/assistantEngine'
+import { answerMemberQuestion } from '@/features/assistant/engine/memberAnswers'
 import { buildSiteBudgetRows } from '@/domain/budget'
 import { cn } from '@/shared/utils/cn'
 import { Lightbox } from '@/shared/components/Lightbox'
 import { PhotoImage } from '@/shared/components/PhotoImage'
 
-const ACCESS_ICON = { confidential: Lock, personal: UserRound, public: Globe, denied: ShieldX }
+const ACCESS_ICON = { confidential: Lock, members: UserRound, personal: UserRound, public: Globe, denied: ShieldX }
 
 /** Questions offered before the first message, so nobody faces an empty box. */
 const STARTERS = {
+  admin: ['Who can sign in?', 'Who are the field coordinators?', 'Who is deactivated?'],
   manager: ["Give me today's summary", 'What is waiting for approval?', 'Which tasks are overdue?'],
-  coordinator: ['What are my tasks?', 'Which tasks are overdue?', 'How is Dhanmondi Lake?'],
+  coordinator: ['What are my tasks?', 'Which tasks are overdue?', 'How much budget do I have left?'],
 }
 
 let nextId = 0
@@ -70,6 +72,7 @@ function Answer({ answer, last, busy, onAsk, onOpenPhoto }) {
 export function ChatWidget() {
   const { role, can, scope, sites, decisions, siteBudgets, teamMembers, communityReports, expenses } = useApp()
   const isManager = can('budget.view')
+  const isAdmin = role.id === 'admin'
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [memory, setMemory] = useState({})
@@ -110,7 +113,9 @@ export function ChatWidget() {
     setInput('')
     setBusy(true)
     timer.current = window.setTimeout(() => {
-      const { answer, memory: next } = answerQuestion(text, context, memory)
+      const { answer, memory: next } = isAdmin
+        ? { answer: answerMemberQuestion(text, teamMembers), memory }
+        : answerQuestion(text, context, memory)
       setMemory(next)
       setMessages((current) => [...current, { id: messageId(), role: 'assistant', answer }])
       setBusy(false)
@@ -136,7 +141,7 @@ export function ChatWidget() {
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-700 text-white"><Sparkles size={15} /></span>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-slate-900">Ask AI</h2>
-              <p className="truncate text-[11px] text-slate-500">{isManager ? 'Answers from your TerraLink data' : 'Answers about your work and the lakes'}</p>
+              <p className="truncate text-[11px] text-slate-500">{isAdmin ? 'Answers about team members' : isManager ? 'Answers from your TerraLink data' : 'Answers about your assigned work'}</p>
             </div>
             {messages.length > 0 && <button type="button" onClick={reset} title="New chat" aria-label="New chat" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><RotateCcw size={15} /></button>}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={17} /></button>

@@ -3,7 +3,7 @@ from uuid import UUID
 from app.schemas.team import Member
 
 COLUMNS = """id, auth_user_id, name, initials, email, job_title, app_role, can_sign_in,
-             deactivated_at is not null as deactivated, availability, capacity"""
+             deactivated_at is not null as deactivated, availability, capacity, manager_id"""
 
 # A task is still open until it is completed or cancelled. Only its assignee can move it, so someone with open tasks
 # cannot lose their access until the manager reassigns them (BACKEND_PLAN.md §1a, §2a).
@@ -99,6 +99,13 @@ class TeamRepository:
             auth_user_id,
         )
         return Member(**row)
+
+    async def set_manager(self, member_id: UUID, manager_id: UUID | None) -> None:
+        await self.db.execute("update team_members set manager_id = $2 where id = $1", member_id, manager_id)
+
+    async def reporting_to(self, manager_id: UUID) -> list[Member]:
+        rows = await self.db.fetch(f"select {COLUMNS} from team_members where manager_id = $1 for update", manager_id)
+        return [Member(**row) for row in rows]
 
     async def add_event(self, member_id: UUID, action: str, by: UUID | None, detail: dict | None = None) -> None:
         await self.db.execute(

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FIELD_ROLE } from '@/domain/tasks'
 import { Button } from '@/shared/components/Button'
 import { APP_ROLES, defaultAppRole } from './appRoles'
 
@@ -52,6 +53,7 @@ export function SignInPanel({ member, accounts, onDone }) {
   const [canSignIn, setCanSignIn] = useState(Boolean(member.canSignIn))
   const [delivery, setDelivery] = useState('invite')
   const [password, setPassword] = useState('')
+  const [managerId, setManagerId] = useState(member.managerId ?? '')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -69,6 +71,8 @@ export function SignInPanel({ member, accounts, onDone }) {
   }
 
   const accessChanged = appRole !== (member.appRole ?? '') || canSignIn !== Boolean(member.canSignIn)
+  // Only a field coordinator reports to a manager; someone without an account yet counts by their job title.
+  const isCoordinator = member.appRole === 'coordinator' || (!member.appRole && member.role === FIELD_ROLE)
 
   return (
     <section aria-label="Sign-in" className="space-y-3 border-t border-slate-100 p-5 pt-4">
@@ -99,6 +103,18 @@ export function SignInPanel({ member, accounts, onDone }) {
             <Button type="button" variant="secondary" disabled={busy} onClick={() => run(() => accounts.resendInvite(member.id), `A link to choose a password was sent to ${member.email}.`)}>Email a password link</Button>
           </div>
         </>
+      )}
+
+      {!member.deactivated && isCoordinator && (
+        <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+          <label className="min-w-0 flex-1"><span className={label}>Reports to</span>
+            <select value={managerId} onChange={(event) => setManagerId(event.target.value)} className={field}>
+              <option value="">Every project manager</option>
+              {accounts.managers.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
+            </select>
+          </label>
+          <Button type="button" variant="secondary" disabled={busy || managerId === (member.managerId ?? '')} onClick={() => run(() => accounts.change(member.id, { managerId }), 'Reporting line updated.')}>Save</Button>
+        </div>
       )}
 
       <AccountProblem error={error} />

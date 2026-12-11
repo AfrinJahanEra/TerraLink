@@ -280,5 +280,81 @@ async def test_when_supabase_is_down_the_answer_is_503_and_nothing_changes(api):
     assert await api.db.fetchval("select can_sign_in from team_members where id = $1", member) is True
 
 
+# --- who a field coordinator reports to ------------------------------------------------------------------------------
+
+
+async def reporting_line(api):
+    _, boss = await admin(api)
+    manager, manager_auth = await api.add_member("Nusrat Jahan", "manager")
+    coordinator, _ = await api.add_member("Rahim Uddin", "coordinator")
+    return boss, manager, manager_auth, coordinator
+
+
+async def manager_of(api, member_id):
+    return await api.db.fetchval("select manager_id from team_members where id = $1", member_id)
+
+
+async def test_the_admin_sets_and_clears_who_a_coordinator_reports_to(api):
+    boss, manager, manager_auth, coordinator = await reporting_line(api)
+    response = await patch(api, boss, coordinator, manager_id=str(manager))
+    assert response.status_code == 200 and response.json()["manager_id"] == str(manager)
+    assert await manager_of(api, coordinator) == manager
+    team = (await api.client.get("/api/v1/team", headers=api.headers(manager_auth))).json()
+    assert {row["name"]: row["manager_id"] for row in team}["Rahim Uddin"] == str(manager)
+
+    # Another change leaves it alone; an explicit null clears it.
+    assert (await patch(api, boss, coordinator, can_sign_in=False)).json()["manager_id"] == str(manager)
+    assert (await patch(api, boss, coordinator, manager_id=None)).json()["manager_id"] is None
+    assert await manager_of(api, coordinator) is None
+    changes = await api.db.fetch(
+        "select detail from account_events where member_id = $1 and action = 'manager_changed' order by id", coordinator
+    )
+    assert len(changes) == 2
+
+
+async def test_a_manager_cannot_set_the_reporting_line(api):
+    _, manager, manager_auth, coordinator = await reporting_line(api)
+    assert (await patch(api, manager_auth, coordinator, manager_id=str(manager))).status_code == 403
+    assert await manager_of(api, coordinator) is None
+
+
+async def test_only_a_coordinator_can_report_and_only_to_an_active_manager(api):
+    boss, manager, _, coordinator = await reporting_line(api)
+    other, _ = await api.add_member("Sadia Akter", "coordinator")
+    response = await patch(api, boss, coordinator, manager_id=str(other))
+    assert response.status_code == 409 and response.json()["error"]["code"] == "not_a_manager"
+    assert (await patch(api, boss, coordinator, manager_id=str(uuid4()))).status_code == 409
+    response = await patch(api, boss, manager, manager_id=str(manager))
+    assert response.status_code == 409 and response.json()["error"]["code"] == "not_a_coordinator"
+    assert await manager_of(api, coordinator) is None
+
+
+async def test_a_coordinator_who_changes_role_stops_reporting_to_anyone(api):
+    boss, manager, _, coordinator = await reporting_line(api)
+    await patch(api, boss, coordinator, manager_id=str(manager))
+    assert (await patch(api, boss, coordinator, role="manager")).json()["manager_id"] is None
+    assert await manager_of(api, coordinator) is None
+
+
+@pytest.mark.parametrize("change", [{"deactivated": True}, {"role": "coordinator"}])
+async def test_a_manager_who_leaves_the_job_releases_their_coordinators(api, change):
+    boss, manager, _, coordinator = await reporting_line(api)
+    await patch(api, boss, coordinator, manager_id=str(manager))
+    assert (await patch(api, boss, manager, **change)).status_code == 200
+    assert await manager_of(api, coordinator) is None
+    detail = await api.db.fetchval(
+        "select detail from account_events where member_id = $1 and action = 'manager_changed' order by id desc limit 1",
+        coordinator,
+    )
+    assert str(manager) in str(detail)
+
+
+async def test_a_manager_whose_sign_in_is_only_turned_off_keeps_their_coordinators(api):
+    boss, manager, _, coordinator = await reporting_line(api)
+    await patch(api, boss, coordinator, manager_id=str(manager))
+    assert (await patch(api, boss, manager, can_sign_in=False)).status_code == 200
+    assert await manager_of(api, coordinator) == manager
+
+
 def test_initials():
     assert initials_of("Nusrat Jahan") == "NJ" and initials_of("  rahim ") == "R" and initials_of("A B C") == "AB"

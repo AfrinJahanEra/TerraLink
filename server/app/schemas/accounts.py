@@ -21,6 +21,7 @@ class AccountOut(BaseModel):
     # Is there a Supabase Auth account behind this person yet?
     has_login: bool
     open_tasks: int = 0
+    manager_id: UUID | None = None
 
 
 class CreateAccountIn(BaseModel):
@@ -47,11 +48,14 @@ class PatchAccountIn(BaseModel):
     role: AppRole | None = None
     can_sign_in: bool | None = None
     deactivated: bool | None = None
+    # Who a field coordinator reports to. Sending null clears it; leaving it out changes nothing.
+    manager_id: UUID | None = None
 
     @model_validator(mode="after")
     def something_to_change(self):
-        if self.role is None and self.can_sign_in is None and self.deactivated is None:
-            raise ValueError("Say what to change: role, can_sign_in or deactivated.")
+        nothing = self.role is None and self.can_sign_in is None and self.deactivated is None
+        if nothing and "manager_id" not in self.model_fields_set:
+            raise ValueError("Say what to change: role, can_sign_in, deactivated or manager_id.")
         return self
 
 

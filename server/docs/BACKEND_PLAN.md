@@ -96,7 +96,7 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 - New permission `accounts.manage`, granted to admin only.
 - `team.view` and `team.manage` (adding members and editing their details, §2b) go to admin and manager. A member the manager adds starts with sign-in **off**; the admin turns it on.
 - Admin lands on the Team page.
-- `assistant.use` goes to all three roles, in `permissions.py` and `access.js` together (phase 7).
+- `assistant.use` goes to all three roles (done). Until phase 7 the admin's Copilot is the browser engine `memberAnswers.js`, which knows members only.
 - The system refuses to deactivate or demote the last active admin.
 - An admin who also has to run the programme gets a second account with the manager role. This keeps "who approved what" in the audit trail tied to one role per account.
 
@@ -177,8 +177,8 @@ Pick one when going public; the API doesn't care which. Rules that follow from t
 | `comparisons` | id CMP-###, site_id, earlier_obs, later_obs, delta_m2, percent, uncertainty_m2, verdict, reliable, season_gap_days, warnings, saved_by, saved_at |
 | `satellite_waste_detections` | one row per finding (§4c): id, site_id, observation_id, class (`debris` \| `floating_vegetation` \| `oil`), geometry `geometry(Polygon,4326)`, area_m2, pixel_count, mean_prob, max_prob, model_version, status (`new` \| `confirmed` \| `dismissed`), reviewed_by, reviewed_at, review_note, task_id |
 | `saved_reports` | the brief's "save a report with images, tasks, costs and sources": params, snapshot jsonb, pdf media_id, created_by, sent_to |
-| `team_members.manager_id` | phase 7: the manager a field coordinator reports to, set by the admin. Empty means every manager sees them, so one manager needs no setup. |
-| `assistant_conversations`, `assistant_messages` | the conversation. Each answer keeps the SQL that ran and its row count (phase 7 replaces the unused `citations` and drops `assistant_sources`) |
+| `team_members.manager_id` | built: the manager a field coordinator reports to, set by the admin on the Team page. Empty means every manager sees them, so one manager needs no setup. Cleared when that manager is deactivated or changes role. |
+| `assistant_conversations`, `assistant_messages` | the conversation. Each answer keeps the SQL that ran and its row count (built: `citations` and `assistant_sources` are gone) |
 | `jobs` | type, payload, status, attempts, run_after, result, error |
 
 **Derived state** (task budget and actual cost, report `resolved`, site status precedence of decision > measurement > open reports > base) lives in SQL views `v_tasks`, `v_reports`, `v_sites`. That way the API, the Discord bot, reports and the assistant all compute exactly what `domain/siteState.js` computes today. The views also carry what the flow shows people:
@@ -500,7 +500,7 @@ The server fills the placeholders, formats BDT amounts and Dhaka dates, and adds
 
 **Enforcement: four layers, and none of them trusts the model.**
 
-1. **A separate database login, `terralink_assistant`.** The migration creates it without a password; setup sets one from `server/.env` (`ASSISTANT_DATABASE_URL`). It has no right on any table in `public`, `auth` or `storage`, and no write right anywhere. It is a real login, not `SET ROLE` from the API's connection, so a query has nothing to switch back to.
+1. **A separate database login, `terralink_assistant`.** The migration creates it without a password; `python -m app.db.assistant_login` sets the one in `server/.env` (`ASSISTANT_DB_PASSWORD`). It has no right on any table in `public`, `auth` or `storage`, and no write right anywhere. It is a real login, not `SET ROLE` from the API's connection, so a query has nothing to switch back to.
 2. **Only the `assistant` schema is readable.** Views such as `assistant.members`, `assistant.tasks`, `assistant.site_budgets` and `assistant.reports`, with secrets left out (`auth_user_id`, tracking token hashes). Each view reads a `SECURITY DEFINER` function that holds the row filter. Plain views over `v_tasks` and the other derived views do not work: those are `security_invoker`, so Postgres checks the caller's rights and answers "permission denied".
 3. **The caller's identity cannot be changed from SQL.** The API writes `(connection pid, member, role, expiry)` into a private table through its own connection; the functions look up `pg_backend_pid()`. The assistant login cannot read or write that table. No row, no data. (A `set_config` variable would not do: a query can overwrite it.)
 4. **SQL guard in the API** (`sqlglot`): exactly one `SELECT`; only the views of the caller's role; an allow-list of functions (so no `set_config`, `query_to_xml` or `pg_*`); no system schemas; a `LIMIT` of at most 200. The transaction is read-only, with a 5 s timeout.
@@ -512,7 +512,7 @@ The prompt describes only the caller's views, so a coordinator's prompt does not
 **When things go wrong.**
 
 - A query the guard or Postgres rejects is sent back once for repair, with the error type only. Postgres error messages can quote stored values, so they stay in the server log.
-- No key, quota used up (429) or Gemini unreachable: managers and coordinators fall back to the browser's rule engine (`answerQuestion`); an admin is asked to try again later.
+- No key, quota used up (429) or Gemini unreachable: fall back to the browser's rule engines, `answerQuestion` for managers and coordinators and `answerMemberQuestion` for the admin. Both keep to the table above, except that the manager's does not yet apply `manager_id`.
 
 **Limits to expect.** The model does not see the results, so it lists, counts, totals and compares what SQL can express, but writes no free-form analysis of them. Sending rows back for that would need a paid key and a fresh look at privacy.
 
@@ -544,7 +544,7 @@ The prompt describes only the caller's views, so a coordinator's prompt does not
 5. Name-based assignee matching becomes `assignee_id`. This touches TasksPage, TeamPage, FieldMapPage, the assistant engine and `scope`.
 6. `ReportForm` + `WasteScanModal` call `POST /public/reports/photos` instead of `detectWaste`.
 7. `useComparison` calls `/satellite/observations` jobs. Client-side reading stays behind a flag until parity is shown.
-8. `ChatWidget` calls `/assistant/ask`, shows the text or table it gets back, is available to the admin too, and says that questions are processed by Google.
+8. `ChatWidget` calls `/assistant/ask`, shows the text or table it gets back, and says that questions are processed by Google.
 9. From the user flow (§2a):
    - Community reports gains a **New report for a resident** form for the manager (staff entry, photo optional). `access.js` gains `community.enter`.
    - The task assignee pickers list only eligible coordinators.
@@ -570,7 +570,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 | Phase | Contents | Depends on |
 |---|---|---|
 | **P0** | Local setup: Docker, the Supabase CLI, model weights in `server/models`, PostGIS migration (all in `server/docs/PHASE_0.md`). Earth Engine registered (B2; project ID and service-account key still to add). Publish the model weights with `ml/publish_models.py` (B1). `mit-b0` licence settled: non-commercial use (B3). (Later, when going public: choose how Vercel reaches the machine, §1b.) Get a Gemini API key from Google AI Studio (B4). | none |
-| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `ASSISTANT_DATABASE_URL`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker and the Supabase CLI on the machine (P0) |
+| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `ASSISTANT_DB_PASSWORD`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker and the Supabase CLI on the machine (P0) |
 | **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
 | **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
 | **P3 Waste inference** | §4a. | P1 storage; B1 |
@@ -578,7 +578,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 | **P5a Satellite** | §4b port, jobs, storage of images, monthly monitoring. | P1 |
 | **P5b Dynamic World** | §4b. | P5a; B2 |
 | **P6 Satellite waste** | §4c: `ml/satellite_waste.py` with the model contract, the `satellite_waste_scan` job after each observation, findings and summary, review endpoint, task from a finding, the manager's bell group, the second map layer. | P5a (shares its band reader); B3 |
-| **P7 Assistant** | §4d: migration (`manager_id`, the `terralink_assistant` login, the `assistant` views, drop `assistant_sources`), then the SQL guard, the Gemini adapter, `/assistant/ask` and the chat panel. The access tests are written before Gemini is connected. Replaces `ANTHROPIC_API_KEY` in `config.py` and `.env.example`. | P2; B4 |
+| **P7 Assistant** | §4d. Already in place: `manager_id` and its Team page control, assistant access for all three roles, the Gemini settings, the `terralink_assistant` login (no rights yet), and the narrowed browser engines. Left to build: the `assistant` views and row filters, the SQL guard, the Gemini adapter, `/assistant/ask`, table answers and the Google notice in the chat panel. The access tests are written before Gemini is connected. | P2; B4 |
 | **P8 Hardening** | Rate limits + Cloudflare Turnstile on public endpoints. Upload validation (magic bytes, 10 MB, 3 photos). PII redaction tests. Structured logging. Nightly backups of the database and the Storage volume to somewhere off the machine. Tunnel, start on boot and keep-awake settings (§1b). Update the README "Real services" table and `server/README.md`. | all |
 
 **Critical path:** P1 → P2 → P2b. P3, P5a and P7 can go in parallel once P1 is done.

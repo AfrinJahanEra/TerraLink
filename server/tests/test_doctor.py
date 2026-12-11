@@ -65,8 +65,8 @@ def test_missing_weights_fail_phase_zero_with_the_fix(monkeypatch, capsys):
 
 
 def test_secret_values_are_never_printed(weights_ok, capsys):
-    secret = "sk-ant-this-must-not-appear"
-    env = {"ANTHROPIC_API_KEY": secret, "SUPABASE_SERVICE_ROLE_KEY": secret}
+    secret = "AIza-this-must-not-appear"
+    env = {"GEMINI_API_KEY": secret, "SUPABASE_SERVICE_ROLE_KEY": secret}
     doctor.report(list(run(env).values()), phase=8)
     assert secret not in capsys.readouterr().out
 

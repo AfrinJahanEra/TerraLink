@@ -19,7 +19,7 @@ export const PERMISSIONS = {
   'budget.view': [MANAGER],
   'team.view': [ADMIN, MANAGER],
   'reports.view': [MANAGER],
-  'assistant.use': [MANAGER, COORDINATOR],
+  'assistant.use': [ADMIN, MANAGER, COORDINATOR], // the admin asks about members only
 
   // Actions
   'tasks.create': [MANAGER],
@@ -57,6 +57,7 @@ export const ROLE_ACCESS = {
       'Give someone a sign-in, by invite link or a temporary password',
       'Choose each person’s role, and turn their sign-in on or off',
       'Add, edit and deactivate team records',
+      'Ask TerraLink Copilot about team members',
     ],
     cannot: [
       'See tasks, lakes, reports or budgets',
