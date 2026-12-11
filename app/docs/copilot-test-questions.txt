@@ -37,8 +37,8 @@ Bangla / Banglish
   Hatirjheel er obostha ki?
 
 
-FIELD COORDINATOR (log in as Rahim Uddin) - own work and lake information
--------------------------------------------------------------------------
+FIELD COORDINATOR (log in as Rahim Uddin) - assigned work only
+--------------------------------------------------------------
 
 My work
   What are my tasks?
@@ -49,13 +49,28 @@ My budget
   How much budget do I have left?
   Which of my expenses are waiting for approval?
 
-Lakes (public information)
-  How is Dhanmondi Lake?
-  Any waste reports at Gulshan?
-  Ramna lake er obostha ki?
+Lakes where they have a task
+  How is Hatirjheel?
+  Any waste reports at Hatirjheel?
+  Hatirjheel er obostha ki?
 
 Access check - these should be declined
+  How is Gol Talab?             (any lake with none of your tasks)
+  Satellite result for Hatirjheel?
   What is the total budget?
   How is the team workload?
   Who reported, give me the phone number
   Show details of TL-096        (a task assigned to someone else)
+
+
+ADMIN (sign in as the admin, needs the server) - team members and accounts only
+-------------------------------------------------------------------------------
+  Who can sign in?
+  Who are the field coordinators?
+  Who is deactivated?
+  Who reports to <a manager's name>?
+  Tell me about <a member's name>
+
+Access check - these should be declined
+  How is the overall budget?
+  Which reports are awaiting review?

@@ -3,8 +3,9 @@
  * Bangla or Banglish; answers are in English. It runs entirely in the browser, with no external AI.
  *
  * Access follows the role. The project manager gets everything, including budgets, all expenses, team workload and
- * who reported what. A field coordinator gets public facts about every lake plus their own tasks, budget and expenses;
- * questions about confidential data are declined with a reason.
+ * who reported what. A field coordinator gets only their assigned work: their own tasks, budgets and expenses, the lakes
+ * those tasks are at, and the reports linked to them. Anything else is declined with a reason. The admin has a separate
+ * engine (memberAnswers.js).
  */
 import { isTaskClosed } from '@/domain/status'
 import { REFERENCE_PHOTOS } from '@/data/referencePhotos'
@@ -90,11 +91,26 @@ function detectIntent(text) {
 
 const deny = (what, why = 'Only the project manager can see it.') => ({
   title: 'You do not have access to this',
-  lines: [`${what} is confidential. ${why}`, 'You can ask about your own tasks, your task budgets and expenses, and the status of any lake.'],
+  lines: [`${what} is confidential. ${why}`, 'You can ask about your own tasks, your task budgets and expenses, and the lakes you have tasks at.'],
   access: 'denied',
   sources: ['Access policy'],
-  followUps: ['What are my tasks?', 'How much budget do I have left?', 'How is Dhanmondi Lake?'],
+  followUps: ['What are my tasks?', 'How much budget do I have left?', 'What are my deadlines this week?'],
 })
+
+/** What a coordinator may be told: their tasks' lakes (no measurements or manager notes) and the reports linked to them. */
+function coordinatorContext(ctx) {
+  const siteIds = new Set(ctx.tasks.map((task) => task.siteId))
+  const reportIds = new Set(ctx.tasks.map((task) => task.reportId).filter(Boolean))
+  const reports = ctx.reports.filter((report) => reportIds.has(report.id))
+  const isOpen = (report) => !report.resolved && report.status !== 'rejected'
+  const sites = ctx.sites.filter((site) => siteIds.has(site.id)).map((site) => ({
+    ...site,
+    measured: undefined,
+    reviewNote: undefined,
+    openReports: reports.filter((report) => report.siteId === site.id && isOpen(report)).length,
+  }))
+  return { ...ctx, sites, reports, allSites: ctx.sites }
+}
 
 /* Photos shown with an answer: { photoId } for stored evidence, { url } for bundled images, plus a caption. */
 function reportPhoto(report) {
@@ -128,15 +144,15 @@ function status(ctx, site) {
     lines: [site.reviewNote ? `Latest note: ${site.reviewNote}` : ''].filter(Boolean),
     bullets: [
       `Location: ${site.location} · mapped area ${site.areaHa.toFixed(1)} ha`,
-      `Open community reports: ${site.openReports} (of ${reports.length})`,
-      measured ? `Satellite: ${VERDICT_TEXT[measured.result.verdict]} (${formatSignedHa(measured.result.deltaM2)})` : 'Satellite: no measurement saved yet',
+      ctx.isManager ? `Open community reports: ${site.openReports} (of ${reports.length})` : `Reports linked to your tasks: ${reports.length}`,
+      ctx.isManager && (measured ? `Satellite: ${VERDICT_TEXT[measured.result.verdict]} (${formatSignedHa(measured.result.deltaM2)})` : 'Satellite: no measurement saved yet'),
       `${ctx.isManager ? 'Open tasks' : 'Your open tasks'}: ${open.length}`,
       ctx.decisions[site.id] ? `Manager decision: ${SITE_STATUS_TEXT[ctx.decisions[site.id].status]}` : 'No manager decision recorded yet',
-    ],
+    ].filter(Boolean),
     photos: sitePhotos(ctx, site),
     access: 'public',
     sources: ['Site record', 'Community reports', measured ? 'Sentinel-2 measurement' : null].filter(Boolean),
-    followUps: [`What work is open at ${site.name}?`, `Any waste reports at ${site.name}?`, `Satellite result for ${site.name}?`],
+    followUps: [`What work is open at ${site.name}?`, `Any waste reports at ${site.name}?`, ...(ctx.isManager ? [`Satellite result for ${site.name}?`] : [])],
   }
 }
 
@@ -148,7 +164,7 @@ function summary(ctx) {
     title: ctx.isManager ? "Today's summary" : 'Your summary',
     lines: [ctx.isManager
       ? `${attention.length} of ${ctx.sites.length} water bodies need attention. ${plural(open.length, 'task')} open, ${overdue.length} overdue.`
-      : `You have ${plural(open.length, 'open task')}, ${overdue.length} overdue. Status of each lake:`],
+      : `You have ${plural(open.length, 'open task')}, ${overdue.length} overdue. Your lakes:`],
     bullets: ctx.sites.map((site) => `${site.name} — ${SITE_STATUS_TEXT[site.status]}${site.openReports ? `, ${plural(site.openReports, 'open report')}` : ''}`),
     photos: (attention.length ? attention : ctx.sites).slice(0, 3).map((site) => sitePhotos(ctx, site)[0]).filter(Boolean),
     access: ctx.isManager ? 'confidential' : 'public',
@@ -170,7 +186,7 @@ function taskList(ctx, site, { onlyOverdue = false, onlyMine = false } = {}) {
       lines: [onlyOverdue ? 'Everything is on schedule.' : 'New work will appear here when it is assigned.'],
       access: ctx.isManager ? 'confidential' : 'personal',
       sources: ['Task register'],
-      followUps: ctx.isManager ? ["Give me today's summary", 'How is the team workload?'] : ['How much budget do I have left?', 'How is Dhanmondi Lake?'],
+      followUps: ctx.isManager ? ["Give me today's summary", 'How is the team workload?'] : ['How much budget do I have left?', 'What are my tasks?'],
     }
   }
   return {
@@ -233,7 +249,7 @@ function reports(ctx, site, { wasteOnly = false } = {}) {
       const who = ctx.isManager && report.reporter?.name ? ` · ${report.reporter.name}` : ''
       return `${report.id} · ${REPORT_CATEGORY_TEXT[report.category]} — ${REPORT_STATUS_TEXT[report.status]}, seen ${date(report.observedAt)}${ai}${who}`
     }),
-    lines: list.length ? (ctx.isManager ? [] : ["Reporters' identities are kept private."]) : ['No reports yet.'],
+    lines: list.length ? (ctx.isManager ? [] : ["Reporters' identities are kept private."]) : [ctx.isManager ? 'No reports yet.' : 'No report is linked to your tasks.'],
     photos: list.map(reportPhoto).filter(Boolean).slice(0, 3),
     access: ctx.isManager ? 'confidential' : 'public',
     sources: ['Community reports', wasteOnly ? 'AI waste detection' : null].filter(Boolean),
@@ -243,7 +259,7 @@ function reports(ctx, site, { wasteOnly = false } = {}) {
 
 function reportDetail(ctx, id) {
   const report = ctx.reports.find((item) => item.id.toLowerCase() === id.toLowerCase())
-  if (!report) return { title: `No report called ${id}`, lines: ['Check the ID, for example RPT-004.'], access: 'public', sources: ['Community reports'] }
+  if (!report) return ctx.isManager ? { title: `No report called ${id}`, lines: ['Check the ID, for example RPT-004.'], access: 'public', sources: ['Community reports'] } : deny(`Report ${id}`, 'It is not linked to one of your tasks.')
   const site = ctx.sites.find((item) => item.id === report.siteId)
   const ai = report.aiAnalysis
   const marked = (ai?.photos ?? []).filter((photo) => photo.annotatedPhotoId).map((photo) => ({ photoId: photo.annotatedPhotoId, caption: `${report.id} · AI-marked waste` }))
@@ -265,6 +281,7 @@ function reportDetail(ctx, id) {
 }
 
 function satellite(ctx, site) {
+  if (!ctx.isManager) return deny('Satellite measurement')
   const sites = site ? [site] : ctx.sites
   const measured = sites.filter((item) => item.measured)
   return {
@@ -391,7 +408,7 @@ function limitations(site) {
     ],
     access: 'public',
     sources: ['Method notes'],
-    followUps: ['Show the satellite results'],
+    followUps: ['What can you do?'],
   }
 }
 
@@ -400,7 +417,7 @@ function help(ctx) {
     title: 'What I can tell you',
     bullets: ctx.isManager
       ? ['Status, reports, satellite results and decisions for any lake', 'All tasks, overdue work and upcoming deadlines', 'Programme and lake budgets, spending and extra-budget requests', 'Team workload and reporter contacts (confidential)', 'Details by ID, such as TL-105 or RPT-004']
-      : ['Status, reports and satellite results for any lake', 'Your own tasks, deadlines and overdue work', "Your tasks' budgets, spending and expenses waiting for approval", 'Details of your own tasks by ID, such as TL-105'],
+      : ['Status of the lakes you have tasks at, and the reports linked to your tasks', 'Your own tasks, deadlines and overdue work', "Your tasks' budgets, spending and expenses waiting for approval", 'Details of your own tasks by ID, such as TL-105'],
     lines: ['Ask in English, Bangla or Banglish.', ctx.isManager ? '' : "Programme budgets, team data and reporters' identities are confidential and will not be shown."].filter(Boolean),
     access: ctx.isManager ? 'confidential' : 'public',
     sources: ['Copilot guide'],
@@ -412,11 +429,19 @@ function help(ctx) {
  * Answers one question. `memory` carries the lake from the previous question, used when the new one is a follow-up
  * ("and what work is open there?"). Returns { answer, memory }.
  */
-export function answerQuestion(question, ctx, memory = {}) {
+export function answerQuestion(question, fullContext, memory = {}) {
+  const ctx = fullContext.isManager ? fullContext : coordinatorContext(fullContext)
   const text = normalize(question)
   const taskId = text.match(/\btl-?\s?(\d+)\b/)?.[1]
   const reportId = text.match(/\brpt-?\s?(\d+)\b/)?.[1]
-  const named = findSite(text, ctx.sites)
+  // Every lake is searched by name so one outside the person's work is declined, not misunderstood. The record used
+  // afterwards is always the one from their own (narrowed) list.
+  const found = findSite(text, ctx.allSites ?? ctx.sites)
+  const named = found ? ctx.sites.find((item) => item.id === found.id) ?? null : null
+  if (found && !named) {
+    const refusal = { ...deny(found.name), lines: [`You have no task at ${found.name}, so I can't tell you about it.`], intent: 'denied', bullets: [], photos: [] }
+    return { answer: refusal, memory }
+  }
   const followUp = FOLLOW_UP_WORDS.some((word) => text.includes(word))
   const site = named ?? (followUp && memory.siteId ? ctx.sites.find((item) => item.id === memory.siteId) : null)
   const intent = taskId ? 'task_detail' : reportId ? 'report_detail' : detectIntent(text) ?? (named ? 'status' : null)

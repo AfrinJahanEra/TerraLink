@@ -14,7 +14,7 @@ const ACCESS_ICON = { confidential: Lock, members: UserRound, personal: UserRoun
 const STARTERS = {
   admin: ['Who can sign in?', 'Who are the field coordinators?', 'Who is deactivated?'],
   manager: ["Give me today's summary", 'What is waiting for approval?', 'Which tasks are overdue?'],
-  coordinator: ['What are my tasks?', 'Which tasks are overdue?', 'How is Dhanmondi Lake?'],
+  coordinator: ['What are my tasks?', 'Which tasks are overdue?', 'How much budget do I have left?'],
 }
 
 let nextId = 0
@@ -141,7 +141,7 @@ export function ChatWidget() {
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-700 text-white"><Sparkles size={15} /></span>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-slate-900">Ask AI</h2>
-              <p className="truncate text-[11px] text-slate-500">{isAdmin ? 'Answers about team members' : isManager ? 'Answers from your TerraLink data' : 'Answers about your work and the lakes'}</p>
+              <p className="truncate text-[11px] text-slate-500">{isAdmin ? 'Answers about team members' : isManager ? 'Answers from your TerraLink data' : 'Answers about your assigned work'}</p>
             </div>
             {messages.length > 0 && <button type="button" onClick={reset} title="New chat" aria-label="New chat" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><RotateCcw size={15} /></button>}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X size={17} /></button>
