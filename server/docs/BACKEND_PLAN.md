@@ -18,7 +18,7 @@ The frontend (`app/`) is designed and works. The backend is not built yet:
 - serves the trained phone-photo waste model;
 - runs the satellite water-change analysis;
 - runs the trained satellite waste model (SegFormer-B0) on each new satellite observation;
-- hosts a grounded AI assistant.
+- hosts an AI assistant that answers from the TerraLink database only, within what each role may see.
 
 The frontend changes as little as possible.
 
@@ -34,7 +34,7 @@ The frontend changes as little as possible.
 | Water measurement | Port the existing NDWI + SCL pipeline to Python now. Add Dynamic World through Google Earth Engine as a third water estimate once GEE access is approved. |
 | Office operator | **No new role.** The manager and coordinator keep their roles. The manager enters reports for residents who have no smartphone, through a staff endpoint (§2a, §3). Those reports are marked `submitted_via = 'staff'` with `entered_by`. They may have no photo, so they are flagged for a field check before they can be verified. |
 | Staff access | **Invite-only.** Nobody can register. Only an email the admin has added to the team, with sign-in turned on, can log in. A new **admin** role manages who can sign in. A seeded admin account (`user123@iut-dhaka.edu`, password `123`) works as soon as the local Docker stack is up. See §1a. Residents still need no account. |
-| Assistant LLM | Claude, through the Anthropic Python SDK on the Messages API with tool use. Model `claude-opus-5-5`. Keep the current rule-based engine as the offline fallback. |
+| Assistant | **Gemini, on a free API key, as text-to-SQL.** Each question becomes one read-only SQL query over our own database; the server runs it and lays out the answer. The database decides what each role can see, never the model, and no database rows are sent to Google (§4d). No official guides or outside knowledge. Keep the current rule-based engine as the offline fallback for managers and coordinators. |
 
 ---
 
@@ -45,7 +45,7 @@ Vercel (React SPA) ──HTTPS + Supabase JWT──► tunnel (§1b) ──► F
                                               ├── api/v1/routes/*      validate input, check permission, call a service
                                               ├── services/*           business rules (ported from AppProvider.jsx and domain/)
                                               ├── repositories/*       SQL through asyncpg / Supabase
-                                              ├── integrations/*       SMTP, Discord, GEE, STAC, Anthropic, Storage
+                                              ├── integrations/*       SMTP, Discord, GEE, STAC, Gemini, Storage
                                               ├── ml/                  WasteDetector (RF-DETR, ONNX), SatelliteWasteSegmenter (SegFormer-B0, ONNX)
                                               └── worker.py            job runner (satellite runs, scheduled monitoring, emails)
 Supabase, local Docker stack: Postgres + PostGIS │ Auth (staff accounts) │ Storage buckets (photos, rasters, PDFs)
@@ -59,7 +59,7 @@ Supabase, local Docker stack: Postgres + PostGIS │ Auth (staff accounts) │ S
 - No Redis or Celery yet.
 - Scheduled monitoring runs as a cron entry that inserts a job: the host's cron, or Supabase `pg_cron`.
 
-**Recommended packages** (pin exact versions; both models need only onnxruntime, not PyTorch or transformers): fastapi, uvicorn, pydantic-settings, asyncpg, sqlalchemy[asyncio] or plain asyncpg, supabase, python-multipart, pyjwt[crypto], onnxruntime, pillow, numpy, pystac-client, rasterio, pyproj, shapely, earthengine-api (phase 5b), anthropic, aiosmtplib, pytest, httpx.
+**Recommended packages** (pin exact versions; both models need only onnxruntime, not PyTorch or transformers): fastapi, uvicorn, pydantic-settings, asyncpg, sqlalchemy[asyncio] or plain asyncpg, supabase, python-multipart, pyjwt[crypto], onnxruntime, pillow, numpy, pystac-client, rasterio, pyproj, shapely, earthengine-api (phase 5b), google-genai, sqlglot (phase 7), aiosmtplib, pytest, httpx.
 
 **Rules to port once to Python** (each file is pure, with no browser code):
 
@@ -91,10 +91,12 @@ Everyone else gets "Your email is not on the TerraLink team. Ask your admin." Re
 | Set or reset a member's password, resend an invite | Yes | No | No |
 | Edit availability and max open tasks (workload) | Yes | Yes | No |
 | Programme work (reports, sites, tasks, budget) | No | Yes | Own tasks |
+| Ask the assistant (§4d) | Members and accounts | Programme, and their field coordinators | Assigned work |
 
 - New permission `accounts.manage`, granted to admin only.
 - `team.view` and `team.manage` (adding members and editing their details, §2b) go to admin and manager. A member the manager adds starts with sign-in **off**; the admin turns it on.
 - Admin lands on the Team page.
+- `assistant.use` goes to all three roles, in `permissions.py` and `access.js` together (phase 7).
 - The system refuses to deactivate or demote the last active admin.
 - An admin who also has to run the programme gets a second account with the manager role. This keeps "who approved what" in the audit trail tied to one role per account.
 
@@ -175,8 +177,8 @@ Pick one when going public; the API doesn't care which. Rules that follow from t
 | `comparisons` | id CMP-###, site_id, earlier_obs, later_obs, delta_m2, percent, uncertainty_m2, verdict, reliable, season_gap_days, warnings, saved_by, saved_at |
 | `satellite_waste_detections` | one row per finding (§4c): id, site_id, observation_id, class (`debris` \| `floating_vegetation` \| `oil`), geometry `geometry(Polygon,4326)`, area_m2, pixel_count, mean_prob, max_prob, model_version, status (`new` \| `confirmed` \| `dismissed`), reviewed_by, reviewed_at, review_note, task_id |
 | `saved_reports` | the brief's "save a report with images, tasks, costs and sources": params, snapshot jsonb, pdf media_id, created_by, sent_to |
-| `assistant_sources` | official guide PDFs: title, publisher, url, media_id, anthropic_file_id |
-| `assistant_conversations`, `assistant_messages` | the conversation, with citations jsonb |
+| `team_members.manager_id` | phase 7: the manager a field coordinator reports to, set by the admin. Empty means every manager sees them, so one manager needs no setup. |
+| `assistant_conversations`, `assistant_messages` | the conversation. Each answer keeps the SQL that ran and its row count (phase 7 replaces the unused `citations` and drops `assistant_sources`) |
 | `jobs` | type, payload, status, attempts, run_after, result, error |
 
 **Derived state** (task budget and actual cost, report `resolved`, site status precedence of decision > measurement > open reports > base) lives in SQL views `v_tasks`, `v_reports`, `v_sites`. That way the API, the Discord bot, reports and the assistant all compute exactly what `domain/siteState.js` computes today. The views also carry what the flow shows people:
@@ -332,7 +334,7 @@ If Google refuses, nothing is saved and the manager sees why. If Google worked b
 | Satellite | `POST /satellite/observations` (enqueue a job, or return the cached row), `GET /satellite/jobs/{id}`, `POST /satellite/comparisons` (save), `GET /sites/{id}/comparisons`, `GET /sites/{id}/satellite-waste` (findings and the latest summary; oil hidden unless asked for), `POST /satellite-waste/{id}/review` (confirm or dismiss, with a note), a task from a finding through `POST /tasks` with `satellite_detection_id` | `measurement.run`, `measurement.save`, `satellite_waste.review` (new, manager), `tasks.create` |
 | Reports | `POST /reports/progress` (snapshot data), `POST /saved-reports`, `POST /saved-reports/{id}/send` | `reports.view`, `reports.share` |
 | Notifications | `GET /inbox` (grouped like `notificationGroups.js`, plus a coordinator group "Money requests decided" and a manager group "Satellite findings to check"), `POST /inbox/opened`, `GET /communications?task=&meeting=` | signed in, scoped |
-| Assistant | `POST /assistant/ask` (streamed answer with citations), `GET /assistant/conversations/{id}` | `assistant.use` |
+| Assistant | `POST /assistant/ask` (answer title, text, table, source record IDs), `GET /assistant/conversations/{id}` | `assistant.use` |
 | Admin | `POST /admin/reset-demo` (only when `DEMO_MODE=true`) | `workspace.reset` |
 
 **Side effects run on the server, after the transaction commits** (a job, or post-commit tasks):
@@ -448,21 +450,71 @@ The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0
 - Version `v1` holds SegFormer-B0 (used), U-Net ResNet-34 (fallback) and the RF-DETR Nano phone model. **The upload has not been run yet** (blocker B1).
 - The backend picks the satellite model with `SAT_WASTE_MODEL` (`segformer_b0` by default, or `unet_r34`), downloads the pinned tag at start-up with a read-only `HF_TOKEN`, and checks the checksum.
 
-### 4d. AI assistant (phase 7)
+### 4d. AI assistant (phase 7): text-to-SQL with Gemini
 
-- `POST /assistant/ask` uses the Anthropic Python SDK (Messages API), `claude-opus-5-5`, adaptive thinking, streaming, and the server-side refusal `fallbacks: "default"` option.
-- **Records through tools.** Read-only tools such as `list_tasks`, `get_site_status`, `get_comparison`, `list_reports`, `budget_summary` and `team_workload`:
-  - Each tool runs the same role-scoped repository queries as the API, so a coordinator can never reach budget figures.
-  - `strict: true` schemas, run in a tool-runner loop.
-- **Official guides through document blocks.** There are only a handful of guides, so skip vector RAG:
-  - Upload each PDF once to the Files API.
-  - Pass them as `document` blocks with `citations: {enabled: true}`.
-  - Put them before a `cache_control` breakpoint, so repeat questions read the guides from cache.
-  - Answers return page-located citations plus record IDs, which map to the existing source chips.
-- **Answers explain saved results only**: saved comparisons, decisions, tasks and costs, never a guess.
-  - Bangla and Banglish input works natively. Answer in the user's language, or keep English as now (product choice).
-- **Fallback:** if the API key is missing or the call fails, the existing `answerQuestion` rule engine answers. It moves server-side, or stays in the browser.
-- **Blocker B4:** which official guides (for example DoE, Bangladesh Water Act 2013 rules, Ramsar handbooks), their licence to redistribute, and an `ANTHROPIC_API_KEY` for the server.
+**What it does.** A signed-in person asks in English, Bangla or Banglish. The answer comes only from the TerraLink database, limited to what their role may see.
+
+```
+question ─► API: who is asking? ─► Gemini: question + that role's table descriptions ─► SQL + answer layout
+                                                                                          │
+answer ◄── API fills the layout with the rows ◄── Postgres, as terralink_assistant ◄── SQL guard
+```
+
+**Gemini and the free key.**
+
+- SDK `google-genai`, structured JSON output. The key comes from Google AI Studio and lives only in `server/.env` (`GEMINI_API_KEY`).
+- Model in `GEMINI_MODEL`, default `gemini-3.5-flash-lite` (stable and free of charge when checked on 11 Dec 2026). Not `gemini-3.1-flash-lite`: it shuts down on 7 May 2027.
+- On the free tier Google may use what is sent to improve its products, human reviewers may read it, and the [terms](https://ai.google.dev/gemini-api/terms) say not to send personal or confidential information. So:
+  - **No database rows are sent to Gemini**, in the first call or any later one.
+  - Before the question is sent, team members' and reporters' names, emails and phone numbers are swapped for placeholders (`:person_1`), which the server binds as query parameters.
+  - Follow-up questions send the earlier questions and their SQL, never the results.
+  - The chat panel says that questions are processed by Google.
+- Free limits are per project, so the whole team shares one quota, and Google does not publish the numbers: read them in AI Studio. One model call per question (two if a query has to be repaired), and a per-person rate limit.
+
+**What Gemini returns.**
+
+| Field | Meaning |
+|---|---|
+| `sql` | one `SELECT` over the `assistant` views, or empty |
+| `title`, `answer`, `empty_answer` | wording in the user's language, with placeholders such as `{row_count}` or `{first.name}` |
+| `display`, `columns` | `number`, `list` or `table`, and the column labels |
+| `refusal` | why it will not answer: outside the data, or outside this role |
+
+The server fills the placeholders, formats BDT amounts and Dhaka dates, and adds record IDs (TL-001, RPT-004) as source chips. The model never writes a figure itself, so it cannot invent one. Because it never reads the rows, it also cannot be steered by text stored in them, such as a resident's report description.
+
+**Who can see what.**
+
+| Data | Admin | Project Manager | Field Coordinator |
+|---|---|---|---|
+| Members: name, job title, role, sign-in, availability, capacity, email | Everyone | Self and their field coordinators | Self |
+| Account history (`account_events`) | Yes | No | No |
+| Sites: status, area, open reports | No | All | Sites of their own tasks |
+| Budgets and spending per site | No | All | No |
+| Tasks, submissions, comments, activity | No | All | Assigned to them |
+| Expenses | No | All | On their own tasks |
+| Community reports | No | All, with reporter details | Linked to their own tasks, no reporter details |
+| Meetings | No | All | Ones they attend |
+| Satellite comparisons and findings | No | All | No |
+
+"Their field coordinators" are those whose `manager_id` is that manager, or empty. Site status and budgets cover the whole programme for every manager.
+
+**Enforcement: four layers, and none of them trusts the model.**
+
+1. **A separate database login, `terralink_assistant`.** The migration creates it without a password; setup sets one from `server/.env` (`ASSISTANT_DATABASE_URL`). It has no right on any table in `public`, `auth` or `storage`, and no write right anywhere. It is a real login, not `SET ROLE` from the API's connection, so a query has nothing to switch back to.
+2. **Only the `assistant` schema is readable.** Views such as `assistant.members`, `assistant.tasks`, `assistant.site_budgets` and `assistant.reports`, with secrets left out (`auth_user_id`, tracking token hashes). Each view reads a `SECURITY DEFINER` function that holds the row filter. Plain views over `v_tasks` and the other derived views do not work: those are `security_invoker`, so Postgres checks the caller's rights and answers "permission denied".
+3. **The caller's identity cannot be changed from SQL.** The API writes `(connection pid, member, role, expiry)` into a private table through its own connection; the functions look up `pg_backend_pid()`. The assistant login cannot read or write that table. No row, no data. (A `set_config` variable would not do: a query can overwrite it.)
+4. **SQL guard in the API** (`sqlglot`): exactly one `SELECT`; only the views of the caller's role; an allow-list of functions (so no `set_config`, `query_to_xml` or `pg_*`); no system schemas; a `LIMIT` of at most 200. The transaction is read-only, with a 5 s timeout.
+
+Layers 1 to 3 were tried on a throwaway Postgres 15: the filtered view returned only the caller's row, and reading a base table, changing the identity, changing role and `query_to_xml` were all refused.
+
+The prompt describes only the caller's views, so a coordinator's prompt does not mention budgets, and such a question is declined with a reason rather than answered with an empty result.
+
+**When things go wrong.**
+
+- A query the guard or Postgres rejects is sent back once for repair, with the error type only. Postgres error messages can quote stored values, so they stay in the server log.
+- No key, quota used up (429) or Gemini unreachable: managers and coordinators fall back to the browser's rule engine (`answerQuestion`); an admin is asked to try again later.
+
+**Limits to expect.** The model does not see the results, so it lists, counts, totals and compares what SQL can express, but writes no free-form analysis of them. Sending rows back for that would need a paid key and a fresh look at privacy.
 
 ---
 
@@ -492,7 +544,7 @@ The random forest beats it on debris in the MARIDA test set alone (F1 0.794 vs 0
 5. Name-based assignee matching becomes `assignee_id`. This touches TasksPage, TeamPage, FieldMapPage, the assistant engine and `scope`.
 6. `ReportForm` + `WasteScanModal` call `POST /public/reports/photos` instead of `detectWaste`.
 7. `useComparison` calls `/satellite/observations` jobs. Client-side reading stays behind a flag until parity is shown.
-8. `ChatWidget` calls `/assistant/ask`.
+8. `ChatWidget` calls `/assistant/ask`, shows the text or table it gets back, is available to the admin too, and says that questions are processed by Google.
 9. From the user flow (§2a):
    - Community reports gains a **New report for a resident** form for the manager (staff entry, photo optional). `access.js` gains `community.enter`.
    - The task assignee pickers list only eligible coordinators.
@@ -517,8 +569,8 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 
 | Phase | Contents | Depends on |
 |---|---|---|
-| **P0** | Local setup: Docker, the Supabase CLI, model weights in `server/models`, PostGIS migration (all in `server/docs/PHASE_0.md`). Earth Engine registered (B2; project ID and service-account key still to add). Publish the model weights with `ml/publish_models.py` (B1). `mit-b0` licence settled: non-commercial use (B3). (Later, when going public: choose how Vercel reaches the machine, §1b.) Pick the guides and get an API key (B4). | none |
-| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `ANTHROPIC_API_KEY`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker and the Supabase CLI on the machine (P0) |
+| **P0** | Local setup: Docker, the Supabase CLI, model weights in `server/models`, PostGIS migration (all in `server/docs/PHASE_0.md`). Earth Engine registered (B2; project ID and service-account key still to add). Publish the model weights with `ml/publish_models.py` (B1). `mit-b0` licence settled: non-commercial use (B3). (Later, when going public: choose how Vercel reaches the machine, §1b.) Get a Gemini API key from Google AI Studio (B4). | none |
+| **P1 Foundation** | `core/config.py` (settings for `.env.example` + `SUPABASE_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `ASSISTANT_DATABASE_URL`, `GEE_*`, `HF_TOKEN`, `MODEL_REPO`, `MODEL_VERSION`, `SAT_WASTE_MODEL`). JWT verification against Supabase JWKS, plus the team-row gate (§1a). Error handlers. `core/permissions.py` ported from `access.js`, with the admin role. Migrations for all tables + views + ID counters. `supabase/config.toml` with sign-ups off. Seed script with the admin account. Accounts endpoints. `server/docker-compose.yml` (api + worker). pytest + httpx test harness. Dockerfile. CI (lint + tests). | Docker and the Supabase CLI on the machine (P0) |
 | **P2 Core API** | Sites, decisions, public and staff reports, tasks workflow, expenses/budget, team, meetings, inbox, notification logs, `/workspace` snapshot. `services/workflow.py` with the §2a transition tables, written first so every service uses it. Port the rules from AppProvider one service at a time, each with tests that copy the JS edge cases (self-review blocked, top-up minimum, lake budget raised on approval, reasons ≥5 chars, closed-task expenses refused, eligible assignee, no stranded tasks). The daily job that deletes unattached public photos. | P1 |
 | **P2b Frontend swap** | §6 items 1–5 and 9, behind `VITE_API_URL` (unset = today's local mode). | P2 |
 | **P3 Waste inference** | §4a. | P1 storage; B1 |
@@ -526,7 +578,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 | **P5a Satellite** | §4b port, jobs, storage of images, monthly monitoring. | P1 |
 | **P5b Dynamic World** | §4b. | P5a; B2 |
 | **P6 Satellite waste** | §4c: `ml/satellite_waste.py` with the model contract, the `satellite_waste_scan` job after each observation, findings and summary, review endpoint, task from a finding, the manager's bell group, the second map layer. | P5a (shares its band reader); B3 |
-| **P7 Assistant** | §4d. | P2; B4 |
+| **P7 Assistant** | §4d: migration (`manager_id`, the `terralink_assistant` login, the `assistant` views, drop `assistant_sources`), then the SQL guard, the Gemini adapter, `/assistant/ask` and the chat panel. The access tests are written before Gemini is connected. Replaces `ANTHROPIC_API_KEY` in `config.py` and `.env.example`. | P2; B4 |
 | **P8 Hardening** | Rate limits + Cloudflare Turnstile on public endpoints. Upload validation (magic bytes, 10 MB, 3 photos). PII redaction tests. Structured logging. Nightly backups of the database and the Storage volume to somewhere off the machine. Tunnel, start on boot and keep-awake settings (§1b). Update the README "Real services" table and `server/README.md`. | all |
 
 **Critical path:** P1 → P2 → P2b. P3, P5a and P7 can go in parallel once P1 is done.
@@ -538,7 +590,7 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
 | B1 | **Local demo: done.** All the weights are in the downloaded `models/` folder, and `make models FOLDER=...` checks them against `ml/models.json` and copies them into `server/models`. Still open, for sharing with other machines: run `ml/publish_models.py` to put them in the private Hugging Face repo. RF-DETR training was cut short | P3 | ML owner (the upload is optional until a second machine needs the weights; optionally resume the run first and publish as `v2`) |
 | B2 | Earth Engine: **registered** (noncommercial). Still needed: the Cloud project ID and a service-account key | P5b | Team lead |
 | B3 | SegFormer-B0 is trained and its contract is in §4c. Still open: (1) run `ml/publish_models.py` (needs a Hugging Face token with write access) and give the server a read token; (2) licence: **settled**, TerraLink is non-commercial; (3) merge the `ml/waste-detection` branch, where the ML code is pushed, into `main` | P6 | ML owner |
-| B4 | Official guide list + redistribution rights; Anthropic API key for the server | P7 | Product owner |
+| B4 | Gemini API key (free tier, Google AI Studio; its owner must be 18 or older) | P7 | Team lead |
 | B5 | Docker Desktop and the Supabase CLI on the machine that will run the stack; a tunnel only when it goes public (§1b). No cloud host and no hosted Supabase project | P1+ | Team lead |
 | B6 | Real staff emails to add, and a real admin account with a strong password in place of the seeded `user123@iut-dhaka.edu` / `123` | Public go-live | Product owner; the admin then adds the staff |
 
@@ -581,4 +633,8 @@ P0 decisions/accounts ─┬─► P1 foundation ─► P2 core records API ─�
   - Preprocessing parity: for the Gulshan Lake scene used in the pipeline's Bangladesh preview (same item id), the backend's per-class shares match `results_part_a.json` within 0.5 percentage points. This catches a wrong band order, a missing offset, or normalising twice.
   - Masking: a test lake whose surface SCL marks as vegetation still gets scanned (hyacinth case).
   - Only the manager can confirm or dismiss a finding; a new finding leaves the lake status unchanged.
-- **Assistant:** the questions in `app/docs/copilot-test-questions.txt` as a small eval. A coordinator asking for budget figures must be declined. Every answer that uses a guide has a page citation.
+- **Assistant:**
+  - Access tests without any model, run directly as `terralink_assistant`: no table outside `assistant` can be read, nothing can be written, and for an admin, two managers and two coordinators every view returns exactly the rows in the §4d table.
+  - Guard tests with hostile SQL: two statements, `set_config`, `query_to_xml`, `pg_catalog`, base tables, another role's view.
+  - A test that records what is sent to Gemini and fails if it holds a stored name, email, phone number or any result row.
+  - The questions in `app/docs/copilot-test-questions.txt` as an eval of the generated SQL, with an admin section added. The coordinator's public lake questions change: a lake with none of their tasks is now declined.
