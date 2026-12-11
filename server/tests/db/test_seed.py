@@ -37,7 +37,7 @@ async def test_the_seeded_admin_gets_through_the_api(api):
     response = await api.client.get("/api/v1/me", headers=api.headers(UUID(SEED_ID)))
     assert response.status_code == 200
     assert response.json()["role"] == "admin"
-    assert response.json()["permissions"] == ["accounts.manage", "team.manage", "team.view"]
+    assert response.json()["permissions"] == ["accounts.manage", "assistant.use", "team.manage", "team.view"]
 
 
 async def test_the_seed_is_safe_to_run_twice(db):
