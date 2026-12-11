@@ -484,10 +484,7 @@ def analyse_scene(
     if water > 0:
         padded = np.pad(classes, 1, mode="constant", constant_values=0)
         touches_land = (
-            (padded[1:-1, :-2] == 2)
-            | (padded[1:-1, 2:] == 2)
-            | (padded[:-2, 1:-1] == 2)
-            | (padded[2:, 1:-1] == 2)
+            (padded[1:-1, :-2] == 2) | (padded[1:-1, 2:] == 2) | (padded[:-2, 1:-1] == 2) | (padded[2:, 1:-1] == 2)
         )
         edge = int(np.count_nonzero(water_mask & touches_land))
     else:
@@ -635,6 +632,7 @@ def render_images(raster: SceneRaster, classes: np.ndarray, image_box: list[floa
 
 def season_gap(iso_a: str | datetime, iso_b: str | datetime) -> int:
     """Distance between two dates on the calendar year, ignoring the year, in days (0 to 182)."""
+
     def day_of_year(val: str | datetime) -> int:
         if isinstance(val, datetime):
             d = val.date()

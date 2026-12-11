@@ -122,9 +122,9 @@ returns table (
   site_id text,
   site_name text,
   location text,
-  planned numeric(12, 2),
-  actual numeric(12, 2),
-  remaining numeric(12, 2),
+  planned numeric,
+  actual numeric,
+  remaining numeric,
   over_budget boolean,
   task_count bigint
 )
@@ -155,10 +155,10 @@ returns table (
   priority text,
   status text,
   overdue boolean,
-  estimated_cost numeric(12, 2),
-  budget numeric(12, 2),
-  actual_cost numeric(12, 2),
-  remaining_budget numeric(12, 2),
+  estimated_cost numeric,
+  budget numeric,
+  actual_cost numeric,
+  remaining_budget numeric,
   completed_at timestamptz,
   created_at timestamptz
 )
@@ -187,12 +187,12 @@ returns table (
   site_id text,
   site_name text,
   category text,
-  amount numeric(12, 2),
+  amount numeric,
   expense_date date,
   description text,
   approval_status text,
   auto_approved boolean,
-  topup_amount numeric(12, 2),
+  topup_amount numeric,
   created_at timestamptz
 )
 language sql

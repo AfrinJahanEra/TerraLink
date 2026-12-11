@@ -136,11 +136,10 @@ class AssistantRepository:
                from community_reports
                where reporter_name is not null or reporter_email is not null or reporter_contact is not null"""
         )
-        people: list[dict[str, str | None]] = [{"name": r["name"], "email": r["email"], "contact": None} for r in members]
-        people.extend(
-            {"name": r["name"], "email": r["email"], "contact": r["contact"]}
-            for r in reporters
-        )
+        people: list[dict[str, str | None]] = [
+            {"name": r["name"], "email": r["email"], "contact": None} for r in members
+        ]
+        people.extend({"name": r["name"], "email": r["email"], "contact": r["contact"]} for r in reporters)
         return people
 
 

@@ -305,7 +305,10 @@ async def test_scan_observation_skips_when_model_missing_or_site_too_small():
     }
     dummy_seg = MagicMock(model_version="segformer_b0@v1")
     with (
-        patch("app.services.satellite_waste.SatelliteWasteRepository.get_observation_scan_context", new=AsyncMock(return_value=ctx)),
+        patch(
+            "app.services.satellite_waste.SatelliteWasteRepository.get_observation_scan_context",
+            new=AsyncMock(return_value=ctx),
+        ),
         patch("app.services.satellite_waste.SitesRepository.get", new=AsyncMock(return_value=small_site)),
     ):
         res_small = await SatelliteWasteService(pool, dummy_seg).scan_observation(obs_id)
@@ -319,7 +322,14 @@ async def test_scan_observation_runs_end_to_end_with_mock_readers():
     site = _make_site()
     raster = _make_raster(width=30, height=30, scl_val=4)  # hyacinth vegetation
     raw_bands = np.full((11, 30, 30), 1000.0, dtype=np.float32)
-    meta = {"epsg": EPSG, "origin_x": SQUARE_ORIGIN_X, "origin_y": SQUARE_ORIGIN_Y, "resolution": 10.0, "width": 30, "height": 30}
+    meta = {
+        "epsg": EPSG,
+        "origin_x": SQUARE_ORIGIN_X,
+        "origin_y": SQUARE_ORIGIN_Y,
+        "resolution": 10.0,
+        "width": 30,
+        "height": 30,
+    }
     ctx = {
         "observation_id": obs_id,
         "site_id": site.id,
@@ -348,9 +358,15 @@ async def test_scan_observation_runs_end_to_end_with_mock_readers():
     )
 
     with (
-        patch("app.services.satellite_waste.SatelliteWasteRepository.get_observation_scan_context", new=AsyncMock(return_value=ctx)),
+        patch(
+            "app.services.satellite_waste.SatelliteWasteRepository.get_observation_scan_context",
+            new=AsyncMock(return_value=ctx),
+        ),
         patch("app.services.satellite_waste.SitesRepository.get", new=AsyncMock(return_value=site)),
-        patch("app.services.satellite_waste.SatelliteWasteRepository.replace_for_observation", new=AsyncMock(return_value=[uuid4()])) as replace_mock,
+        patch(
+            "app.services.satellite_waste.SatelliteWasteRepository.replace_for_observation",
+            new=AsyncMock(return_value=[uuid4()]),
+        ) as replace_mock,
     ):
         res = await svc.scan_observation(obs_id)
 
@@ -381,7 +397,9 @@ async def test_create_task_from_satellite_finding_rejects_dismissed_and_links_va
         patch("app.services.tasks.TeamRepository.by_id", new=AsyncMock(return_value=coordinator)),
         patch(
             "app.services.tasks.SatelliteWasteRepository.lock",
-            new=AsyncMock(return_value={"id": det_id, "site_id": "gulshan-lake", "status": "dismissed", "task_id": None}),
+            new=AsyncMock(
+                return_value={"id": det_id, "site_id": "gulshan-lake", "status": "dismissed", "task_id": None}
+            ),
         ),
     ):
         with pytest.raises(Conflict) as exc:
@@ -394,7 +412,9 @@ async def test_create_task_from_satellite_finding_rejects_dismissed_and_links_va
         patch("app.services.tasks.TeamRepository.by_id", new=AsyncMock(return_value=coordinator)),
         patch(
             "app.services.tasks.SatelliteWasteRepository.lock",
-            new=AsyncMock(return_value={"id": det_id, "site_id": "gulshan-lake", "status": "confirmed", "task_id": None}),
+            new=AsyncMock(
+                return_value={"id": det_id, "site_id": "gulshan-lake", "status": "confirmed", "task_id": None}
+            ),
         ),
         patch("app.services.tasks.TasksRepository.insert", new=AsyncMock(return_value="TL-099")) as insert_mock,
         patch("app.services.tasks.SatelliteWasteRepository.link_task", new=AsyncMock()) as link_mock,
@@ -414,16 +434,34 @@ def test_inbox_includes_satellite_findings_for_manager_and_hides_oil():
     now = datetime.now(UTC)
 
     veg = WasteDetectionOut(
-        id=uuid4(), site_id="gulshan-lake", site_name="Gulshan Lake", observation_id=uuid4(),
-        waste_class="floating_vegetation", geometry={"type": "Polygon", "coordinates": []},
-        area_m2=600.0, pixel_count=6, mean_prob=0.88, max_prob=0.95, model_version="segformer_b0@v1",
-        status="new", created_at=now,
+        id=uuid4(),
+        site_id="gulshan-lake",
+        site_name="Gulshan Lake",
+        observation_id=uuid4(),
+        waste_class="floating_vegetation",
+        geometry={"type": "Polygon", "coordinates": []},
+        area_m2=600.0,
+        pixel_count=6,
+        mean_prob=0.88,
+        max_prob=0.95,
+        model_version="segformer_b0@v1",
+        status="new",
+        created_at=now,
     )
     oil = WasteDetectionOut(
-        id=uuid4(), site_id="gulshan-lake", site_name="Gulshan Lake", observation_id=uuid4(),
-        waste_class="oil", geometry={"type": "Polygon", "coordinates": []},
-        area_m2=500.0, pixel_count=5, mean_prob=0.85, max_prob=0.91, model_version="segformer_b0@v1",
-        status="new", created_at=now,
+        id=uuid4(),
+        site_id="gulshan-lake",
+        site_name="Gulshan Lake",
+        observation_id=uuid4(),
+        waste_class="oil",
+        geometry={"type": "Polygon", "coordinates": []},
+        area_m2=500.0,
+        pixel_count=5,
+        mean_prob=0.85,
+        max_prob=0.91,
+        model_version="segformer_b0@v1",
+        status="new",
+        created_at=now,
     )
 
     mgr_groups = build_groups(manager, date(2026, 2, 15), [], [], [], [], {}, [veg, oil])
@@ -460,15 +498,25 @@ async def test_satellite_waste_routes_enforce_permissions():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         # Anonymous -> 401
         assert (await client.get("/api/v1/sites/gulshan-lake/satellite-waste")).status_code == 401
-        assert (await client.post(f"/api/v1/satellite-waste/{uuid4()}/review", json={"status": "confirmed"})).status_code == 401
+        assert (
+            await client.post(f"/api/v1/satellite-waste/{uuid4()}/review", json={"status": "confirmed"})
+        ).status_code == 401
 
         # Coordinator -> 403
         with patch("app.api.deps.TeamRepository.by_auth_user_id", new=AsyncMock(return_value=coordinator)):
             headers = {"Authorization": f"Bearer {coordinator.auth_user_id}"}
             assert (await client.get("/api/v1/sites/gulshan-lake/satellite-waste", headers=headers)).status_code == 403
-            assert (await client.post(f"/api/v1/satellite-waste/{uuid4()}/review", headers=headers, json={"status": "confirmed"})).status_code == 403
+            assert (
+                await client.post(
+                    f"/api/v1/satellite-waste/{uuid4()}/review", headers=headers, json={"status": "confirmed"}
+                )
+            ).status_code == 403
 
         # Admin -> 403
         with patch("app.api.deps.TeamRepository.by_auth_user_id", new=AsyncMock(return_value=admin)):
             headers = {"Authorization": f"Bearer {admin.auth_user_id}"}
-            assert (await client.post(f"/api/v1/satellite-waste/{uuid4()}/review", headers=headers, json={"status": "confirmed"})).status_code == 403
+            assert (
+                await client.post(
+                    f"/api/v1/satellite-waste/{uuid4()}/review", headers=headers, json={"status": "confirmed"}
+                )
+            ).status_code == 403

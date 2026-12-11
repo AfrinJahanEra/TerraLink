@@ -34,6 +34,7 @@ def has_valid_magic_bytes(raw: bytes) -> bool:
         return True
     return False
 
+
 GPS_IFD = 0x8825
 
 

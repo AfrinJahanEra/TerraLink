@@ -22,7 +22,9 @@ async def set_password(owner_url: str, password: str) -> None:
     connection = await asyncpg.connect(owner_url)
     try:
         # ALTER ROLE takes no query parameters, so Postgres quotes the password itself with format(%L).
-        statement = await connection.fetchval(f"select format('alter role {ROLE} login password %L', $1::text)", password)
+        statement = await connection.fetchval(
+            f"select format('alter role {ROLE} login password %L', $1::text)", password
+        )
         await connection.execute(statement)
     finally:
         await connection.close()

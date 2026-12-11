@@ -177,7 +177,17 @@ def validate_and_rewrite_sql(sql: str, role: str, *, max_limit: int = MAX_LIMIT)
         raise SqlGuardError("not_select", "Only SELECT queries are allowed.")
 
     # Refuse SELECT INTO, FOR UPDATE / locking clauses, or any DML/DDL embedded anywhere in the AST.
-    for forbidden in (exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Alter, exp.Create, exp.Command, exp.Into, exp.Lock):
+    for forbidden in (
+        exp.Insert,
+        exp.Update,
+        exp.Delete,
+        exp.Drop,
+        exp.Alter,
+        exp.Create,
+        exp.Command,
+        exp.Into,
+        exp.Lock,
+    ):
         if next(tree.find_all(forbidden), None) is not None:
             raise SqlGuardError("forbidden_clause", f"Clause {forbidden.__name__} is not allowed.")
 

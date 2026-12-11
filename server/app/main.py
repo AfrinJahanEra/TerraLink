@@ -82,6 +82,7 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
             },
         )
         return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

@@ -1,5 +1,5 @@
-"""The assistant's database login (BACKEND_PLAN.md §4d): it exists, it can sign in once given a password, and until
-phase 7 grants it views it can read nothing of ours."""
+"""The assistant's database login (BACKEND_PLAN.md §4d): it exists, signs in read-only once given a password,
+and can only SELECT from the role-filtered views in the `assistant` schema — never base tables or writes."""
 
 import asyncpg
 import pytest
@@ -10,18 +10,44 @@ from tests.db.conftest import URL
 PASSWORD = "test-only-assistant-password"
 # Reference tables PostGIS opens to everyone. They hold coordinate systems and column names, nothing of ours.
 POSTGIS = {"spatial_ref_sys", "geometry_columns", "geography_columns"}
+ASSISTANT_VIEWS = {
+    "members",
+    "account_events",
+    "sites",
+    "site_budgets",
+    "tasks",
+    "expenses",
+    "reports",
+    "meetings",
+    "comparisons",
+    "satellite_waste",
+}
 
 
-async def test_the_role_can_neither_read_nor_write_any_table_or_view(db):
-    rows = await db.fetch(
+async def test_the_role_can_only_select_assistant_views_and_write_nothing(db):
+    readable = await db.fetch(
         """select n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where c.relkind in ('r', 'v', 'm', 'p', 'f')
              and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_%'
              and has_schema_privilege('terralink_assistant', n.oid, 'usage')
-             and has_table_privilege('terralink_assistant', c.oid, 'select,insert,update,delete')"""
+             and has_table_privilege('terralink_assistant', c.oid, 'select')"""
     )
-    assert {row["relname"] for row in rows} <= POSTGIS
-    for schema in ("public", "auth", "extensions"):
+    assert {(row["nspname"], row["relname"]) for row in readable} <= (
+        {("assistant", name) for name in ASSISTANT_VIEWS}
+        | {("extensions", name) for name in POSTGIS}
+        | {("public", name) for name in POSTGIS}
+    )
+
+    writable = await db.fetch(
+        """select n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where c.relkind in ('r', 'v', 'm', 'p', 'f')
+             and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_%'
+             and has_schema_privilege('terralink_assistant', n.oid, 'usage')
+             and has_table_privilege('terralink_assistant', c.oid, 'insert,update,delete')"""
+    )
+    assert writable == []
+
+    for schema in ("public", "auth", "extensions", "assistant", "assistant_internal"):
         assert not await db.fetchval("select has_schema_privilege('terralink_assistant', $1, 'create')", schema)
 
 
@@ -35,12 +61,15 @@ async def test_once_given_a_password_it_signs_in_read_only_and_cannot_step_up():
             assert await assistant.fetchval("show statement_timeout") == "5s"
             for statement in (
                 "select * from team_members",
+                "select * from assistant_internal.session_context",
                 "select query_to_xml('select * from team_members', true, true, '')",
                 "set role postgres",
                 "select set_config('role', 'postgres', true)",
             ):
                 with pytest.raises(asyncpg.InsufficientPrivilegeError):
                     await assistant.execute(statement)
+            # Without a session_context row, even assistant.* views return zero rows.
+            assert await assistant.fetch("select * from assistant.members") == []
         finally:
             await assistant.close()
     finally:

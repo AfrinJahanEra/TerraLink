@@ -119,17 +119,26 @@ def test_from_settings_handles_missing_invalid_and_valid_credentials(tmp_path: P
 
     # Non-existent key file -> None
     missing = tmp_path / "nope.json"
-    assert GeeDynamicWorldEstimator.from_settings(Settings(gee_project="proj-1", gee_service_account_json=str(missing))) is None
+    assert (
+        GeeDynamicWorldEstimator.from_settings(Settings(gee_project="proj-1", gee_service_account_json=str(missing)))
+        is None
+    )
 
     # Invalid JSON -> None
     bad_json = tmp_path / "bad.json"
     bad_json.write_text("{not json", encoding="utf-8")
-    assert GeeDynamicWorldEstimator.from_settings(Settings(gee_project="proj-1", gee_service_account_json=str(bad_json))) is None
+    assert (
+        GeeDynamicWorldEstimator.from_settings(Settings(gee_project="proj-1", gee_service_account_json=str(bad_json)))
+        is None
+    )
 
     # Missing client_email -> None
     no_email = tmp_path / "no_email.json"
     no_email.write_text(json.dumps({"type": "service_account"}), encoding="utf-8")
-    assert GeeDynamicWorldEstimator.from_settings(Settings(gee_project="proj-1", gee_service_account_json=str(no_email))) is None
+    assert (
+        GeeDynamicWorldEstimator.from_settings(Settings(gee_project="proj-1", gee_service_account_json=str(no_email)))
+        is None
+    )
 
     # Valid key file -> configured estimator
     good = tmp_path / "sa.json"
@@ -191,17 +200,23 @@ def test_estimate_water_area_empty_collection_null_stats_and_clamping(tmp_path: 
 
     # Empty collection -> None
     ee_empty, _ = _mock_ee(scene_count=0)
-    est_empty = GeeDynamicWorldEstimator(project="p", service_account_email="a@b", key_file=tmp_path / "k.json", ee_module=ee_empty)
+    est_empty = GeeDynamicWorldEstimator(
+        project="p", service_account_email="a@b", key_file=tmp_path / "k.json", ee_module=ee_empty
+    )
     assert est_empty.estimate_water_area(site.outline, site.holes, "2026-02-15", 15) is None
 
     # Null reducer output -> None
     ee_null, _ = _mock_ee(scene_count=2, water_prob=None)
-    est_null = GeeDynamicWorldEstimator(project="p", service_account_email="a@b", key_file=tmp_path / "k.json", ee_module=ee_null)
+    est_null = GeeDynamicWorldEstimator(
+        project="p", service_account_email="a@b", key_file=tmp_path / "k.json", ee_module=ee_null
+    )
     assert est_null.estimate_water_area(site.outline, site.holes, "2026-02-15", 15) is None
 
     # Probability slightly > 1.0 gets clamped to 1.0
     ee_over, _ = _mock_ee(scene_count=2, water_prob=1.05, geom_area_m2=25000.0)
-    est_over = GeeDynamicWorldEstimator(project="p", service_account_email="a@b", key_file=tmp_path / "k.json", ee_module=ee_over)
+    est_over = GeeDynamicWorldEstimator(
+        project="p", service_account_email="a@b", key_file=tmp_path / "k.json", ee_module=ee_over
+    )
     res = est_over.estimate_water_area(site.outline, site.holes, "2026-02-15", 15)
     assert res == DynamicWorldResult(water_area_m2=25000.0, mean_water_prob=1.0, scene_count=2)
 
@@ -281,7 +296,10 @@ async def test_observe_site_persists_dw_and_downgrades_quality_on_disagreement(t
         patch("app.services.satellite.SatelliteRepository.find_cached_observation", new=AsyncMock(return_value=None)),
         patch("app.services.satellite.MediaRepository.insert", new=AsyncMock(return_value=None)),
         patch("app.services.satellite.SatelliteRepository.upsert_scene", new=AsyncMock(return_value=uuid4())),
-        patch("app.services.satellite.SatelliteRepository.upsert_observation", new=AsyncMock(side_effect=_capture_obs_upsert)),
+        patch(
+            "app.services.satellite.SatelliteRepository.upsert_observation",
+            new=AsyncMock(side_effect=_capture_obs_upsert),
+        ),
         patch("app.services.satellite.SitesRepository.attach_media", new=AsyncMock(return_value=None)),
     ):
         outcome = await svc.observe_site(site, "2026-02-15", 15)
@@ -327,7 +345,10 @@ async def test_observe_site_survives_gee_outage_gracefully(tmp_path: Path):
         patch("app.services.satellite.SatelliteRepository.find_cached_observation", new=AsyncMock(return_value=None)),
         patch("app.services.satellite.MediaRepository.insert", new=AsyncMock(return_value=None)),
         patch("app.services.satellite.SatelliteRepository.upsert_scene", new=AsyncMock(return_value=uuid4())),
-        patch("app.services.satellite.SatelliteRepository.upsert_observation", new=AsyncMock(side_effect=_capture_obs_upsert)),
+        patch(
+            "app.services.satellite.SatelliteRepository.upsert_observation",
+            new=AsyncMock(side_effect=_capture_obs_upsert),
+        ),
         patch("app.services.satellite.SitesRepository.attach_media", new=AsyncMock(return_value=None)),
     ):
         outcome = await svc.observe_site(site, "2026-02-15", 15)

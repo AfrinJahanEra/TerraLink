@@ -130,8 +130,7 @@ class AssistantService:
 
         # Also redact earlier history questions just in case a name was added later.
         safe_history = [
-            {"question": redact_question(h["question"], known_people).text, "sql": h.get("sql", "")}
-            for h in history
+            {"question": redact_question(h["question"], known_people).text, "sql": h.get("sql", "")} for h in history
         ]
 
         plan = await self._plan_safely(

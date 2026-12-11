@@ -18,7 +18,17 @@ from app.services.inbox import bdt, short_date
 RECORD_ID_RE = re.compile(r"\b(?:TL|RPT|EXP|MTG|CMP)-\d{3,}\b")
 PLACEHOLDER_RE = re.compile(r"\{(row_count|first\.[a-zA-Z0-9_]+)\}")
 MONEY_COLUMNS = frozenset(
-    {"planned", "actual", "remaining", "estimated_cost", "budget", "actual_cost", "remaining_budget", "amount", "topup_amount"}
+    {
+        "planned",
+        "actual",
+        "remaining",
+        "estimated_cost",
+        "budget",
+        "actual_cost",
+        "remaining_budget",
+        "amount",
+        "topup_amount",
+    }
 )
 
 

@@ -154,7 +154,10 @@ def test_formatter_handles_table_list_empty_bdt_dates_and_sources():
         {"id": "TL-002", "site_name": "Banani Lake", "budget": Decimal("5000.00"), "due_date": date(2026, 10, 12)},
     ]
     assert extract_sources(rows) == ["TL-001", "TL-002"]
-    assert fill_template("{row_count} tasks, first is {first.id} ({first.budget})", rows) == "2 tasks, first is TL-001 (৳12,500)"
+    assert (
+        fill_template("{row_count} tasks, first is {first.id} ({first.budget})", rows)
+        == "2 tasks, first is TL-001 (৳12,500)"
+    )
 
     tbl = build_formatted_answer(
         title="Overdue tasks",
@@ -216,12 +219,16 @@ async def test_gemini_never_receives_pii_or_database_rows():
 
     class RecordingPlanner:
         def plan(self, **kwargs) -> AssistantPlan:
-            full = build_system_prompt(kwargs["role"]) + "\n" + build_user_prompt(
-                redacted_question=kwargs["redacted_question"],
-                param_names=kwargs["param_names"],
-                history=kwargs["history"],
-                repair_error_type=kwargs.get("repair_error_type"),
-                previous_sql=kwargs.get("previous_sql"),
+            full = (
+                build_system_prompt(kwargs["role"])
+                + "\n"
+                + build_user_prompt(
+                    redacted_question=kwargs["redacted_question"],
+                    param_names=kwargs["param_names"],
+                    history=kwargs["history"],
+                    repair_error_type=kwargs.get("repair_error_type"),
+                    previous_sql=kwargs.get("previous_sql"),
+                )
             )
             recorded_prompts.append(full)
             return AssistantPlan(
@@ -250,7 +257,9 @@ async def test_gemini_never_receives_pii_or_database_rows():
         patch("app.services.assistant.AssistantRepository.known_pii", new=AsyncMock(return_value=known_people)),
         patch("app.services.assistant.AssistantRepository.add_message", new=AsyncMock(return_value=1)),
     ):
-        ans1 = await svc.ask(manager, AskIn(question="Did Nusrat Jahan or 01911223344 review Secret Resident's report?"))
+        ans1 = await svc.ask(
+            manager, AskIn(question="Did Nusrat Jahan or 01911223344 review Secret Resident's report?")
+        )
         assert ans1.row_count == 1
         assert ans1.sources == ["RPT-007"]
 
@@ -265,7 +274,9 @@ async def test_gemini_never_receives_pii_or_database_rows():
         patch("app.services.assistant.AssistantRepository.get_conversation", new=AsyncMock(return_value=conv_obj)),
         patch(
             "app.services.assistant.AssistantRepository.history_questions_and_sql",
-            new=AsyncMock(return_value=[{"question": "Did :person_1 review?", "sql": "SELECT id FROM assistant.reports LIMIT 5"}]),
+            new=AsyncMock(
+                return_value=[{"question": "Did :person_1 review?", "sql": "SELECT id FROM assistant.reports LIMIT 5"}]
+            ),
         ),
         patch("app.services.assistant.AssistantRepository.known_pii", new=AsyncMock(return_value=known_people)),
         patch("app.services.assistant.AssistantRepository.add_message", new=AsyncMock(return_value=2)),
@@ -274,7 +285,15 @@ async def test_gemini_never_receives_pii_or_database_rows():
 
     assert len(recorded_prompts) == 2
     for sent in recorded_prompts:
-        for secret in ("Nusrat", "Jahan", "nusrat@terralink.org", "01911223344", "Secret Resident", "resident@secret.bd", "TOP_SECRET_ROW_VALUE_999"):
+        for secret in (
+            "Nusrat",
+            "Jahan",
+            "nusrat@terralink.org",
+            "01911223344",
+            "Secret Resident",
+            "resident@secret.bd",
+            "TOP_SECRET_ROW_VALUE_999",
+        ):
             assert secret not in sent
 
 
@@ -289,7 +308,9 @@ async def test_single_repair_sends_error_category_only_and_succeeds():
                 # Attempt 1: hits forbidden schema `public.tasks`
                 return AssistantPlan(sql="SELECT id FROM public.tasks", title="Tasks", answer="Found {row_count}.")
             # Attempt 2: repaired to `assistant.tasks`
-            return AssistantPlan(sql="SELECT id FROM assistant.tasks LIMIT 10", title="Tasks", answer="Found {row_count}.")
+            return AssistantPlan(
+                sql="SELECT id FROM assistant.tasks LIMIT 10", title="Tasks", answer="Found {row_count}."
+            )
 
     async def fake_exec(_member, _sql, _params):
         return [{"id": "TL-005"}]

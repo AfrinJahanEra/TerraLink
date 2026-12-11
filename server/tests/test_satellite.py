@@ -401,8 +401,18 @@ def test_season_gap_wraps_around_year_boundary():
 
 
 def test_compare_observations_verdicts_and_warnings():
-    base_earlier = {"water_area_m2": 50000, "uncertainty_m2": 1000, "quality": "suitable", "acquired_at": "2025-02-15T04:00:00Z"}
-    base_later = {"water_area_m2": 42000, "uncertainty_m2": 1000, "quality": "suitable", "acquired_at": "2026-02-16T04:00:00Z"}
+    base_earlier = {
+        "water_area_m2": 50000,
+        "uncertainty_m2": 1000,
+        "quality": "suitable",
+        "acquired_at": "2025-02-15T04:00:00Z",
+    }
+    base_later = {
+        "water_area_m2": 42000,
+        "uncertainty_m2": 1000,
+        "quality": "suitable",
+        "acquired_at": "2026-02-16T04:00:00Z",
+    }
 
     # Reliable decrease
     dec = compare_observations(base_earlier, base_later, area_ha=6.0)
@@ -613,7 +623,9 @@ def _member(role: str) -> Member:
     )
 
 
-def _obs(site_id: str = "gulshan-lake", *, area: float = 40000.0, acquired: str = "2026-02-15T04:00:00+00:00") -> ObservationOut:
+def _obs(
+    site_id: str = "gulshan-lake", *, area: float = 40000.0, acquired: str = "2026-02-15T04:00:00+00:00"
+) -> ObservationOut:
     return ObservationOut(
         id=uuid4(),
         site_id=site_id,
@@ -661,7 +673,9 @@ async def test_request_observation_returns_cached_or_enqueues_job():
 
     with (
         patch("app.services.satellite.SitesRepository.get", new=AsyncMock(return_value=site)),
-        patch("app.services.satellite.SatelliteRepository.find_observation_near", new=AsyncMock(return_value=cached_obs)),
+        patch(
+            "app.services.satellite.SatelliteRepository.find_observation_near", new=AsyncMock(return_value=cached_obs)
+        ),
     ):
         out = await svc.request_observation(manager, ObservationRequestIn(site_id=site.id, date=date(2026, 2, 15)))
         assert out.status == "cached"
@@ -669,7 +683,9 @@ async def test_request_observation_returns_cached_or_enqueues_job():
 
     with (
         patch("app.services.satellite.SitesRepository.get", new=AsyncMock(return_value=site)),
-        patch("app.services.satellite.SatelliteRepository.find_observation_near", new=AsyncMock(return_value=cached_obs)),
+        patch(
+            "app.services.satellite.SatelliteRepository.find_observation_near", new=AsyncMock(return_value=cached_obs)
+        ),
         patch("app.services.satellite.JobsRepository.enqueue", new=AsyncMock(return_value=42)) as enqueue,
     ):
         out = await svc.request_observation(
@@ -725,7 +741,10 @@ async def test_observe_site_stores_images_and_cleans_up_on_db_error(tmp_path: Pa
     with (
         patch("app.services.satellite.SatelliteRepository.find_cached_observation", new=AsyncMock(return_value=None)),
         patch("app.services.satellite.MediaRepository.insert", new=AsyncMock(return_value=None)),
-        patch("app.services.satellite.SatelliteRepository.upsert_scene", new=AsyncMock(side_effect=RuntimeError("db down"))),
+        patch(
+            "app.services.satellite.SatelliteRepository.upsert_scene",
+            new=AsyncMock(side_effect=RuntimeError("db down")),
+        ),
     ):
         with pytest.raises(RuntimeError, match="db down"):
             await svc.observe_site(site, "2026-02-15", 15)
@@ -746,7 +765,9 @@ async def test_save_comparison_validates_inputs():
 
     # Same observation ID
     with pytest.raises(Invalid) as exc:
-        await svc.save_comparison(manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=obs_a.id))
+        await svc.save_comparison(
+            manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=obs_a.id)
+        )
     assert exc.value.code == "same_observation"
 
     # Site mismatch
@@ -755,7 +776,9 @@ async def test_save_comparison_validates_inputs():
         patch("app.services.satellite.SatelliteRepository.get_observation", new=AsyncMock(side_effect=[obs_a, obs_b])),
     ):
         with pytest.raises(Invalid) as exc:
-            await svc.save_comparison(manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=obs_b.id))
+            await svc.save_comparison(
+                manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=obs_b.id)
+            )
         assert exc.value.code == "site_mismatch"
 
     # Missing observation -> 404
@@ -764,7 +787,9 @@ async def test_save_comparison_validates_inputs():
         patch("app.services.satellite.SatelliteRepository.get_observation", new=AsyncMock(side_effect=[obs_a, None])),
     ):
         with pytest.raises(NotFound):
-            await svc.save_comparison(manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=uuid4()))
+            await svc.save_comparison(
+                manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=uuid4())
+            )
 
 
 @pytest.mark.asyncio
@@ -798,7 +823,9 @@ async def test_monthly_monitoring_skips_small_sites_and_handles_leap_day():
         obs = obs_late if target_date.startswith("2026") else obs_early
         return {"status": "done", "observation_id": str(obs.id)}
 
-    job = Job(id=1, type="monthly_monitoring", payload={"as_of": "2026-02-15", "window_days": 15}, attempts=1, max_attempts=3)
+    job = Job(
+        id=1, type="monthly_monitoring", payload={"as_of": "2026-02-15", "window_days": 15}, attempts=1, max_attempts=3
+    )
     with (
         patch("app.services.satellite.SitesRepository.all", new=AsyncMock(return_value=[small_site, big_site])),
         patch.object(svc, "observe_site", new=AsyncMock(side_effect=fake_observe)),
@@ -844,12 +871,30 @@ async def test_satellite_routes_enforce_permissions():
         # Coordinator -> 403 on measurement.run / measurement.save / sites.view
         with patch("app.api.deps.TeamRepository.by_auth_user_id", new=AsyncMock(return_value=coordinator)):
             headers = {"Authorization": f"Bearer {coordinator.auth_user_id}"}
-            assert (await client.post("/api/v1/satellite/observations", headers=headers, json={"site_id": "gulshan-lake", "date": "2026-02-15"})).status_code == 403
+            assert (
+                await client.post(
+                    "/api/v1/satellite/observations",
+                    headers=headers,
+                    json={"site_id": "gulshan-lake", "date": "2026-02-15"},
+                )
+            ).status_code == 403
             assert (await client.get("/api/v1/satellite/jobs/1", headers=headers)).status_code == 403
-            assert (await client.post("/api/v1/satellite/comparisons", headers=headers, json={"site_id": "gulshan-lake", "earlier_obs_id": str(uuid4()), "later_obs_id": str(uuid4())})).status_code == 403
+            assert (
+                await client.post(
+                    "/api/v1/satellite/comparisons",
+                    headers=headers,
+                    json={"site_id": "gulshan-lake", "earlier_obs_id": str(uuid4()), "later_obs_id": str(uuid4())},
+                )
+            ).status_code == 403
             assert (await client.get("/api/v1/sites/gulshan-lake/comparisons", headers=headers)).status_code == 403
 
         # Admin -> 403 on programme satellite endpoints
         with patch("app.api.deps.TeamRepository.by_auth_user_id", new=AsyncMock(return_value=admin)):
             headers = {"Authorization": f"Bearer {admin.auth_user_id}"}
-            assert (await client.post("/api/v1/satellite/observations", headers=headers, json={"site_id": "gulshan-lake", "date": "2026-02-15"})).status_code == 403
+            assert (
+                await client.post(
+                    "/api/v1/satellite/observations",
+                    headers=headers,
+                    json={"site_id": "gulshan-lake", "date": "2026-02-15"},
+                )
+            ).status_code == 403

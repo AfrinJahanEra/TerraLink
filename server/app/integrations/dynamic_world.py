@@ -46,6 +46,7 @@ def to_geojson_rings(
     holes: list[list[list[float]]] | None = None,
 ) -> list[list[list[float]]]:
     """Convert [lat, lon] site rings to closed GeoJSON [lon, lat] rings for Earth Engine."""
+
     def close_ring(ring: list[list[float]]) -> list[list[float]]:
         coords = [[float(lon), float(lat)] for lat, lon in ring]
         if coords and coords[0] != coords[-1]:

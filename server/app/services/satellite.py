@@ -358,9 +358,7 @@ class SatelliteService:
                 await sites_repo.attach_media(rgb_id, "satellite_observations", str(obs.id))
                 await sites_repo.attach_media(mask_id, "satellite_observations", str(obs.id))
                 if method == METHOD_SINGLE and site.area_ha >= MIN_RELIABLE_AREA_HA:
-                    await JobsRepository(connection).enqueue(
-                        "satellite_waste_scan", {"observation_id": str(obs.id)}
-                    )
+                    await JobsRepository(connection).enqueue("satellite_waste_scan", {"observation_id": str(obs.id)})
                 return obs
         except Exception:
             if written and self.storage is not None:
