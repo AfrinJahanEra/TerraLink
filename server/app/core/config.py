@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     model_hf_repo: str = ""
     hf_token: str = ""
     sat_waste_model: Literal["segformer_b0", "unet_r34"] = "segformer_b0"
+    sat_waste_min_pixels: int = 3
+    sat_waste_oil_threshold: float = 0.8
     # Where uploaded photos are kept: a folder on this machine (a Docker volume in docker-compose.yml), with the bucket
     # name as its first folder. A Supabase Storage backend can replace it behind app/integrations/storage.py.
     storage_dir: Path = SERVER_DIR / "storage"
@@ -67,6 +69,10 @@ class Settings(BaseSettings):
     @property
     def waste_model_path(self) -> Path:
         return self.model_dir / "waste-detection" / "rfdetr_nano" / "model.onnx"
+
+    @property
+    def sat_waste_model_path(self) -> Path:
+        return self.model_dir / "satellite-waste" / self.sat_waste_model / f"{self.sat_waste_model}.onnx"
 
     @property
     def cors_origin_list(self) -> list[str]:
