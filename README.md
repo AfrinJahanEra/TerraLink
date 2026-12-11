@@ -340,16 +340,17 @@ TerraLink is open about what is real and what is illustrative.
 | Water-body outlines (OpenStreetMap way and relation geometry) | Real, community-mapped and unverified |
 | Mapped area (calculated from the outline) | Real calculation |
 | Dated Sentinel-2 L2A scenes, read from the public archive in the browser | Real imagery |
-| Water area measured by NDWI in a satellite comparison | Real measurement, an estimate with stated uncertainty |
-| Photo evidence and community reports you submit | Real, stored in this browser and, when the local data server runs, also on it |
+| Water area measured by NDWI in a satellite comparison | Real measurement (browser or FastAPI worker via Earth Search STAC + optional Google Dynamic World), with stated uncertainty |
+| Satellite waste segmentation (debris, water hyacinth, oil) | Real ONNX model (SegFormer-B0 / U-Net R34) in the FastAPI worker when weights are installed in `server/models/` |
+| Photo evidence and community reports you submit | Real, stored in Postgres + Storage when the FastAPI backend runs (or browser/Node local storage in demo mode) |
 | Email delivery (SMTP, or EmailJS as a fallback) | Real, when configured |
 | Google Calendar events and Google Meet links | Real, when configured |
 | Water-area change | Real only where a comparison has been run and saved |
-| Site classifications (for example "No change") | Sample data |
+| Site classifications (for example "No change") | Sample data (until comparisons or manager decisions are recorded) |
 | Three seeded community reports | Sample data, without photos |
-| Team members, tasks, budgets and expenses | Sample data |
-| TerraLink Copilot | Real answers from workspace records, produced by a rule-based engine in the browser; no language model |
-| Waste check on report photos (section 8.1) | Prototype: a colour and texture heuristic with file-name shortcuts for demos, not a trained model |
+| Team members, tasks, budgets and expenses | Sample data (seeded for local demos; real Postgres persistence when running the FastAPI backend) |
+| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set; rule-based browser engine as offline fallback |
+| Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; heuristic fallback in browser-only demo mode |
 | Before and after cleanup check (section 8.2) | Real pre-trained model (CLIP ViT-B/32) run in the browser, used zero-shot and not trained on TerraLink data |
 | Sharpened satellite images (section 9.2) | Real image processing for display only; adds no detail |
 | Aerial photos (Esri World Imagery) | Real imagery; the mosaic date can be older than the Sentinel-2 scene |

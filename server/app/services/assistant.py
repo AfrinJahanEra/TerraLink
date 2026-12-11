@@ -1,0 +1,263 @@
+"""AI Assistant orchestration: PII redaction, Gemini planning, SQL guard, isolated DB execution & formatting (§4d)."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections import deque
+from collections.abc import Awaitable, Callable
+from typing import Any
+from uuid import UUID
+
+import asyncpg
+
+from app.core.config import Settings
+from app.core.errors import AppError, NotFound
+from app.integrations.gemini import AssistantPlan, AssistantPlanner, GeminiAssistantClient
+from app.repositories.assistant import AssistantRepository, execute_as_assistant
+from app.schemas.assistant import AskIn, AskOut, ConversationOut, TableData
+from app.schemas.team import Member
+from app.services.assistant_format import build_formatted_answer
+from app.services.assistant_guard import SqlGuardError, validate_and_rewrite_sql
+from app.services.assistant_privacy import redact_question
+
+log = logging.getLogger("terralink.assistant")
+
+RATE_LIMIT_MAX = 20
+RATE_LIMIT_WINDOW_SECONDS = 60.0
+
+QueryExecutor = Callable[[Member, str, dict[str, str]], Awaitable[list[dict[str, Any]]]]
+
+
+class RateLimited(AppError):
+    status_code = 429
+    code = "rate_limited"
+
+
+class _MemberRateLimiter:
+    """In-memory per-member sliding-window rate limiter to protect the shared free Gemini quota."""
+
+    def __init__(self, max_requests: int = RATE_LIMIT_MAX, window_seconds: float = RATE_LIMIT_WINDOW_SECONDS):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._buckets: dict[UUID, deque[float]] = {}
+
+    def check(self, member_id: UUID, now: float | None = None) -> None:
+        ts = time.monotonic() if now is None else now
+        bucket = self._buckets.setdefault(member_id, deque())
+        cutoff = ts - self.window_seconds
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= self.max_requests:
+            raise RateLimited("Too many questions in a minute. Wait a moment and try again.")
+        bucket.append(ts)
+
+
+_DEFAULT_LIMITER = _MemberRateLimiter()
+
+ACCESS_BY_ROLE = {
+    "admin": "members",
+    "manager": "confidential",
+    "coordinator": "personal",
+}
+
+
+class AssistantService:
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        settings: Settings,
+        *,
+        planner: AssistantPlanner | None = None,
+        executor: QueryExecutor | None = None,
+        rate_limiter: _MemberRateLimiter | None = None,
+    ):
+        self.pool = pool
+        self.settings = settings
+        self.planner = planner if planner is not None else GeminiAssistantClient.from_settings(settings)
+        self._executor = executor
+        self._limiter = rate_limiter or _DEFAULT_LIMITER
+
+    async def _run_query(self, member: Member, sql: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        if self._executor is not None:
+            return await self._executor(member, sql, params)
+        return await execute_as_assistant(
+            self.pool,
+            owner_url=self.settings.database_url,
+            assistant_password=self.settings.assistant_db_password,
+            member=member,
+            sql=sql,
+            params=params,
+        )
+
+    def _fallback_response(self, reason: str) -> AskOut:
+        return AskOut(
+            title="Using local assistant",
+            lines=[reason],
+            display="refusal",
+            access="public",
+            fallback=True,
+            processed_by_google=False,
+        )
+
+    async def get_conversation(self, member: Member, conversation_id: UUID) -> ConversationOut:
+        conv = await AssistantRepository(self.pool).get_conversation(conversation_id, member.id)
+        if conv is None:
+            raise NotFound("No such conversation.")
+        return conv
+
+    async def ask(self, member: Member, data: AskIn) -> AskOut:
+        self._limiter.check(member.id)
+
+        if self.planner is None or (self._executor is None and not (self.settings.assistant_db_password or "").strip()):
+            return self._fallback_response("The cloud assistant is not configured on this server.")
+
+        repo = AssistantRepository(self.pool)
+        conv_id = data.conversation_id
+        if conv_id is not None:
+            existing = await repo.get_conversation(conv_id, member.id)
+            if existing is None:
+                raise NotFound("No such conversation.")
+            history = await repo.history_questions_and_sql(conv_id)
+        else:
+            conv_id = await repo.create_conversation(member.id, data.question.strip()[:80])
+            history = []
+
+        known_people = await repo.known_pii()
+        redacted = redact_question(data.question.strip(), known_people)
+        param_names = list(redacted.params.keys())
+
+        # Also redact earlier history questions just in case a name was added later.
+        safe_history = [
+            {"question": redact_question(h["question"], known_people).text, "sql": h.get("sql", "")} for h in history
+        ]
+
+        plan = await self._plan_safely(
+            role=member.app_role or "coordinator",
+            redacted_question=redacted.text,
+            param_names=param_names,
+            history=safe_history,
+        )
+        if plan is None:
+            return self._fallback_response("The AI service is temporarily unavailable.")
+
+        if plan.refusal.strip() or not plan.sql.strip():
+            refusal_text = plan.refusal.strip() or "I cannot answer that from your TerraLink access."
+            await repo.add_message(conv_id, role="user", content=redacted.text)
+            await repo.add_message(conv_id, role="assistant", content=refusal_text, sql=None, row_count=0)
+            return AskOut(
+                conversation_id=conv_id,
+                title=plan.title or "Not available",
+                lines=[refusal_text],
+                access="denied",
+                display="refusal",
+                row_count=0,
+                processed_by_google=True,
+            )
+
+        rows, executed_sql = await self._execute_with_single_repair(
+            member=member,
+            plan=plan,
+            redacted_question=redacted.text,
+            params=redacted.params,
+            history=safe_history,
+        )
+        if rows is None or executed_sql is None:
+            return self._fallback_response("Could not build a valid query for that question.")
+
+        formatted = build_formatted_answer(
+            title=plan.title or "Answer",
+            answer_template=plan.answer,
+            empty_answer=plan.empty_answer,
+            display=plan.display,
+            columns=plan.columns,
+            rows=rows,
+        )
+        await repo.add_message(conv_id, role="user", content=redacted.text)
+        await repo.add_message(
+            conv_id,
+            role="assistant",
+            content=formatted["lines"][0] if formatted["lines"] else formatted["title"],
+            sql=executed_sql,
+            row_count=len(rows),
+        )
+        return AskOut(
+            conversation_id=conv_id,
+            title=formatted["title"],
+            lines=formatted["lines"],
+            bullets=formatted["bullets"],
+            table=TableData(**formatted["table"]) if formatted["table"] else None,
+            sources=formatted["sources"],
+            access=ACCESS_BY_ROLE.get(member.app_role or "", "public"),
+            display=formatted["display"],
+            row_count=len(rows),
+            processed_by_google=True,
+        )
+
+    async def _plan_safely(
+        self,
+        *,
+        role: str,
+        redacted_question: str,
+        param_names: list[str],
+        history: list[dict[str, str]],
+        repair_error_type: str | None = None,
+        previous_sql: str | None = None,
+    ) -> AssistantPlan | None:
+        assert self.planner is not None
+        try:
+            return await asyncio.to_thread(
+                self.planner.plan,
+                role=role,
+                redacted_question=redacted_question,
+                param_names=param_names,
+                history=history,
+                repair_error_type=repair_error_type,
+                previous_sql=previous_sql,
+            )
+        except Exception as exc:
+            log.warning("Gemini assistant call failed (%s): %s", type(exc).__name__, exc)
+            return None
+
+    async def _execute_with_single_repair(
+        self,
+        *,
+        member: Member,
+        plan: AssistantPlan,
+        redacted_question: str,
+        params: dict[str, str],
+        history: list[dict[str, str]],
+    ) -> tuple[list[dict[str, Any]] | None, str | None]:
+        role = member.app_role or "coordinator"
+        current_sql = plan.sql
+
+        for attempt in range(2):
+            try:
+                safe_sql = validate_and_rewrite_sql(current_sql, role)
+                rows = await self._run_query(member, safe_sql, params)
+                return rows, safe_sql
+            except SqlGuardError as exc:
+                error_category = exc.category
+                log.warning("Assistant SQL guard rejected attempt %s (%s)", attempt + 1, error_category)
+            except Exception as exc:
+                # Never send raw Postgres messages to Gemini: they can quote stored values (§4d).
+                error_category = type(exc).__name__
+                log.warning("Assistant SQL execution failed on attempt %s (%s): %s", attempt + 1, error_category, exc)
+
+            if attempt == 1:
+                return None, None
+
+            repaired = await self._plan_safely(
+                role=role,
+                redacted_question=redacted_question,
+                param_names=list(params.keys()),
+                history=history,
+                repair_error_type=error_category,
+                previous_sql=current_sql,
+            )
+            if repaired is None or not repaired.sql.strip() or repaired.refusal.strip():
+                return None, None
+            current_sql = repaired.sql
+
+        return None, None

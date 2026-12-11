@@ -11,6 +11,7 @@ import asyncpg
 from app.core.clock import today_in_dhaka
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.core.permissions import can
+from app.repositories.satellite_waste import SatelliteWasteRepository
 from app.repositories.tasks import TasksRepository
 from app.repositories.team import TeamRepository
 from app.schemas.tasks import (
@@ -98,9 +99,16 @@ class TasksService:
             raise NotFound("No such water body.")
         await self._require_eligible(connection, data.assignee_id)
 
-        origin = data.origin or ("report" if data.report_id else "manual")
+        origin = data.origin or (
+            "report" if data.report_id else ("satellite_waste" if data.satellite_detection_id else "manual")
+        )
         if (origin == "report") != bool(data.report_id):
             raise Invalid("A task from a report names the report, and only then.", code="origin_mismatch")
+        if (origin == "satellite_waste") != bool(data.satellite_detection_id):
+            raise Invalid(
+                "A task from a satellite finding names the finding, and only then.",
+                code="origin_mismatch",
+            )
         if data.report_id:
             report = await repo.report(data.report_id)
             if report is None:
@@ -112,12 +120,21 @@ class TasksService:
                 )
             if report["site_id"] and report["site_id"] != data.site_id:
                 raise Invalid("This report is at a different water body.", code="site_mismatch")
+        if data.satellite_detection_id:
+            finding = await SatelliteWasteRepository(connection).lock(data.satellite_detection_id)
+            if finding is None:
+                raise NotFound("No such satellite finding.")
+            if finding["status"] == "dismissed":
+                raise Conflict("Cannot create a task from a dismissed satellite finding.", code="finding_dismissed")
+            if finding["site_id"] != data.site_id:
+                raise Invalid("This satellite finding is at a different water body.", code="site_mismatch")
 
         task_id = await repo.insert(
             title=title,
             description=(data.description or "").strip() or None,
             site_id=data.site_id,
             report_id=data.report_id,
+            satellite_detection_id=data.satellite_detection_id,
             origin=origin,
             assignee_id=data.assignee_id,
             assigned_by=by.id,
@@ -127,9 +144,12 @@ class TasksService:
             notify_email=data.notify_email,
             notify_calendar=data.notify_calendar,
         )
+        if data.satellite_detection_id:
+            await SatelliteWasteRepository(connection).link_task(data.satellite_detection_id, task_id)
         source = {
             "report": f"Task created from report {data.report_id}",
             "site_review": "Task created from the water body review",
+            "satellite_waste": "Task created from a satellite waste finding",
             "manual": "Task created",
         }[origin]
         await repo.add_activity(task_id, "created", by.id, source)

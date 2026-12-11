@@ -11,10 +11,12 @@ from app.core.clock import DHAKA, today_in_dhaka
 from app.repositories.expenses import ExpensesRepository
 from app.repositories.inbox import InboxRepository
 from app.repositories.reports import ReportsRepository
+from app.repositories.satellite_waste import SatelliteWasteRepository
 from app.repositories.tasks import TasksRepository
 from app.schemas.expenses import ExpenseOut
 from app.schemas.inbox import InboxGroup, InboxItem, InboxOut
 from app.schemas.reports import StaffReportOut
+from app.schemas.satellite_waste import WasteDetectionOut
 from app.schemas.tasks import TaskOut
 from app.schemas.team import Member
 from app.services.sites import SitesService
@@ -45,6 +47,13 @@ def start_of(day: date) -> datetime:
     return datetime.combine(day, time.min, tzinfo=DHAKA).astimezone(UTC)
 
 
+WASTE_CLASS_LABELS = {
+    "debris": "Floating debris",
+    "floating_vegetation": "Floating vegetation",
+    "oil": "Possible oil sheen",
+}
+
+
 def build_groups(
     member: Member,
     today: date,
@@ -53,6 +62,7 @@ def build_groups(
     expenses: list[ExpenseOut],
     sites,
     lake_since: dict[str, datetime],
+    satellite_findings: list[WasteDetectionOut] = (),
 ) -> list[InboxGroup]:
     open_tasks = [t for t in tasks if t.status not in CLOSED]
     lake = {s.id: s.name for s in sites}
@@ -120,6 +130,14 @@ def build_groups(
                           since=lake_since.get(s.id, start_of(today)))
                 for s in sites if s.status == "needs_review"
             ]),
+            ("sat_waste", "Satellite findings to check", "/compare", [
+                InboxItem(id=f"sat_waste:{f.id}",
+                          title=WASTE_CLASS_LABELS.get(f.waste_class, f.waste_class),
+                          detail=f"{f.site_name or lake.get(f.site_id, f.site_id)} · {round(f.area_m2):,} m²",
+                          to=f"/compare?site={f.site_id}",
+                          since=f.created_at)
+                for f in satellite_findings if f.status == "new" and f.waste_class != "oil"
+            ]),
         ]  # fmt: skip
     return [InboxGroup(id=i, label=label, to=to, items=items) for i, label, to, items in groups if items]
 
@@ -142,8 +160,16 @@ class InboxService:
             else await ExpensesRepository(self.pool).all(status="pending")
         )
         sites = [] if coordinator else await SitesService(self.pool).list()
+        findings = [] if coordinator else await SatelliteWasteRepository(self.pool).list_new_for_inbox()
         groups = build_groups(
-            member, self.today or today_in_dhaka(), tasks, reports, expenses, sites, await inbox.lake_attention_since()
+            member,
+            self.today or today_in_dhaka(),
+            tasks,
+            reports,
+            expenses,
+            sites,
+            await inbox.lake_attention_since(),
+            findings,
         )
         opened = await inbox.last_opened(member.id)
         for group in groups:

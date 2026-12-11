@@ -1,7 +1,9 @@
 """The FastAPI application. Run it with: uvicorn app.main:app --reload"""
 
 import logging
+import time
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
 import asyncpg
 from fastapi import FastAPI, Request
@@ -10,6 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import ServiceUnavailable, register_error_handlers
+from app.core.hardening import IpRateLimiter, client_ip
+from app.core.logging import configure_logging
 from app.core.security import TokenVerifier
 from app.db.pool import create_pool
 from app.integrations.storage import DiskStorage
@@ -43,13 +47,42 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
             await opened.close()
 
     app = FastAPI(title="TerraLink API", version=API_VERSION, lifespan=lifespan)
+    configure_logging(json_logs=settings.is_production)
     app.state.settings = settings
     app.state.pool = pool
     app.state.storage = DiskStorage(settings.storage_dir)
     app.state.detector = None  # loaded when the server starts; tests put their own here
     app.state.verifier = TokenVerifier(settings)
     app.state.auth_admin = SupabaseAuthAdmin(settings)
+    app.state.public_limiter = IpRateLimiter()
     register_error_handlers(app)
+
+    @app.middleware("http")
+    async def request_logging_and_headers(request: Request, call_next):
+        req_id = (request.headers.get("x-request-id") or "").strip() or uuid4().hex[:16]
+        started = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - started) * 1000, 1)
+        response.headers["X-Request-ID"] = req_id
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        log.info(
+            "%s %s -> %s",
+            request.method,
+            request.url.path,
+            response.status_code,
+            extra={
+                "request_id": req_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration_ms,
+                "client_ip": client_ip(request),
+            },
+        )
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

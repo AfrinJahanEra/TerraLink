@@ -1,0 +1,154 @@
+"""Gemini text-to-SQL adapter using `google-genai` structured JSON output (BACKEND_PLAN.md §4d).
+
+Privacy contract:
+- Never receives database rows or unredacted personal names/emails/phones.
+- Receives only: the role's allowed `assistant.*` view schema, the redacted question, prior redacted
+  user questions + their SQL (never prior results), and on a single repair attempt, the error category only.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Literal, Protocol
+
+from pydantic import BaseModel, Field
+
+from app.core.config import Settings
+from app.services.assistant_guard import schema_prompt_for_role
+
+log = logging.getLogger("terralink.gemini")
+
+
+class AssistantPlan(BaseModel):
+    sql: str = Field(default="", description="A single PostgreSQL SELECT over assistant.* views, or empty if refused.")
+    title: str = Field(default="Answer", description="Short heading in the user's language.")
+    answer: str = Field(
+        default="",
+        description="Summary sentence in the user's language using {row_count} or {first.<col>} placeholders only.",
+    )
+    empty_answer: str = Field(
+        default="No matching records were found.",
+        description="Sentence in the user's language when the query returns zero rows.",
+    )
+    display: Literal["number", "list", "table"] = "table"
+    columns: list[str] = Field(
+        default_factory=list,
+        description="Human-readable column headers matching the SELECT list.",
+    )
+    refusal: str = Field(
+        default="",
+        description="Non-empty explanation if the question asks for data outside this role or outside TerraLink.",
+    )
+
+
+class AssistantPlanner(Protocol):
+    def plan(
+        self,
+        *,
+        role: str,
+        redacted_question: str,
+        param_names: list[str],
+        history: list[dict[str, str]],
+        repair_error_type: str | None = None,
+        previous_sql: str | None = None,
+    ) -> AssistantPlan: ...
+
+
+def build_system_prompt(role: str) -> str:
+    views = schema_prompt_for_role(role)
+    return (
+        "You are TerraLink's database query planner for a signed-in user.\n"
+        f"Caller role: {role}.\n"
+        "You may ONLY write a single read-only PostgreSQL SELECT over these views (all in schema `assistant`):\n"
+        f"{views}\n\n"
+        "Rules:\n"
+        "1. Answer in the same language as the user (English, Bangla, or Banglish).\n"
+        "2. If the question asks for data not in the views above (for example budgets for a coordinator, "
+        "account events for a manager, or tasks for an admin), set `sql` to empty string and explain in `refusal`.\n"
+        "3. Use placeholders like :person_1, :email_1, :phone_1 directly inside ILIKE or = comparisons when present.\n"
+        "4. Never invent numbers. Use `{row_count}` and `{first.<column_name>}` in `answer`.\n"
+        "5. Always include LIMIT 200 or smaller. Only use standard SQL aggregate/string/date functions.\n"
+    )
+
+
+def build_user_prompt(
+    *,
+    redacted_question: str,
+    param_names: list[str],
+    history: list[dict[str, str]],
+    repair_error_type: str | None = None,
+    previous_sql: str | None = None,
+) -> str:
+    parts: list[str] = []
+    if history:
+        parts.append("Earlier turns (questions and SQL only, no results):")
+        for turn in history[-5:]:
+            q = turn.get("question", "")
+            s = turn.get("sql", "")
+            parts.append(f"- Q: {q}" + (f" | SQL: {s}" if s else ""))
+    parts.append(f"Question: {redacted_question}")
+    if param_names:
+        parts.append(f"Available query parameters: {', '.join(param_names)}")
+    if repair_error_type:
+        parts.append(
+            f"Your previous SQL failed validation/execution with error category '{repair_error_type}'. "
+            f"Previous SQL: {previous_sql or ''}. Return a corrected single SELECT over the allowed views."
+        )
+    return "\n".join(parts)
+
+
+class GeminiAssistantClient:
+    """Calls Gemini via `google-genai` with structured JSON output (`AssistantPlan`)."""
+
+    def __init__(self, *, api_key: str, model: str = "gemini-3.5-flash-lite", client: Any = None):
+        self.api_key = api_key
+        self.model = model
+        self._client = client
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> GeminiAssistantClient | None:
+        key = (settings.gemini_api_key or "").strip()
+        if not key:
+            return None
+        return cls(api_key=key, model=settings.gemini_model)
+
+    def _get_client(self) -> Any:
+        if self._client is None:
+            from google import genai
+
+            self._client = genai.Client(api_key=self.api_key)
+        return self._client
+
+    def plan(
+        self,
+        *,
+        role: str,
+        redacted_question: str,
+        param_names: list[str],
+        history: list[dict[str, str]],
+        repair_error_type: str | None = None,
+        previous_sql: str | None = None,
+    ) -> AssistantPlan:
+        from google.genai import types
+
+        client = self._get_client()
+        prompt = build_user_prompt(
+            redacted_question=redacted_question,
+            param_names=param_names,
+            history=history,
+            repair_error_type=repair_error_type,
+            previous_sql=previous_sql,
+        )
+        response = client.models.generate_content(
+            model=self.model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=build_system_prompt(role),
+                response_mime_type="application/json",
+                response_schema=AssistantPlan,
+                temperature=0.0,
+            ),
+        )
+        if getattr(response, "parsed", None) is not None and isinstance(response.parsed, AssistantPlan):
+            return response.parsed
+        return AssistantPlan.model_validate_json(response.text)

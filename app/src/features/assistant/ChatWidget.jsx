@@ -41,12 +41,34 @@ function Answer({ answer, last, busy, onAsk, onOpenPhoto }) {
       <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-slate-50 px-3.5 py-2.5">
         <p className="text-[13px] font-semibold leading-5 text-slate-900">{answer.title}</p>
         {answer.lines.map((line) => <p key={line} className="mt-1 text-[13px] leading-5 text-slate-700">{line}</p>)}
-        {answer.bullets.length > 0 && (
+        {answer.bullets?.length > 0 && (
           <ul className="mt-1.5 list-disc space-y-0.5 pl-4 marker:text-slate-400">
             {answer.bullets.map((bullet) => <li key={bullet} className="text-[13px] leading-5 text-slate-700">{bullet}</li>)}
           </ul>
         )}
-        {answer.photos.length > 0 && (
+        {answer.table?.columns?.length > 0 && answer.table?.rows?.length > 0 && (
+          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="border-b border-slate-100 bg-slate-50 text-slate-500">
+                <tr>
+                  {answer.table.columns.map((col) => (
+                    <th key={col} scope="col" className="px-2 py-1.5 font-semibold">{col}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {answer.table.rows.map((row, idx) => (
+                  <tr key={idx}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="px-2 py-1.5">{cell}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {answer.photos?.length > 0 && (
           <div className="mt-2 grid grid-cols-2 gap-2">
             {answer.photos.map((photo) => <AnswerPhoto key={photo.photoId ?? photo.url} photo={photo} onOpen={onOpenPhoto} />)}
           </div>
@@ -175,7 +197,7 @@ export function ChatWidget() {
               <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} placeholder="Type your question" aria-label="Your question" className="h-9 min-w-0 flex-1 bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-400" />
               <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-700 text-white transition hover:bg-brand-800 disabled:bg-slate-200 disabled:text-slate-400"><ArrowUp size={16} /></button>
             </div>
-            <p className="mt-1.5 text-center text-[10.5px] text-slate-400">Check important figures before acting on them.</p>
+            <p className="mt-1.5 text-center text-[10.5px] text-slate-400">Questions are processed by Google. Check important figures before acting on them.</p>
           </form>
         </section>
       )}

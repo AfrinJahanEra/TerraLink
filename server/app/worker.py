@@ -11,11 +11,15 @@ from collections.abc import Awaitable, Callable
 
 from app.core.config import Settings, get_settings
 from app.db.pool import create_pool
+from app.integrations.dynamic_world import GeeDynamicWorldEstimator
 from app.integrations.email import Mailer, SmtpMailer
 from app.integrations.storage import DiskStorage
+from app.ml.satellite_waste import OnnxSatelliteWasteSegmenter
 from app.repositories.jobs import Job, JobsRepository
 from app.services.delivery import deliver, remind_due_tasks
 from app.services.media_cleanup import purge_unattached
+from app.services.satellite import SatelliteService
+from app.services.satellite_waste import SatelliteWasteService
 
 log = logging.getLogger("terralink.worker")
 
@@ -48,7 +52,32 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
     async def remind(job: Job) -> dict:
         return await remind_due_tasks(pool)
 
-    return {"purge_unattached_media": purge_unattached_media, "send_email": send_email, "remind_due_tasks": remind}
+    sat = SatelliteService(pool, storage, dw_estimator=GeeDynamicWorldEstimator.from_settings(settings))
+    sat_waste = SatelliteWasteService(
+        pool,
+        OnnxSatelliteWasteSegmenter.from_settings(settings),
+        min_pixels=settings.sat_waste_min_pixels,
+        oil_threshold=settings.sat_waste_oil_threshold,
+    )
+
+    async def satellite_observe(job: Job) -> dict:
+        return await sat.run_observation_job(job)
+
+    async def monthly_monitoring(job: Job) -> dict:
+        return await sat.run_monthly_monitoring(job)
+
+    async def satellite_waste_scan(job: Job) -> dict:
+        return await sat_waste.run_scan_job(job)
+
+    return {
+        "purge_unattached_media": purge_unattached_media,
+        "send_email": send_email,
+        "remind_due_tasks": remind,
+        "satellite_observe": satellite_observe,
+        "satellite_composite": satellite_observe,
+        "monthly_monitoring": monthly_monitoring,
+        "satellite_waste_scan": satellite_waste_scan,
+    }
 
 
 def backoff_seconds(attempts: int) -> float:

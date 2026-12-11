@@ -18,6 +18,22 @@ MAX_PIXELS = 50_000_000  # refuses "decompression bombs": small files that unpac
 MAX_EDGE = 1600
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 JPEG_QUALITY = 85
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+JPEG_MAGIC = b"\xff\xd8\xff"
+
+
+def has_valid_magic_bytes(raw: bytes) -> bool:
+    """Verify the leading file signature matches JPEG, PNG or WebP before decoding."""
+    if len(raw) < 12:
+        return False
+    if raw.startswith(JPEG_MAGIC):
+        return True
+    if raw.startswith(PNG_MAGIC):
+        return True
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return True
+    return False
+
 
 GPS_IFD = 0x8825
 
@@ -63,7 +79,7 @@ def prepare(raw: bytes) -> Prepared:
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     try:
         opened = Image.open(io.BytesIO(raw))
-        if opened.format not in ALLOWED_FORMATS:
+        if opened.format not in ALLOWED_FORMATS or not has_valid_magic_bytes(raw):
             raise Invalid("Send a JPG, PNG or WebP photo.", code="photo_type")
         if opened.width * opened.height > MAX_PIXELS:  # known from the header, before anything is decoded
             raise Invalid("That photo is too large to process. Send a smaller one.", code="photo_too_large")
