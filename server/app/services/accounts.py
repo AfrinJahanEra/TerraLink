@@ -15,6 +15,7 @@ from app.schemas.accounts import DEFAULT_TITLE, AccountOut, CreateAccountIn, Pat
 from app.schemas.team import Member
 
 DEFAULT_COORDINATOR_CAPACITY = 4
+FIELD_TITLE = "Field Coordinator"
 
 
 def initials_of(name: str) -> str:
@@ -33,6 +34,7 @@ def to_out(member: Member, open_tasks: int = 0) -> AccountOut:
         deactivated=member.deactivated,
         has_login=member.auth_user_id is not None,
         open_tasks=open_tasks,
+        manager_id=member.manager_id,
     )
 
 
@@ -67,6 +69,8 @@ class AccountsService:
                     member = await team.update_account(
                         existing.id, app_role=data.role, can_sign_in=True, auth_user_id=auth_id
                     )
+                    if data.role != "coordinator" and member.manager_id:
+                        member = await self._change_manager(team, by, member, None)
                 else:
                     member = await team.insert(
                         name=data.name.strip(),
@@ -111,6 +115,10 @@ class AccountsService:
                 await team.add_event(member.id, "deactivated", by.id)
             elif can_sign_in is not None and can_sign_in != member.can_sign_in:
                 await team.add_event(member.id, "sign_in_enabled" if can_sign_in else "sign_in_disabled", by.id)
+            if "manager_id" in patch.model_fields_set:
+                updated = await self._change_manager(team, by, updated, patch.manager_id)
+            elif updated.manager_id and patch.role not in (None, "coordinator"):
+                updated = await self._change_manager(team, by, updated, None)
 
             # Keep Supabase Auth in step: a person who cannot sign in is also banned, so no session can be refreshed.
             if member.auth_user_id and (deactivating or can_sign_in is False):
@@ -132,6 +140,14 @@ class AccountsService:
             raise Conflict("This person has no sign-in yet. Create one first.", code="no_login")
         if patch.can_sign_in is True and (member.deactivated and patch.deactivated is not False):
             raise Conflict("This person is deactivated. Reactivate them first.", code="deactivated")
+        if patch.manager_id is not None:
+            role = patch.role or member.app_role
+            if not (role == "coordinator" or (role is None and member.job_title == FIELD_TITLE)):
+                raise Conflict("Only a field coordinator reports to a manager.", code="not_a_coordinator")
+            # Locked, so the manager cannot be deactivated while we point someone at them.
+            manager = await team.by_id(patch.manager_id, lock=True)
+            if manager is None or manager.app_role != "manager" or manager.deactivated:
+                raise Conflict("Choose an active project manager.", code="not_a_manager")
         if member.app_role == "admin" and (loses_sign_in or leaves_admin) and member.can_sign_in:
             if await team.other_active_admins(member.id) == 0:
                 raise Conflict("There must always be one admin who can sign in.", code="last_admin")
@@ -144,6 +160,17 @@ class AccountsService:
                     code="has_open_tasks",
                     details={"open_tasks": open_tasks},
                 )
+
+    async def _change_manager(
+        self, team: TeamRepository, by: Member, member: Member, manager_id: UUID | None
+    ) -> Member:
+        if manager_id == member.manager_id:
+            return member
+        await team.set_manager(member.id, manager_id)
+        detail = {"from": str(member.manager_id) if member.manager_id else None,
+                  "to": str(manager_id) if manager_id else None}  # fmt: skip
+        await team.add_event(member.id, "manager_changed", by.id, detail)
+        return member.model_copy(update={"manager_id": manager_id})
 
     async def set_password(self, by: Member, member_id: UUID, password: str) -> None:
         member = await self._member_with_login(member_id)

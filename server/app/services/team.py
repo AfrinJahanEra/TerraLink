@@ -29,6 +29,7 @@ def to_roster(member: Member, open_tasks: int = 0) -> RosterMember:
         availability=member.availability,
         capacity=member.capacity,
         open_tasks=open_tasks,
+        manager_id=member.manager_id,
     )
 
 
