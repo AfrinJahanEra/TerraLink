@@ -71,11 +71,5 @@ npm install
 Then copy `.env.example` to `.env` in this folder and fill in what you need (email, Discord). Restart `npm run dev`
 in `app/` after changing it. Without `npm install` here, the app still runs, using the browser's storage only.
 
-For the FastAPI backend, once it is written:
-
-```bash
-cd server
-python -m venv .venv
-.venv\Scripts\activate          # Windows; on macOS or Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
+For the FastAPI backend with its database, sign-in and photo model, and for the backend tests, follow
+[Getting Started in the main README](../README.md#16-getting-started).
