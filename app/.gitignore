@@ -4,3 +4,6 @@ node_modules
 .vercel
 .env*
 !.env.example
+
+# Build output (`npm run build`)
+dist/

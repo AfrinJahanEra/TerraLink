@@ -112,7 +112,7 @@ The Reports tab handles a report without leaving the list. The list fills the pa
 
 | Module | Description |
 |---|---|
-| **Tasks** | One list of assigned work under capsule filters: **To review**, **Active**, **Overdue** and **Done** for the manager; **To do**, **Submitted** and **Done** for a field coordinator. The page opens on the first filter with something in it. Each row shows the task, its ID and lake, its stage when that is Blocked or In progress (with the reason when blocked), the person, the deadline ("2 days overdue" in red, "Due in 3 days") and the budget. Late work comes first, then by deadline; one search box finds a task by title, ID, lake or person, and a lake's page opens the list filtered to that lake. A task can come from a verified community report and keeps the link. Stages: Open, In progress, Blocked (reason required), Awaiting verification, Completed and Cancelled (reason required); overdue is a flag, not a stage. A task opens in a side panel with no step-by-step instructions. Under the description, a four-step bar (Open, In progress, Awaiting verification, Completed) shows at a glance where the task is, with "blocked" added to In progress when it is blocked. Below it is only what can happen next: one row of buttons (Start work, Mark as done, Report blocked or Resume work for the coordinator; Send reminder, Set up meeting and Cancel task for the manager), then the report photo beside the photos of the finished work, the review (Check photos with AI, the result, a note, Approve or Send back), the costs as one "spent of budget" line with each expense, the plan (person, deadline, budget), notes, and the history folded away. The completion review includes the AI cleanup check (section 8.2). |
+| **Tasks** | One list of assigned work under capsule filters: **To approve**, **Active**, **Overdue** and **Done** for the manager; **To do**, **Submitted** and **Done** for a field coordinator. The page opens on the first filter with something in it. Each row shows the task, its ID and lake, its stage when that is Blocked or In progress (with the reason when blocked), the person, the deadline ("2 days overdue" in red, "Due in 3 days") and the budget. Late work comes first, then by deadline; one search box finds a task by title, ID, lake or person, and a lake's page opens the list filtered to that lake. A task can come from a verified community report and keeps the link. Stages: Open, In progress, Blocked (reason required), Awaiting verification, Completed and Cancelled (reason required); overdue is a flag, not a stage. A task opens in a side panel with no step-by-step instructions. Under the description, a four-step bar (Open, In progress, Awaiting verification, Completed) shows at a glance where the task is, with "blocked" added to In progress when it is blocked. Below it is only what can happen next: one row of buttons (Start work, Mark as done, Report blocked or Resume work for the coordinator; Send reminder, Set up meeting and Cancel task for the manager), then the report photo beside the photos of the finished work, the review (Check photos with AI, the result, a note, Approve or Send back), the costs as one "spent of budget" line with each expense, the plan (person, deadline, budget), notes, and the history folded away. The completion review includes the AI cleanup check (section 8.2). |
 | **Schedule and meetings** | Month calendar and agenda views of meetings and task deadlines. Supports field visits, review meetings, report briefings, budget reviews and team syncs, with attendees, agenda, calendar sync and invitations. |
 | **Meetings** | One dialog, opened from **Meeting** on the Team page, **Set up meeting** in a task, a lake's page or a report. Tap team members to invite them (field team and office in two groups; a task's coordinator comes already picked), or type any other email. Then title, date, start, length and an optional agenda. **Create meeting** makes a Google Meet link from the manager's Google account: the meeting goes into the manager's Google Calendar and each guest's, and each guest is emailed the link. The dialog then shows the link with Copy, who was invited, and **Join now**. |
 
@@ -482,43 +482,175 @@ Imports flow one way: `app` → `features` → `store` / `shared` → `domain` /
 
 ## 16. Getting Started
 
+There are two ways to run TerraLink:
+
+| Way | What runs | What you need |
+|---|---|---|
+| **Quick demo** | The app alone, with a small Node server for shared data | Git and Node.js |
+| **Full stack** | The app, the FastAPI backend, the database, sign-in and the photo model, all on your machine | Git, Node.js, Docker, the model files |
+
+The commands are for macOS and Linux. On Windows, use WSL.
+
 ### Prerequisites
 
-- Node.js 20.19 or later (required by Vite 8)
-- npm 10 or later
+- [Git](https://git-scm.com/)
+- [Node.js](https://nodejs.org/) 22 or later (the app builds on 20.19, but its tests need a newer one)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), running. Full stack only
+- For the full stack: `make` and any Python 3, to copy the model files into place (macOS has both with the Command Line Tools)
+- Python 3.12, only to run the backend tests
 
-### Installation
+### Get the code
 
 ```bash
-git clone <repository-url>
-cd app
-npm install
-cd ../server/node
-npm install
+git clone https://github.com/AfrinJahanEra/TerraLink.git
+cd TerraLink
+(cd app && npm install)
+(cd server/node && npm install)
 ```
 
-The second install is for the local backend (shared workspace, photo uploads, email, Discord bot). Without it the app still runs, but each browser keeps its own data.
-
-### Run locally
+### Quick demo
 
 ```bash
 cd app
 npm run dev
 ```
 
-Open `http://localhost:5173` and choose a role on the sign-in screen. `npm run dev` also starts the local data server (shared workspace, photo uploads, email) and, when its Discord settings are present, the Discord bot.
+Open `http://localhost:5173` and choose a role on the sign-in screen. There are no accounts or passwords, and nothing else to set up. If you set up the full stack earlier, empty `VITE_API_URL` in `app/.env.local` to get the demo back.
 
-### Other commands
+### Full stack
 
-| Command | Purpose |
+**1. Get the model files.** They are too large for git. Ask a teammate for the `models` folder, then copy the files into place from the `server` folder (the checksums are verified):
+
+```bash
+cd server
+make models FOLDER=/path/to/models
+```
+
+If the weights have been published to the team's private Hugging Face repository, you can download them instead, with a token that can read it in `server/.env` (`HF_TOKEN=`):
+
+```bash
+pip install huggingface_hub
+python3 ../ml/fetch_models.py --from-hf <owner>/terralink-models --env-file .env
+```
+
+Without the model files everything else still works, but photos cannot be checked, so residents cannot send a report.
+
+**2. Start the database and sign-in** (Supabase, run through `npx`, so there is nothing to install). Stay in `server`. The first start downloads several Docker images, applies the database migrations and loads the five lakes and the first admin account:
+
+```bash
+npx supabase@3.6.0 start
+```
+
+**3. Create the two settings files.** Print the local keys:
+
+```bash
+npx supabase@3.6.0 status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY|JWT_SECRET)='
+```
+
+Create `server/.env`:
+
+```bash
+cp -n .env.example .env
+```
+
+In it, fill in these three lines, without quotes. The other lines can stay as they are.
+
+| In `server/.env` | Copy the value of |
 |---|---|
-| `npm run build` | Production build into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run lint` | Run ESLint across the project |
+| `SUPABASE_ANON_KEY` | `ANON_KEY` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `SERVICE_ROLE_KEY` |
+| `SUPABASE_JWT_SECRET` | `JWT_SECRET` |
 
-The application works without any environment variables. Integrations then fail safely: email and meeting actions show a clear "not set up" message, and a Failed entry is recorded in the history, instead of sending. Download PDF works without any setup, and so do the AI photo checks; the first cleanup check downloads the vision model (about 89 MB) once. Creating a Google Meet needs a Google client ID (section 17).
+Then create `app/.env.local` with these three lines, using the same `ANON_KEY`:
+
+```bash
+VITE_API_URL=http://127.0.0.1:8000/api/v1
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_ANON_KEY=<ANON_KEY>
+```
+
+Only the anon key goes in the app. The service role key and the JWT secret must never be in a `VITE_` variable.
+
+**4. Start the backend** (the API and its background worker) from `server`, and leave it running:
+
+```bash
+docker compose up --build
+```
+
+**5. Start the app** in a second terminal, from the project folder:
+
+```bash
+cd app
+npm run dev
+```
+
+Open `http://localhost:5173` (use `localhost`, not `127.0.0.1`: the API accepts only that address by default).
+
+**6. Sign in.** The local database comes with one admin account. Its email and password are under [The seeded demo admin](server/docs/PHASE_1.md#the-seeded-demo-admin). As the admin, open **Team**, choose **Add member**, and create a project manager and a field coordinator. **Temporary password** is the quickest way to give them sign-in. With **Invite link by email**, the message does not leave your machine: read it at `http://127.0.0.1:54324`. Use a private window to be signed in as two people at once.
+
+| Address | What is there |
+|---|---|
+| `http://localhost:5173` | The app |
+| `http://127.0.0.1:8000/docs` | The API and its documentation |
+| `http://127.0.0.1:54323` | Supabase Studio: browse the database |
+| `http://127.0.0.1:54324` | The local inbox for invitation and password emails |
+
+**7. Stop it.** Press Ctrl+C in both terminals, then run this from `server`. Your data is kept for next time.
+
+```bash
+npx supabase@3.6.0 stop
+```
+
+Stop it when you are not using it: Supabase listens on your network with keys that are the same on every machine.
+
+### After pulling new changes
+
+Run `npm install` again in `app` and `server/node`. Then, from `server`, restart Supabase so it picks up configuration changes, apply new database migrations, and rebuild the backend:
+
+```bash
+npx supabase@3.6.0 stop
+npx supabase@3.6.0 start
+npx supabase@3.6.0 migration up
+docker compose up --build
+```
+
+To throw your local data away and start again from the seed, run `npx supabase@3.6.0 db reset`.
+
+### Run the tests
+
+| What | From | Command |
+|---|---|---|
+| App tests | `app` | `npm test` |
+| App lint and production build | `app` | `npx eslint src` and `npm run build` |
+| Node backend tests | `server/node` | `npm test` |
+| Backend tests that need no database | `server` | `make test` |
+| Database tests (needs Docker) | `server` | `make test-db` |
+| Database migrations (needs Docker) | `server` | `make check-migrations` |
+| Backend image, API and worker (needs Docker) | `server` | `make smoke` |
+
+The `make` commands for the backend need a Python 3.12 environment, created once in `server`:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+```
+
+Activate it again (`source .venv/bin/activate`) in each new terminal. The Docker tests use their own throwaway database, so they do not touch your data.
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| "Sign-in failed. Try again in a moment." | Restart Supabase (`stop`, then `start`) so it reads the current configuration |
+| The app still asks you to choose a role | `app/.env.local` is missing `VITE_API_URL`, or `npm run dev` was not restarted after you added it |
+| Photos say the photo check is not set up | Do step 1, then run `docker compose restart api` from `server` |
+| `port is already allocated` | Another Supabase project or an earlier run is still using the port. Stop it first |
+| `brew install supabase` says the Command Line Tools are outdated | You do not need it: use `npx supabase@3.6.0` as above |
 
 ## 17. Environment Configuration
+
+This section covers the optional integrations (email, Calendar and Meet, Discord). The settings the full stack needs are in section 16.
 
 Settings live in two files, both ignored by git and never uploaded to Vercel. Copy the example next to each and fill in what you need:
 
