@@ -64,7 +64,7 @@ async def test_me_for_an_admin_lists_only_account_and_team_permissions(make_clie
     account = uuid4()
     client = await make_client(team_row(account, app_role="admin", name="TerraLink Admin", initials="TA"))
     body = (await client.get("/api/v1/me", headers={"Authorization": f"Bearer {hs256(account)}"})).json()
-    assert body["permissions"] == ["accounts.manage", "team.manage", "team.view"]
+    assert body["permissions"] == ["accounts.manage", "assistant.use", "team.manage", "team.view"]
 
 
 async def test_a_valid_sign_in_that_is_not_on_the_team_is_403(make_client):

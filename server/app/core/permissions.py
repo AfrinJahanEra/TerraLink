@@ -31,7 +31,7 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "budget.view": [MANAGER],
         "team.view": [ADMIN, MANAGER],  # the admin keeps the team list, never the programme
         "reports.view": [MANAGER],
-        "assistant.use": [MANAGER, COORDINATOR],
+        "assistant.use": [ADMIN, MANAGER, COORDINATOR],  # the admin asks about members only
         # Actions
         "tasks.create": [MANAGER],
         "tasks.assign": [MANAGER],

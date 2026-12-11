@@ -63,6 +63,7 @@ const FOLLOW_UP_WORDS = [' and ', ' also ', ' there ', 'this lake', 'that lake',
 
 export const ACCESS = {
   confidential: { label: 'Confidential · manager only' },
+  members: { label: 'Team records · admin' },
   personal: { label: 'Your own data' },
   public: { label: 'Public lake information' },
   denied: { label: 'Not permitted' },
