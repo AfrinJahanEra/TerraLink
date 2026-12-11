@@ -22,7 +22,7 @@ const isAwaiting = (task) => task.status === 'awaiting_verification'
 // The filters at the top, in the order the work needs each person. The manager signs work off; the coordinator does it.
 const TABS = {
   manager: [
-    { id: 'review', label: 'To review', match: isAwaiting, empty: 'Nothing to review right now.' },
+    { id: 'review', label: 'To approve', match: isAwaiting, empty: 'Nothing to approve right now.' },
     { id: 'active', label: 'Active', match: isActive, empty: 'No open tasks.' },
     { id: 'overdue', label: 'Overdue', match: isTaskOverdue, empty: 'Nothing is overdue.' },
     { id: 'done', label: 'Done', match: isTaskClosed, empty: 'No finished tasks yet.' },
