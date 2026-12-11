@@ -8,6 +8,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# rasterio's wheel carries its own GDAL but uses the system's libexpat, which the slim image leaves out. Without it the
+# API stops at start-up, because the satellite routes import rasterio.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libexpat1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Packages first, so a code change does not reinstall them.
 COPY requirements.txt .
 RUN pip install -r requirements.txt
