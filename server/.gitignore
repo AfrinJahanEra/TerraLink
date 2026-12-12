@@ -25,3 +25,6 @@ storage/
 # Written by the Supabase CLI while the local stack runs
 supabase/.branches/
 supabase/.temp/
+
+# Water atlas pipeline cache (scripts/atlas): measured months and Earth Engine results, re-used by the next run
+.cache/
