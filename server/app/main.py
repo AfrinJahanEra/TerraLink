@@ -16,6 +16,7 @@ from app.core.hardening import IpRateLimiter, client_ip
 from app.core.logging import configure_logging
 from app.core.security import TokenVerifier
 from app.db.pool import create_pool
+from app.integrations.openrouter_vision import OpenRouterWasteVerifier
 from app.integrations.storage import DiskStorage
 from app.integrations.supabase_auth import SupabaseAuthAdmin
 from app.ml.waste_detector import DetectorUnavailable, WasteDetector
@@ -40,7 +41,11 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
             except DetectorUnavailable as error:
                 # The rest of the API works; residents are told the photo check is not set up (run `make models`).
                 log.warning("%s", error.message)
+        if app.state.vision_verifier is not None:
+            log.info("OpenRouter vision fallback enabled (%s)", ", ".join(app.state.vision_verifier.models))
         yield
+        if app.state.vision_verifier is not None:
+            await app.state.vision_verifier.close()
         await app.state.verifier.close()
         await app.state.auth_admin.close()
         if opened:
@@ -52,6 +57,7 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
     app.state.pool = pool
     app.state.storage = DiskStorage(settings.storage_dir)
     app.state.detector = None  # loaded when the server starts; tests put their own here
+    app.state.vision_verifier = OpenRouterWasteVerifier.from_settings(settings)
     app.state.verifier = TokenVerifier(settings)
     app.state.auth_admin = SupabaseAuthAdmin(settings)
     app.state.public_limiter = IpRateLimiter()
