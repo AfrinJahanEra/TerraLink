@@ -162,7 +162,7 @@ function ResultView({ item, result, failed, last, onNext, onRemove }) {
               <span className="text-lg font-bold text-slate-900">{Math.round(result.confidence * 100)}%</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Stat label="Areas" value={result.detections.length} />
+              <Stat label="Areas" value={result.detections.length > 0 ? result.detections.length : 'Scene'} />
               <Stat label="Coverage" value={`${result.coverage}%`} />
               <Stat label="Severity" value={SEVERITY[result.severity].label} />
             </div>
@@ -171,7 +171,7 @@ function ResultView({ item, result, failed, last, onNext, onRemove }) {
               <p className="mt-1 text-xs leading-5 text-slate-700">{result.summary}</p>
             </div>
             <p className="rounded-lg bg-green-50 px-3 py-2 text-[11px] font-medium leading-4 text-green-800">{result.recommendation}</p>
-            <p className="flex items-start gap-2 text-[11px] leading-4 text-slate-500"><FileText size={14} className="mt-px shrink-0" />{apiMode ? 'A PDF report with the marked photo is available once you submit.' : 'A PDF report with the marked photo is attached when you submit.'}</p>
+            <p className="flex items-start gap-2 text-[11px] leading-4 text-slate-500"><FileText size={14} className="mt-px shrink-0" />{apiMode ? `A PDF report with the ${result.detections.length > 0 ? 'marked' : 'verified'} photo is available once you submit.` : 'A PDF report with the marked photo is attached when you submit.'}</p>
           </>
         ) : (
           <>

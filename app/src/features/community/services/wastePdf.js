@@ -86,7 +86,7 @@ export async function createWastePdf(report, siteName) {
   const figures = [
     ['Result', analysis.hasWaste ? 'Waste detected' : 'No waste'],
     ['Severity', analysis.severity ? SEVERITY[analysis.severity].label : '-'],
-    ['Waste areas', String(analysis.regions)],
+    ['Waste areas', analysis.regions > 0 ? String(analysis.regions) : (analysis.hasWaste ? 'Scene' : '0')],
     ['Top confidence', `${Math.round(analysis.confidence * 100)}%`],
   ]
   const cell = contentWidth / 4
@@ -136,11 +136,19 @@ export async function createWastePdf(report, siteName) {
       y += 24
       return
     }
-    table({
-      head: [['#', 'Detected', 'Confidence', 'Position in photo']],
-      body: photo.detections.map((item, n) => [String(n + 1), item.label, `${Math.round(item.confidence * 100)}%`, describePosition(item.box)]),
-      columnStyles: { 0: { cellWidth: 26 }, 2: { halign: 'right' } },
-    })
+    if (photo.detections.length > 0) {
+      table({
+        head: [['#', 'Detected', 'Confidence', 'Position in photo']],
+        body: photo.detections.map((item, n) => [String(n + 1), item.label, `${Math.round(item.confidence * 100)}%`, describePosition(item.box)]),
+        columnStyles: { 0: { cellWidth: 26 }, 2: { halign: 'right' } },
+      })
+    } else {
+      table({
+        head: [['Check', 'Detected types', 'Confidence', 'Summary']],
+        body: [['AI vision', photo.types.join(', ') || 'Mixed solid waste', `${Math.round(photo.confidence * 100)}%`, photo.summary]],
+        columnStyles: { 0: { cellWidth: 64 }, 2: { halign: 'right', cellWidth: 64 } },
+      })
+    }
   })
 
   if (analysis.recommendation) {

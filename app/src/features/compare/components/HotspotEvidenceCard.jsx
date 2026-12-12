@@ -53,7 +53,8 @@ export function HotspotEvidenceCard({ site, report, later, pdf, onDownloadPdf, o
   const satelliteUrl = useEnhancedImage(satellite.url, true)
   const aerial = useAerialSnapshot(report.latitude, report.longitude, AERIAL)
   const marked = analysis.photos.find((photo) => photo.annotatedPhotoId)
-  const ground = usePhoto(marked?.annotatedPhotoId)
+    ?? analysis.photos.find((photo) => photo.hasWaste && photo.photoId)
+  const ground = usePhoto(marked?.annotatedPhotoId ?? marked?.photoId)
   const at = imageFraction(site, report.latitude, report.longitude) ?? { x: 0.5, y: 0.5 }
 
   // Centre the satellite crop on the point; near an edge the crop stops at the edge and the marker moves instead.
@@ -105,16 +106,18 @@ export function HotspotEvidenceCard({ site, report, later, pdf, onDownloadPdf, o
           </Step>
           <Arrow />
           <Step number="3" title="What" icon={Camera} accent="bg-green-600" delay={440} source={`Ground photo + AI · ${formatShortDate(report.observedAt)}`}
-            caption={`The AI found ${analysis.regions} waste ${analysis.regions === 1 ? 'area' : 'areas'} in the photo taken at that spot, mainly ${analysis.types.join(', ').toLowerCase()}.`}>
-            {ground.url ? <img src={ground.url} alt={`AI-marked waste photo from ${report.id}`} className="size-full object-contain" /> : <Missing state={ground.state} />}
-            <span className="absolute left-2 top-2 rounded-md bg-green-600 px-2 py-0.5 text-[10px] font-bold text-white">AI-marked waste</span>
+            caption={analysis.regions > 0
+              ? `The AI found ${analysis.regions} waste ${analysis.regions === 1 ? 'area' : 'areas'} in the photo taken at that spot, mainly ${analysis.types.join(', ').toLowerCase()}.`
+              : `AI vision verified waste in the photo taken at that spot, mainly ${analysis.types.join(', ').toLowerCase()}.`}>
+            {ground.url ? <img src={ground.url} alt={`${marked?.annotatedPhotoId ? 'AI-marked' : 'AI-verified'} waste photo from ${report.id}`} className="size-full object-contain" /> : <Missing state={ground.state} />}
+            <span className="absolute left-2 top-2 rounded-md bg-green-600 px-2 py-0.5 text-[10px] font-bold text-white">{marked?.annotatedPhotoId ? 'AI-marked waste' : 'AI-verified waste'}</span>
           </Step>
         </div>
 
         <div className="grid gap-4 border-t border-slate-100 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat label="Confidence" value={`${Math.round(analysis.confidence * 100)}%`} />
-            <Stat label="Waste areas" value={analysis.regions} />
+            <Stat label="Waste areas" value={analysis.regions > 0 ? analysis.regions : 'Scene'} />
             <Stat label="Main type" value={analysis.types[0]} />
             <Stat label="Severity" value={SEVERITY[analysis.severity].label} />
           </div>
