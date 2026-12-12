@@ -145,6 +145,14 @@ def test_nothing_scanned_means_no_summary_and_nothing_found_says_so():
     )
 
 
+def test_scene_level_positive_without_boxes_does_not_say_zero_areas():
+    summary = summarize([row(True, "medium", ["Plastic and packaging"], n_boxes=0, number=1)])
+    assert summary["hasWaste"] is True
+    assert summary["regions"] == 0
+    assert summary["severity"] == "medium"
+    assert summary["summary"] == "Waste detected in 1 of 1 photo, mainly plastic and packaging."
+
+
 def test_missing_weights_are_reported_in_plain_words(tmp_path):
     with pytest.raises(DetectorUnavailable) as unavailable:
         WasteDetector.load(tmp_path / "nothing.onnx", THRESHOLD)
