@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SERVER_DIR = Path(__file__).resolve().parents[2]
@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     storage_dir: Path = SERVER_DIR / "storage"
     # The phone-photo waste detector: RF-DETR Nano. 0.214 is the score the training run chose on its validation set.
     waste_threshold: float = 0.214
+    # Optional OpenRouter free-tier vision fallback: called only when RF-DETR finds no waste.
+    openrouter_api_key: str = ""
+    openrouter_waste_model: str = "nvidia/nemotron-3.5-super-vl:free"
+    openrouter_waste_fallback_models: str = "google/gemma-4-31b-it:free,openrouter/free"
+    openrouter_waste_min_confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+    openrouter_waste_timeout_seconds: float = Field(default=8.0, gt=0.0, le=60.0)
 
     # Email over SMTP. For Gmail, SMTP_PASS is a 16-character app password (spaces are ignored). Without SMTP_USER
     # and SMTP_PASS the server still runs: each email is recorded as "failed: email is not set up" in the history.
@@ -77,6 +83,12 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def openrouter_waste_model_chain(self) -> list[str]:
+        """Primary OpenRouter vision model followed by deduplicated fallback models."""
+        candidates = [self.openrouter_waste_model, *self.openrouter_waste_fallback_models.split(",")]
+        return list(dict.fromkeys(model.strip() for model in candidates if model.strip()))
 
     @property
     def is_production(self) -> bool:
