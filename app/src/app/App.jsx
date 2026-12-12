@@ -26,6 +26,7 @@ const TasksPage = page(() => import('@/features/tasks/TasksPage'), 'TasksPage')
 const BudgetPage = page(() => import('@/features/budget/BudgetPage'), 'BudgetPage')
 const TeamPage = page(() => import('@/features/team/TeamPage'), 'TeamPage')
 const FieldMapPage = page(() => import('@/features/field-map/FieldMapPage'), 'FieldMapPage')
+const AtlasPage = page(() => import('@/features/atlas/AtlasPage'), 'AtlasPage')
 
 function ActionRedirect() {
   const { taskId } = useParams()
@@ -75,6 +76,13 @@ function UserSideLayout() {
   return role?.staff ? <Navigate to={homePathFor(role.id)} replace /> : <PublicLayout />
 }
 
+/** The water atlas is for everyone: staff see it in their workspace, visitors in the public pages. */
+function AtlasLayout() {
+  const { role, auth } = useApp()
+  if (auth.status === 'loading') return <PageSkeleton />
+  return role?.staff ? <ProtectedLayout /> : <PublicLayout />
+}
+
 function AppRoutes() {
   const { role } = useApp()
 
@@ -91,6 +99,9 @@ function AppRoutes() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/explore/:siteId" element={<LakeRedirect />} />
           <Route path="/my-reports" element={<MyReportsRedirect />} />
+        </Route>
+        <Route element={<AtlasLayout />}>
+          <Route path="/atlas" element={<AtlasPage />} />
         </Route>
         <Route element={<ProtectedLayout />}>
           {/* The field coordinator's map: their lakes and directions from where they are. */}

@@ -10,12 +10,14 @@ const PAGES = [
   { label: 'Map', path: '/map', permission: 'map.directions' },
   { label: 'Budget', path: '/budget', permission: 'budget.view' },
   { label: 'Team', path: '/team', permission: 'team.view' },
+  { label: 'Water atlas', path: '/atlas', permission: 'atlas.view' },
 ]
 
 /**
  * The tabs in the top bar, in the order they are used: a report comes in and is reviewed (report, satellite
  * comparison and review all happen on the Reports page), work is assigned and tracked, costs are approved, the
- * lakes are kept, people are managed. A field coordinator gets Tasks and Map (the way to their lakes).
+ * lakes are kept, people are managed. A field coordinator gets Tasks and Map (the way to their lakes). Everyone
+ * gets the water atlas last.
  *
  * `match` lists exact paths, or prefixes ending in "/". What is waiting on each shows in the bell, not on the tabs.
  */
@@ -26,6 +28,7 @@ export const TABS = [
   { label: 'Budget', path: '/budget', match: ['/budget'], permission: 'budget.view' },
   { label: 'Sites', path: '/sites', match: ['/sites', '/sites/', '/compare/'], permission: 'sites.view' },
   { label: 'Team', path: '/team', match: ['/team'], permission: 'team.view' },
+  { label: 'Atlas', path: '/atlas', match: ['/atlas'], permission: 'atlas.view' },
 ]
 
 function pageAt(path) {

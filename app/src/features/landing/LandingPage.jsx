@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, Mail, Phone, User, Waves } from 'lucide-react'
+import { ArrowRight, Camera, ChevronDown, Earth, Mail, Phone, User, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '@/assets/bangladesh-wetland-hero.png'
@@ -95,6 +95,12 @@ export function LandingPage() {
               >
                 Explore reports
               </Link>
+              <Link
+                to="/atlas"
+                className="inline-flex h-12 items-center gap-2 rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
+              >
+                <Earth size={17} /> Water atlas
+              </Link>
             </div>
           </Reveal>
         </div>
@@ -160,6 +166,22 @@ export function LandingPage() {
             </p>
           </Reveal>
         </div>
+      </section>
+
+      {/* The water atlas, open to everyone */}
+      <section aria-labelledby="atlas-teaser" className="border-t border-slate-200 bg-slate-50">
+        <Reveal className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-10 py-16 sm:px-16 md:flex-row md:items-center md:justify-between lg:px-20">
+          <div className="max-w-xl">
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Earth size={16} className="text-brand-600" /> Water atlas</p>
+            <h2 id="atlas-teaser" className="mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Bangladesh&apos;s water, year by year.</h2>
+            <p className="mt-3 text-[15px] leading-7 text-slate-500">
+              Every district since 1985 from Landsat and Sentinel-2, Dhaka&apos;s water mapped for each year, and the city&apos;s lakes measured every month, with floating plants and debris. Slide through time, or pick one lake.
+            </p>
+          </div>
+          <Link to="/atlas" className="inline-flex h-12 shrink-0 items-center gap-2 self-start rounded-lg bg-brand-700 px-7 text-[15px] font-semibold text-white shadow-sm transition hover:bg-brand-800 md:self-center">
+            Open the atlas <ArrowRight size={17} />
+          </Link>
+        </Reveal>
       </section>
 
       {/* Features, shown one by one */}
