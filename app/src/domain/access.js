@@ -20,6 +20,7 @@ export const PERMISSIONS = {
   'team.view': [ADMIN, MANAGER],
   'reports.view': [MANAGER],
   'assistant.use': [ADMIN, MANAGER, COORDINATOR], // the admin asks about members only
+  'atlas.view': [ADMIN, MANAGER, COORDINATOR], // the water atlas; also open to visitors without an account
 
   // Actions
   'tasks.create': [MANAGER],

@@ -6,10 +6,11 @@ import { MobileTabBar } from './MobileTabBar'
 const TABS = [
   { path: '/report', label: 'Report a problem', short: 'Report' },
   { path: '/explore', label: 'Explore', short: 'Explore' },
+  { path: '/atlas', label: 'Water atlas', short: 'Atlas' },
 ]
 
 /**
- * Shell for residents, who need no account: two tabs, report a problem and explore every report, and Staff log in.
+ * Shell for residents, who need no account: report a problem, explore every report, the water atlas, and Staff log in.
  * As on the staff side, the tabs sit in the top bar on wide screens and along the bottom on phones.
  */
 export function PublicLayout() {
@@ -46,7 +47,7 @@ export function PublicLayout() {
 
       <footer className="border-t border-slate-200 bg-white">
         <p className="mx-auto max-w-[1480px] px-3 py-3 text-[11px] leading-5 text-slate-500 sm:px-5">
-          Lake outlines © OpenStreetMap contributors · Satellite images © Esri
+          Lake outlines © OpenStreetMap contributors · Satellite images © Esri · Contains modified Copernicus Sentinel data
         </p>
       </footer>
 
