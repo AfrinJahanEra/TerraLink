@@ -24,7 +24,7 @@ def get_media(request: Request):
     from app.services.media import MediaService
 
     state = request.app.state
-    return MediaService(get_pool(request), state.storage, state.detector)
+    return MediaService(get_pool(request), state.storage, state.detector, getattr(state, "vision_verifier", None))
 
 
 def bearer_token(request: Request) -> str:

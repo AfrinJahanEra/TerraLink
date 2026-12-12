@@ -56,6 +56,29 @@ def test_cors_origins_are_split_and_trimmed():
     assert s.cors_origin_list == ["http://localhost:5173", "https://terralink.vercel.app"]
 
 
+def test_openrouter_waste_defaults_and_model_chain():
+    s = settings()
+    assert s.openrouter_api_key == ""
+    assert s.openrouter_waste_model == "nvidia/nemotron-3.5-super-vl:free"
+    assert s.openrouter_waste_model_chain == [
+        "nvidia/nemotron-3.5-super-vl:free",
+        "google/gemma-4-31b-it:free",
+        "openrouter/free",
+    ]
+    custom = settings(
+        openrouter_waste_model="google/gemma-4-31b-it:free",
+        openrouter_waste_fallback_models=" google/gemma-4-31b-it:free , openrouter/free , ",
+    )
+    assert custom.openrouter_waste_model_chain == ["google/gemma-4-31b-it:free", "openrouter/free"]
+
+
+def test_openrouter_waste_bounds_are_validated():
+    with pytest.raises(ValidationError):
+        settings(openrouter_waste_min_confidence=1.5)
+    with pytest.raises(ValidationError):
+        settings(openrouter_waste_timeout_seconds=0)
+
+
 def test_an_unknown_satellite_model_is_refused():
     with pytest.raises(ValidationError):
         settings(sat_waste_model="gpt")

@@ -270,7 +270,7 @@ function reportDetail(ctx, id) {
     bullets: [
       `Lake: ${site?.name ?? 'Other location'} · seen ${date(report.observedAt)}`,
       `Review: ${REPORT_STATUS_TEXT[report.status]}${report.resolved ? ' · resolved' : ''}`,
-      ai?.hasWaste ? `AI: ${plural(ai.regions, 'waste area')}, ${ai.severity} severity, ${Math.round(ai.confidence * 100)}% confidence` : 'No AI analysis',
+      ai?.hasWaste ? `AI: ${ai.regions > 0 ? plural(ai.regions, 'waste area') : 'waste verified'}, ${ai.severity} severity, ${Math.round(ai.confidence * 100)}% confidence` : 'No AI analysis',
       ...(ctx.isManager ? [`Reporter: ${report.reporter?.name || 'not given'}${report.reporter?.contact ? ` · ${report.reporter.contact}` : ''}${report.reporter?.email ? ` · ${report.reporter.email}` : ''}`] : []),
     ],
     photos: [...marked, ...originals].slice(0, 3),

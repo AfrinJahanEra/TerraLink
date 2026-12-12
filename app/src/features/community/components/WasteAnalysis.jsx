@@ -8,7 +8,9 @@ import { PhotoImage } from '@/shared/components/PhotoImage'
 export function WasteAnalysis({ report, siteName, onOpenPhoto }) {
   const analysis = report.aiAnalysis
   const [state, setState] = useState({ busy: false, error: '' })
-  const marked = analysis.photos.filter((photo) => photo.annotatedPhotoId)
+  const evidence = analysis.photos
+    .filter((photo) => photo.annotatedPhotoId || (photo.hasWaste && photo.photoId))
+    .map((photo) => ({ ...photo, displayPhotoId: photo.annotatedPhotoId ?? photo.photoId }))
 
   async function download() {
     setState({ busy: true, error: '' })
@@ -26,11 +28,11 @@ export function WasteAnalysis({ report, siteName, onOpenPhoto }) {
         AI found waste
         <span className="font-normal text-slate-500"> · {[analysis.severity && `${SEVERITY[analysis.severity].label} severity`, `${Math.round(analysis.confidence * 100)}% sure`].filter(Boolean).join(' · ')}</span>
       </p>
-      {marked.length > 0 && (
+      {evidence.length > 0 && (
         <div className="mt-2 grid grid-cols-3 gap-2">
-          {marked.map((photo) => (
-            <div key={photo.annotatedPhotoId} className="aspect-[4/3] overflow-hidden rounded-md bg-slate-100">
-              <PhotoImage photoId={photo.annotatedPhotoId} alt={`AI-marked ${photo.name}`} onClick={onOpenPhoto} />
+          {evidence.map((photo) => (
+            <div key={photo.displayPhotoId} className="aspect-[4/3] overflow-hidden rounded-md bg-slate-100">
+              <PhotoImage photoId={photo.displayPhotoId} alt={`${photo.annotatedPhotoId ? 'AI-marked' : 'AI-verified'} ${photo.name}`} onClick={onOpenPhoto} />
             </div>
           ))}
         </div>

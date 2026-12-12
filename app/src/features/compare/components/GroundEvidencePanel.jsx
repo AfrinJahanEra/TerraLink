@@ -26,7 +26,8 @@ export function GroundEvidencePanel({ site, earlier, report }) {
   const { wasteReport, reference, summary } = report
   const [lightbox, setLightbox] = useState('')
   const marked = wasteReport?.aiAnalysis.photos.find((photo) => photo.annotatedPhotoId)
-  const after = usePhoto(marked?.annotatedPhotoId)
+    ?? wasteReport?.aiAnalysis.photos.find((photo) => photo.hasWaste && photo.photoId)
+  const after = usePhoto(marked?.annotatedPhotoId ?? marked?.photoId)
   const uploadedBefore = usePhoto(reference?.photoId)
   const satelliteBefore = usePhoto(reference ? null : earlier.imageKeys?.rgb)
   const beforeUrl = reference?.url ?? (reference?.photoId ? uploadedBefore.url : satelliteBefore.url)
@@ -49,9 +50,9 @@ export function GroundEvidencePanel({ site, earlier, report }) {
           onOpen={setLightbox}
         />
         <Photo
-          label="Waste marked"
+          label={marked?.annotatedPhotoId ? 'Waste marked' : 'Waste verified'}
           url={after.url}
-          alt={`${site.name} with waste marked by AI`}
+          alt={`${site.name} with waste ${marked?.annotatedPhotoId ? 'marked' : 'verified'} by AI`}
           caption={wasteReport ? `${wasteReport.id}, ${formatShortDate(wasteReport.observedAt)}` : 'No report with waste yet'}
           empty={wasteReport ? 'Photo not available' : 'No waste reported'}
           onOpen={setLightbox}

@@ -45,10 +45,14 @@ def summarize(rows: list[dict]) -> dict | None:
     types = list(dict.fromkeys(t for p in positives for t in p["types"]))
     if positives:
         n = len(photos)
-        summary = (
-            f"Waste detected in {len(positives)} of {n} {'photo' if n == 1 else 'photos'}: "
-            f"{regions} {'area' if regions == 1 else 'areas'}, mainly {', '.join(types).lower()}."
-        )
+        main = f", mainly {', '.join(types).lower()}" if types else ""
+        if regions:
+            summary = (
+                f"Waste detected in {len(positives)} of {n} {'photo' if n == 1 else 'photos'}: "
+                f"{regions} {'area' if regions == 1 else 'areas'}{main}."
+            )
+        else:
+            summary = f"Waste detected in {len(positives)} of {n} {'photo' if n == 1 else 'photos'}{main}."
     else:
         summary = "No visible waste was detected."
     return {

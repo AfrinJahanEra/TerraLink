@@ -13,8 +13,9 @@ from uuid import UUID, uuid4
 import asyncpg
 
 from app.core.errors import Forbidden, NotFound
+from app.integrations.openrouter_vision import WasteVisionVerifier
 from app.integrations.storage import Storage
-from app.ml.waste_detector import DetectorUnavailable, WasteDetector
+from app.ml.waste_detector import DetectorUnavailable, Scan, WasteDetector
 from app.repositories.media import MediaRepository
 from app.schemas.media import MediaOut, ScanOut
 from app.schemas.team import Member
@@ -27,10 +28,17 @@ STAFF_KINDS = ("completion", "receipt", "baseline", "report")
 
 
 class MediaService:
-    def __init__(self, pool: asyncpg.Pool, storage: Storage, detector: WasteDetector | None):
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        storage: Storage,
+        detector: WasteDetector | None,
+        vision_verifier: WasteVisionVerifier | None = None,
+    ):
         self.pool = pool
         self.storage = storage
         self.detector = detector
+        self.vision_verifier = vision_verifier
 
     async def _store(self, repo: MediaRepository, kind: str, data: bytes, *, width: int, height: int, by: UUID | None,
                      position: tuple[float | None, float | None] = (None, None)) -> UUID:  # fmt: skip
@@ -54,6 +62,11 @@ class MediaService:
             )
         prepared = prepare(raw)
         scan = await asyncio.to_thread(self.detector.detect, prepared.image)
+        if not scan.result.get("hasWaste") and self.vision_verifier is not None:
+            verified = await self.vision_verifier.verify(prepared.image)
+            if verified is not None:
+                log.info("OpenRouter vision fallback confirmed waste missed by RF-DETR (%s)", verified["modelVersion"])
+                scan = Scan(result=verified, annotated_jpeg=None)
         written: list[str] = []
         who = by.id if by else None
         try:
