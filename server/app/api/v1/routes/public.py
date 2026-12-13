@@ -15,8 +15,10 @@ from app.core.hardening import TURNSTILE_HEADER, IpRateLimiter, client_ip, verif
 from app.repositories.sites import SitesRepository
 from app.schemas.media import ScanOut
 from app.schemas.reports import Created, JoinIn, MineOut, PublicReportOut, PublicSiteOut, ReportIn
+from app.schemas.volunteers import SignupIn, SignupOut, VerifiedCertificateOut
 from app.services.media import MediaService
 from app.services.reports import ReportsService
+from app.services.volunteers import VolunteersService
 
 router = APIRouter(prefix="/public", tags=["public"])
 _default_limiter = IpRateLimiter()
@@ -118,3 +120,33 @@ async def public_photo(media_id: UUID, media: Media):
     """A report photo or its marked-up copy. Photos of rejected reports are not served."""
     data, mime = await media.public_file(media_id)
     return Response(data, media_type=mime, headers={"Cache-Control": "public, max-age=86400, immutable"})
+
+
+PUBLIC_SIGNUP_LIMIT = 5  # volunteer sign-ups / minute / IP
+
+
+async def _guard_signup(request: Request) -> None:
+    ip = client_ip(request)
+    _rate_limiter(request).check("public_signup", ip, limit=PUBLIC_SIGNUP_LIMIT)
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    await verify_turnstile(request.headers.get(TURNSTILE_HEADER), secret=settings.turnstile_secret, remote_ip=ip)
+
+
+def volunteers_service(request: Request) -> VolunteersService:
+    return VolunteersService(get_pool(request), request.app.state.auth_admin)
+
+
+Volunteers = Annotated[VolunteersService, Depends(volunteers_service)]
+
+
+@router.post("/volunteers/signup", response_model=SignupOut, status_code=201, dependencies=[Depends(_guard_signup)])
+async def volunteer_signup(volunteers: Volunteers, body: SignupIn):
+    """Sign up to volunteer. This only makes the account and an empty form: the admin adds a volunteer to the system
+    after they have filled the form and asked."""
+    return await volunteers.signup(body)
+
+
+@router.get("/certificates/{code}", response_model=VerifiedCertificateOut, dependencies=[Depends(_limit_read)])
+async def verify_certificate(code: str, volunteers: Volunteers):
+    """Check a certificate by its code: who it is for and what for. Nothing else about the volunteer is shown."""
+    return await volunteers.verify(code)

@@ -14,9 +14,10 @@ class Role(StrEnum):
     ADMIN = "admin"
     MANAGER = "manager"
     COORDINATOR = "coordinator"
+    VOLUNTEER = "volunteer"
 
 
-ADMIN, MANAGER, COORDINATOR = Role.ADMIN, Role.MANAGER, Role.COORDINATOR
+ADMIN, MANAGER, COORDINATOR, VOLUNTEER = Role.ADMIN, Role.MANAGER, Role.COORDINATOR, Role.VOLUNTEER
 
 PERMISSIONS: dict[str, frozenset[Role]] = {
     permission: frozenset(roles)
@@ -32,7 +33,13 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "team.view": [ADMIN, MANAGER],  # the admin keeps the team list, never the programme
         "reports.view": [MANAGER],
         "assistant.use": [ADMIN, MANAGER, COORDINATOR],  # the admin asks about members only
-        "atlas.view": [ADMIN, MANAGER, COORDINATOR],  # the water atlas; visitors see it without an account
+        "atlas.view": [ADMIN, MANAGER, COORDINATOR, VOLUNTEER],  # the water atlas; visitors see it without an account
+        # Volunteers (docs/VOLUNTEERS.md): a volunteer works only on their own form, sites, assignments, certificates.
+        "volunteer.profile": [VOLUNTEER],
+        "volunteer.review": [ADMIN],  # approve or reject a volunteer, suspend them
+        "volunteer.view": [ADMIN, MANAGER],  # see approved volunteers and where they can work
+        "volunteer.assign": [MANAGER],  # put an approved volunteer on a lake they are available or interested at
+        "certificates.issue": [ADMIN],
         # Actions
         "tasks.create": [MANAGER],
         "tasks.assign": [MANAGER],

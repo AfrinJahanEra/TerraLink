@@ -82,3 +82,35 @@ async def meeting_invites(db, meeting_id: str, recipients: list[tuple[str, str |
         await enqueue(db, "meeting_invite", email=email, name=name, meeting_id=meeting_id)
         queued += 1
     return queued
+
+
+# --- volunteers (docs/VOLUNTEERS.md) -------------------------------------------------------------------------------
+
+
+async def volunteer_requested(db, member_id: UUID) -> None:
+    """A volunteer sent their form: tell every admin who can sign in."""
+    from app.repositories.volunteers import VolunteersRepository
+
+    for admin_id in await VolunteersRepository(db).active_admins():
+        await enqueue(db, "volunteer_request", member_id=admin_id, volunteer_id=str(member_id))
+
+
+async def volunteer_decided(db, member_id: UUID) -> None:
+    """The admin approved or turned down the request: tell the volunteer, with the admin's note."""
+    await enqueue(db, "volunteer_decided", member_id=member_id, volunteer_id=str(member_id))
+
+
+async def volunteer_assigned(db, assignment_id: int) -> None:
+    from app.repositories.volunteers import VolunteersRepository
+
+    row = await VolunteersRepository(db).assignment(assignment_id)
+    if row:
+        await enqueue(db, "volunteer_assigned", member_id=row["volunteer_id"], assignment_id=assignment_id)
+
+
+async def certificate_issued(db, certificate_id: int) -> None:
+    from app.repositories.volunteers import VolunteersRepository
+
+    row = await VolunteersRepository(db).certificate(certificate_id)
+    if row:
+        await enqueue(db, "certificate_issued", member_id=row["volunteer_id"], certificate_id=certificate_id)
