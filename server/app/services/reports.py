@@ -11,13 +11,15 @@ from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.permissions import can
 from app.repositories.media import MediaRepository
 from app.repositories.reports import ReportsRepository
-from app.schemas.reports import Created, MineOut, PublicReportOut, ReportIn, ReviewIn, StaffReportOut
+from app.schemas.reports import Created, JoinIn, MergeIn, MineOut, PublicReportOut, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.team import Member
 from app.services.tasks import TasksService
 from app.services.waste import summarize
 from app.services.workflow import check_report_move, need_reason, need_text, not_in_future
 
 MAX_PHOTOS = 3
+# How far a resident may stand from a report they say is theirs. The app suggests reports within 50 m; GPS drifts.
+JOIN_RADIUS_M = 100
 
 
 def token_hash(token: str) -> str:
@@ -52,6 +54,38 @@ class ReportsService:
         if report is None:
             raise NotFound("No such report.")
         return (await self._with_scans([report]))[0]
+
+    async def join(self, report_id: str, data: JoinIn) -> Created:
+        """A resident whose problem was already reported adds their photos to that report and follows it.
+
+        They get their own tracking link for it; what they wrote is shown with the report, and their contact is kept for
+        the update when it is fixed."""
+        photos = await self._waste_photos(data.photo_ids)
+        token = secrets.token_urlsafe(24)
+        async with self.pool.acquire() as connection, connection.transaction():
+            reports = ReportsRepository(connection)
+            target = await reports.duplicate_target(report_id, data.location.lat, data.location.lon)
+            if target is None:
+                raise NotFound("No such report.")
+            if target["merged_into"] or target["status"] == "rejected" or target["resolved"]:
+                raise Invalid("That report is already closed. Send yours as a new report.", code="report_closed")
+            if target["metres"] > JOIN_RADIUS_M:
+                raise Invalid("That report is too far from your pin. Send yours as a new report.", code="too_far")
+            await reports.attach_photos(report_id, [photo["id"] for photo in photos])
+            await reports.mark_photo_evidence(report_id)
+            await reports.add_follower(
+                report_id,
+                token_hash(token),
+                (data.reporter_name or "").strip() or None,
+                (data.reporter_contact or "").strip() or None,
+                (data.reporter_email or "").strip().lower() or None,
+                (data.description or "").strip() or None,
+            )
+            await reports.add_history(report_id, target["status"], None, "Another resident added a photo")
+            now = await reports.stage(report_id)
+        return Created(
+            id=report_id, tracking_token=token, stage=now["stage"], site_id=now["site_id"], site_name=now["site_name"]
+        )
 
     async def mine(self, tokens: list[str]) -> list[MineOut]:
         """Stage and the reviewer's latest note for the holder of each tracking token. Unknown tokens are ignored."""
@@ -96,6 +130,45 @@ class ReportsService:
             await reports.add_history(report_id, data.status, by.id, note or None)
         return await self._staff_one(report_id)
 
+    async def merge(self, by: Member, report_id: str, data: MergeIn) -> StaffReportOut:
+        """Folds a duplicate into the report it repeats. Its photos, followers, description and tracking link move to
+        that report, and it is closed as merged, so nothing the resident sent is lost."""
+        into = data.into.strip()
+        if into == report_id:
+            raise Invalid("A report cannot be merged into itself.", code="same_report")
+        async with self.pool.acquire() as connection, connection.transaction():
+            reports = ReportsRepository(connection)
+            # Locked in id order, so two managers merging the same pair the other way round cannot deadlock.
+            rows = {rid: await reports.duplicate_target(rid) for rid in sorted({report_id, into})}
+            child, parent = rows[report_id], rows[into]
+            if child is None or parent is None:
+                raise NotFound("No such report.")
+            if child["merged_into"] or child["status"] == "rejected":
+                raise Invalid("This report is already closed.", code="report_closed")
+            if parent["merged_into"] or parent["status"] == "rejected" or parent["resolved"]:
+                raise Invalid("Pick a report that is still open.", code="report_closed")
+            if child["has_tasks"]:
+                raise Invalid(
+                    "This report already has a task. Finish or cancel the task, or keep both reports.",
+                    code="has_tasks",
+                )
+            # Its reporter joins the report, with what they wrote and when, even when there is no way to reach them.
+            await reports.add_follower(
+                into,
+                child["tracking_token_hash"],
+                child["reporter_name"],
+                child["reporter_contact"],
+                child["reporter_email"],
+                child["description"],
+                child["created_at"],
+            )
+            await reports.merge(report_id, into)
+            if child["has_photo_evidence"]:
+                await reports.mark_photo_evidence(into)
+            await reports.add_history(report_id, "rejected", by.id, f"Merged into {into}: the same problem")
+            await reports.add_history(into, parent["status"], by.id, f"{report_id} was merged into this report")
+        return await self._staff_one(into)
+
     # --- shared ------------------------------------------------------------------------------------------------------
 
     async def _staff_one(self, report_id: str) -> StaffReportOut:
@@ -103,6 +176,15 @@ class ReportsService:
         if report is None:
             raise NotFound("No such report.")
         return report
+
+    async def _waste_photos(self, photo_ids):
+        """The resident's stored photos; at least one must show waste."""
+        photos = await ReportsRepository(self.pool).photos(photo_ids)
+        if len(set(photo_ids)) != len(photos):
+            raise Invalid("One of the photos was not found. Upload it again.", code="photo_missing")
+        if not any(photo["has_waste"] for photo in photos):
+            raise Invalid("None of your photos shows waste. Try a closer photo.", code="no_waste_in_photos")
+        return photos
 
     async def _create(self, data: ReportIn, by: Member | None) -> Created:
         description = need_text(
@@ -122,6 +204,10 @@ class ReportsService:
                 raise Invalid("None of your photos shows waste. Try a closer photo.", code="no_waste_in_photos")
 
         site = await repo.site_for_pin(data.location.lat, data.location.lon)
+        # The resident said "this is different" to a nearby report: a hint for the manager, kept only if it is real.
+        duplicate_of = (data.possible_duplicate_of or "").strip() or None
+        if duplicate_of and not await repo.exists_open(duplicate_of):
+            duplicate_of = None
         token = secrets.token_urlsafe(24) if by is None else None
         async with self.pool.acquire() as connection, connection.transaction():
             reports = ReportsRepository(connection)
@@ -139,6 +225,7 @@ class ReportsService:
                 entered_by=by.id if by else None,
                 has_photo_evidence=shows_waste if by else True,
                 token_hash=token_hash(token) if token else None,
+                possible_duplicate_of=duplicate_of,
             )
             if photos:
                 await reports.attach_photos(report_id, data.photo_ids)
