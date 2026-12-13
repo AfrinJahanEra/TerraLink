@@ -50,6 +50,10 @@ class AccountsService:
         """Give someone a sign-in. A person already on the team is upgraded; a new email is added to the team first."""
         email = data.email.strip().lower()
         existing = await TeamRepository(self.pool).by_email(email)
+        if existing and existing.app_role == "volunteer":
+            raise Conflict(
+                "That email belongs to a volunteer. Volunteers are managed on the Volunteers page.", code="is_volunteer"
+            )
         if existing and existing.deactivated:
             raise Conflict("That person was deactivated. Reactivate them first.", code="deactivated")
         if existing and existing.auth_user_id:
@@ -98,6 +102,8 @@ class AccountsService:
             member = await team.by_id(member_id, lock=True)
             if member is None:
                 raise NotFound("No such team member.")
+            if member.app_role == "volunteer":
+                raise Conflict("Volunteers are managed on the Volunteers page.", code="is_volunteer")
             await self._check_change(team, by, member, patch)
 
             deactivating = patch.deactivated is True

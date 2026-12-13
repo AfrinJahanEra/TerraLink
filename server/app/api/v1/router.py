@@ -16,6 +16,7 @@ from app.api.v1.routes import (
     sites,
     tasks,
     team,
+    volunteers,
     workspace,
 )
 
@@ -36,5 +37,8 @@ api_router.include_router(expenses.router)
 api_router.include_router(expenses.budget_router)
 api_router.include_router(team.router)
 api_router.include_router(meetings.router)
+api_router.include_router(volunteers.me_router)
+api_router.include_router(volunteers.admin_router)
+api_router.include_router(volunteers.manager_router)
 api_router.include_router(workspace.router)
 api_router.include_router(public.router)

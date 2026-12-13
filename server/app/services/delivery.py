@@ -110,7 +110,53 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
             task_url=task_url(task_id) if task_id else "",
         ), {"meeting_id": meeting["id"], "task_id": task_id}  # fmt: skip
 
+    if kind in ("volunteer_request", "volunteer_decided", "volunteer_assigned", "certificate_issued"):
+        return await _write_volunteer(repo, settings, payload, name)
+
     raise ValueError(f"Unknown email kind: {kind}")
+
+
+async def _write_volunteer(repo: NotificationsRepository, settings, payload: dict, name: str):
+    """The volunteer emails. Each one is dropped when the thing it is about no longer applies."""
+    from app.repositories.volunteers import VolunteersRepository
+
+    volunteers = VolunteersRepository(repo.db)
+    base = settings.app_url.rstrip("/")
+    kind = payload["kind"]
+    if kind in ("volunteer_request", "volunteer_decided"):
+        profile = await volunteers.profile(UUID(payload["volunteer_id"]))
+        if profile is None:
+            return None
+        if kind == "volunteer_request":
+            if profile["status"] != "pending":
+                return None  # already answered by another admin
+            sites = ", ".join(site["site_name"] for site in await volunteers.sites_of(profile["id"])) or "none yet"
+            return templates.volunteer_request(
+                admin_name=name, volunteer_name=profile["name"], district=profile["district"] or "",
+                area=profile["area"] or "", sites=sites, url=f"{base}/volunteers",
+            ), {}  # fmt: skip
+        if profile["status"] not in ("approved", "rejected"):
+            return None
+        return templates.volunteer_decided(
+            name=name, approved=profile["status"] == "approved", note=profile["review_note"] or "",
+            url=f"{base}/volunteer",
+        ), {}  # fmt: skip
+    if kind == "volunteer_assigned":
+        row = await volunteers.assignment(payload["assignment_id"])
+        if row is None or row["status"] != "offered":
+            return None
+        location = await repo.db.fetchval("select location from sites where id = $1", row["site_id"])
+        return templates.volunteer_assigned(
+            name=name, site_name=row["site_name"], site_location=location or "", task_title=row["task_title"] or "",
+            assigned_by=row["assigned_by"], note=row["note"] or "", url=f"{base}/volunteer/assignments",
+        ), {"task_id": row["task_id"]}  # fmt: skip
+    certificate = await volunteers.certificate(payload["certificate_id"])
+    if certificate is None or certificate["status"] != "issued":
+        return None
+    return templates.certificate_issued(
+        name=name, title=certificate["title"], code=certificate["code"], tasks_count=certificate["tasks_count"],
+        url=f"{base}/volunteer/certificates",
+    ), {}  # fmt: skip
 
 
 async def deliver(pool, mailer: Mailer, settings, job: Job) -> dict:

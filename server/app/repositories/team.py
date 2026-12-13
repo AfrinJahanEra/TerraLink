@@ -36,7 +36,7 @@ class TeamRepository:
             f"""select {COLUMNS},
                        (select count(*) from tasks t
                         where t.assignee_id = team_members.id and t.status = any($1)) as open_tasks
-                from team_members order by lower(name)""",
+                from team_members where job_title <> 'Volunteer' order by lower(name)""",
             list(OPEN_STATUSES),
         )
         return [(Member(**{k: v for k, v in row.items() if k != "open_tasks"}), row["open_tasks"]) for row in rows]

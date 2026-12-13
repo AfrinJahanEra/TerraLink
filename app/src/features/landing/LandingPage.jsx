@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, ChevronDown, Earth, Mail, Phone, User, Waves } from 'lucide-react'
+import { ArrowRight, Camera, ChevronDown, Earth, HeartHandshake, Mail, Phone, User, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '@/assets/bangladesh-wetland-hero.png'
@@ -59,6 +59,12 @@ export function LandingPage() {
           <Link to="/" aria-label="TerraLink home"><Logo inverse className="h-9 sm:h-11" /></Link>
           <div className="flex items-center gap-3">
             <Link
+              to="/volunteer/login"
+              className="hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white sm:inline-flex"
+            >
+              Volunteer login
+            </Link>
+            <Link
               to="/login"
               className="inline-flex h-10 items-center rounded-full border border-white/25 px-4 text-sm font-semibold text-white transition hover:bg-white/10"
             >
@@ -100,6 +106,12 @@ export function LandingPage() {
                 className="inline-flex h-12 items-center gap-2 rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
               >
                 <Earth size={17} /> Water atlas
+              </Link>
+              <Link
+                to="/volunteer/signup"
+                className="inline-flex h-12 items-center gap-2 rounded-lg border border-white/25 px-7 text-[15px] font-semibold text-white transition hover:bg-white/10"
+              >
+                <HeartHandshake size={17} /> Volunteer with us
               </Link>
             </div>
           </Reveal>

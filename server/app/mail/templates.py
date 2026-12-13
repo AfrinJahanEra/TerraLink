@@ -289,3 +289,73 @@ def meeting_invite(
         footer="Please be ready with your updates and questions. If you cannot attend, reply to this email.",
     )
     return Rendered(f"Invitation: {title} · {long_date(day)}, {clock(day, start)}", html, text)
+
+
+# --- volunteers ----------------------------------------------------------------------------------------------------
+
+
+def volunteer_request(
+    *, admin_name: str, volunteer_name: str, district: str, area: str, sites: str, url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{volunteer_name} asked to be added as a volunteer.",
+        eyebrow="Volunteer request",
+        title=f"{volunteer_name} wants to volunteer",
+        greeting=f"Dear {admin_name},",
+        intro="A volunteer has filled in their details and asked to be added to TerraLink. Please review the request.",
+        rows=[("Name", volunteer_name), ("Lives in", f"{area}, {district}"), ("Lakes", sites)],
+        button={"label": "Review the request", "url": url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Volunteer request: {volunteer_name}", html, text)
+
+
+def volunteer_decided(*, name: str, approved: bool, note: str, url: str) -> Rendered:
+    if approved:
+        title, intro = "You are now a TerraLink volunteer", (
+            "The admin has added you to the system. The project manager can now assign you to the lakes you "
+            "marked, and you earn a certificate for each task you contribute to."
+        )  # fmt: skip
+        label = "Open your volunteer page"
+    else:
+        title, intro = "About your volunteer request", (
+            "The admin could not add you this time. You can update your details and send your request again."
+        )  # fmt: skip
+        label = "Update my details"
+    html, text = render_email(
+        preheader=title,
+        eyebrow="Volunteering",
+        title=title,
+        greeting=f"Dear {name},",
+        intro=intro,
+        note=note,
+        note_title="A note from the admin" if note else "",
+        button={"label": label, "url": url, "color": BRAND_BUTTON},
+    )
+    return Rendered(title, html, text)
+
+
+def volunteer_assigned(*, name: str, site_name: str, site_location: str, task_title: str, assigned_by: str, note: str,
+                       url: str) -> Rendered:  # fmt: skip
+    html, text = render_email(
+        preheader=f"You were asked to help at {site_name}.",
+        eyebrow="Volunteering",
+        title=f"You were asked to help at {site_name}",
+        greeting=f"Dear {name},",
+        intro=f"{assigned_by} would like you to volunteer at a lake you marked. Please accept or decline on your volunteer page.",
+        rows=[("Lake", site_name), ("Where", site_location), ("Task", task_title), ("Note", note)],
+        button={"label": "Answer the request", "url": url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Volunteer assignment: {site_name}", html, text)
+
+
+def certificate_issued(*, name: str, title: str, code: str, tasks_count: int, url: str) -> Rendered:
+    html, text = render_email(
+        preheader="Thank you for your contribution.",
+        eyebrow="Certificate",
+        title="Your TerraLink certificate is ready",
+        greeting=f"Dear {name},",
+        intro="Thank you for your work. Your certificate is ready to download from your volunteer page.",
+        rows=[("Certificate", title), ("Contributions so far", str(tasks_count)), ("Verification code", code)],
+        button={"label": "Download your certificate", "url": url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Your certificate: {title}", html, text)
