@@ -28,6 +28,24 @@ class ReportIn(BaseModel):
     reporter_email: str | None = None
     # Media ids from the photo upload step. The photos were scanned when they were uploaded.
     photo_ids: list[UUID] = Field(default_factory=list, max_length=3)
+    # The resident was shown this open report nearby and said theirs is a different problem: a hint for the manager.
+    possible_duplicate_of: str | None = None
+
+
+class JoinIn(BaseModel):
+    """A resident adds their photos to a report already open nearby (the same problem) and follows it."""
+
+    location: PinIn
+    photo_ids: list[UUID] = Field(min_length=1, max_length=3)
+    reporter_name: str | None = None
+    reporter_contact: str | None = None
+    reporter_email: str | None = None
+
+
+class MergeIn(BaseModel):
+    """Merge this report into another report about the same problem."""
+
+    into: str
 
 
 class Created(BaseModel):
@@ -80,6 +98,9 @@ class StaffReportOut(BaseModel):
     tasks: list[TaskRef]
     history: list[HistoryEntry]
     created_at: datetime
+    possible_duplicate_of: str | None = None
+    # Residents who added their photos to this report, or whose report was merged into it.
+    followers: list[Reporter] = Field(default_factory=list)
 
 
 class ReporterMessageOut(BaseModel):

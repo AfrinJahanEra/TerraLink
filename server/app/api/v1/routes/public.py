@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.hardening import TURNSTILE_HEADER, IpRateLimiter, client_ip, verify_turnstile
 from app.repositories.sites import SitesRepository
 from app.schemas.media import ScanOut
-from app.schemas.reports import Created, MineOut, PublicReportOut, PublicSiteOut, ReportIn
+from app.schemas.reports import Created, JoinIn, MineOut, PublicReportOut, PublicSiteOut, ReportIn
 from app.services.media import MediaService
 from app.services.reports import ReportsService
 
@@ -93,6 +93,14 @@ async def public_report(report_id: str, reports: Reports):
 async def submit_report(reports: Reports, body: ReportIn):
     """Report a problem. At least one uploaded photo must show waste. The answer carries the tracking token."""
     return await reports.submit_public(body)
+
+
+@router.post(
+    "/reports/{report_id}/join", response_model=Created, status_code=201, dependencies=[Depends(_guard_submit)]
+)
+async def join_report(reports: Reports, report_id: str, body: JoinIn):
+    """Add your photos to a report of the same problem and follow it. The answer carries your own tracking token."""
+    return await reports.join(report_id, body)
 
 
 Media = Annotated[MediaService, Depends(get_media)]

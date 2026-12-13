@@ -6,7 +6,7 @@ from app.api.deps import get_media, get_pool, require_permission
 from app.api.v1.routes.media import read_upload
 from app.integrations.gemini import GeminiMessageWriter
 from app.schemas.media import ScanOut
-from app.schemas.reports import Created, ReporterMessageOut, ReportIn, ReviewIn, StaffReportOut
+from app.schemas.reports import Created, MergeIn, ReporterMessageOut, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.tasks import TaskDraft, TaskOut
 from app.schemas.team import Member
 from app.services.media import MediaService
@@ -57,6 +57,17 @@ async def review_report(
 ):
     """Move a report through review: under_review, verified, rejected (with a reason) or back to under_review."""
     return await reports.review(manager, report_id, body)
+
+
+@router.post("/{report_id}/merge", response_model=StaffReportOut)
+async def merge_report(
+    report_id: str,
+    manager: Annotated[Member, Depends(require_permission("community.review"))],
+    reports: Reports,
+    body: MergeIn,
+):
+    """Fold a duplicate into the report it repeats. Its photos, followers and tracking link move there."""
+    return await reports.merge(manager, report_id, body)
 
 
 @router.post("/{report_id}/reporter-message", response_model=ReporterMessageOut)

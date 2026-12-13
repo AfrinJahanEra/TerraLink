@@ -16,8 +16,13 @@ select r.id, r.site_id, s.name as site_name, r.category, r.description, r.observ
        coalesce((select jsonb_agg(jsonb_build_object('status', h.status, 'by', coalesce(hm.name, 'Reporter'),
                                                      'at', h.at, 'note', h.note) order by h.at, h.id)
                  from report_history h left join team_members hm on hm.id = h.by_member_id
-                 where h.report_id = r.id), '[]') as history
+                 where h.report_id = r.id), '[]') as history,
+       c.possible_duplicate_of,
+       coalesce((select jsonb_agg(jsonb_build_object('name', f.name, 'contact', f.contact, 'email', f.email)
+                                  order by f.created_at, f.id)
+                 from report_followers f where f.report_id = r.id), '[]') as followers
 from v_reports r
+join community_reports c on c.id = r.id
 left join sites s on s.id = r.site_id
 left join team_members e on e.id = r.entered_by
 """
@@ -35,10 +40,12 @@ def to_staff(row) -> StaffReportOut:
         **{k: row[k] for k in (
             "id", "site_id", "site_name", "category", "description", "observed_at", "status", "stage", "resolved",
             "latitude", "longitude", "submitted_via", "entered_by", "has_photo_evidence", "photo_ids", "created_at",
+            "possible_duplicate_of",
         )},
         reporter=Reporter(name=row["reporter_name"], contact=row["reporter_contact"], email=row["reporter_email"]),
         tasks=[TaskRef(**task) for task in row["tasks"]],
         history=[HistoryEntry(**entry) for entry in row["history"]],
+        followers=[Reporter(**follower) for follower in row["followers"]],
     )  # fmt: skip
 
 
@@ -50,7 +57,9 @@ class ReportsRepository:
 
     async def staff_list(self) -> list[StaffReportOut]:
         rows = await self.db.fetch(
-            SELECT_STAFF + """order by (r.status in ('pending', 'under_review')) desc, r.created_at desc, r.id desc"""
+            SELECT_STAFF
+            + """where c.merged_into is null
+                 order by (r.status in ('pending', 'under_review')) desc, r.created_at desc, r.id desc"""
         )
         return [to_staff(row) for row in rows]
 
@@ -72,7 +81,11 @@ class ReportsRepository:
                       (select h.note from report_history h
                        where h.report_id = r.id and h.by_member_id is not null and h.note is not null
                        order by h.at desc, h.id desc limit 1) as note
-               from v_reports r where r.tracking_token_hash = any($1) order by r.created_at desc""",
+               from v_reports r join community_reports c on c.id = r.id
+               where c.merged_into is null
+                 and (r.tracking_token_hash = any($1)
+                      or r.id in (select f.report_id from report_followers f where f.tracking_token_hash = any($1)))
+               order by r.created_at desc""",
             hashes,
         )
         return [MineOut(**row) for row in rows]
@@ -98,11 +111,11 @@ class ReportsRepository:
         return await self.db.fetchval(
             """insert into community_reports (site_id, category, description, location, observed_at, reporter_name,
                                               reporter_contact, reporter_email, submitted_via, entered_by,
-                                              has_photo_evidence, tracking_token_hash)
-               values ($1, $2, $3, ST_GeogFromText($4), $5, $6, $7, $8, $9, $10, $11, $12) returning id""",
+                                              has_photo_evidence, tracking_token_hash, possible_duplicate_of)
+               values ($1, $2, $3, ST_GeogFromText($4), $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id""",
             v["site_id"], v["category"], v["description"], f"SRID=4326;POINT({v['lon']} {v['lat']})", v["observed_at"],
             v["reporter_name"], v["reporter_contact"], v["reporter_email"], v["submitted_via"], v["entered_by"],
-            v["has_photo_evidence"], v["token_hash"],
+            v["has_photo_evidence"], v["token_hash"], v.get("possible_duplicate_of"),
         )  # fmt: skip
 
     async def attach_photos(self, report_id: str, media_ids: list[UUID]) -> None:
@@ -134,4 +147,57 @@ class ReportsRepository:
             await self.db.fetchval(
                 "select 1 from tasks where report_id = $1 and status = 'completed' limit 1", report_id
             )
+        )
+
+    # --- duplicates --------------------------------------------------------------------------------------------------
+
+    async def duplicate_target(self, report_id: str, lat: float | None = None, lon: float | None = None):
+        """A report that others may be joined or merged into: its state, locked, and its distance in metres to a pin."""
+        return await self.db.fetchrow(
+            """select c.status, c.merged_into, c.has_photo_evidence, c.tracking_token_hash,
+                      c.reporter_name, c.reporter_contact, c.reporter_email,
+                      exists (select 1 from tasks t where t.report_id = c.id and t.status = 'completed'
+                                and t.resolution ->> 'outcome' = 'resolved') as resolved,
+                      exists (select 1 from tasks t where t.report_id = c.id and t.status <> 'cancelled') as has_tasks,
+                      case when $2::float8 is null then null
+                           else ST_Distance(c.location, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography) end as metres
+               from community_reports c where c.id = $1 for update of c""",
+            report_id, lat, lon,
+        )  # fmt: skip
+
+    async def exists_open(self, report_id: str) -> bool:
+        return bool(
+            await self.db.fetchval(
+                "select 1 from community_reports where id = $1 and merged_into is null and status <> 'rejected'",
+                report_id,
+            )
+        )
+
+    async def stage(self, report_id: str):
+        return await self.db.fetchrow(
+            """select r.stage, r.site_id, s.name as site_name
+               from v_reports r left join sites s on s.id = r.site_id where r.id = $1""",
+            report_id,
+        )
+
+    async def add_follower(self, report_id: str, token_hash: str | None, name, contact, email) -> None:
+        await self.db.execute(
+            """insert into report_followers (report_id, tracking_token_hash, name, contact, email)
+               values ($1, $2, $3, $4, $5)""",
+            report_id, token_hash, name, contact, email,
+        )  # fmt: skip
+
+    async def mark_photo_evidence(self, report_id: str) -> None:
+        await self.db.execute("update community_reports set has_photo_evidence = true where id = $1", report_id)
+
+    async def merge(self, report_id: str, into: str) -> None:
+        """Moves the report's photos and followers to `into`, and closes the report as merged."""
+        await self.db.execute(
+            """update media set linked_id = $2
+               where linked_table = 'community_reports' and linked_id = $1""",
+            report_id, into,
+        )  # fmt: skip
+        await self.db.execute("update report_followers set report_id = $2 where report_id = $1", report_id, into)
+        await self.db.execute(
+            "update community_reports set status = 'rejected', merged_into = $2 where id = $1", report_id, into
         )
