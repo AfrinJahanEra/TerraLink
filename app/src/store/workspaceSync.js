@@ -61,8 +61,9 @@ const STATUS_OF_GROUP = { stable: 'no_change', attention: 'needs_review', neutra
 export function publicShape({ sites, reports, mine, own = [] }) {
   const own_ = new Map(mine.map((item) => [item.id, item]))
   const onList = new Set(reports.map((report) => report.id))
-  // A report this browser sent that the public list leaves out (a rejected one) is still the sender's to follow.
-  const sent = own.filter((entry) => !onList.has(entry.id)).map((entry) => ({
+  // A report this browser sent that the public list leaves out (a rejected one) is still the sender's to follow. One the server no
+  // longer answers for is left out: a report merged into another is followed through that one, which "mine" names instead.
+  const sent = own.filter((entry) => !onList.has(entry.id) && own_.has(entry.id)).map((entry) => ({
     id: entry.id, site_id: entry.siteId ?? null, category: entry.category, observed_at: entry.observedAt, stage: 'submitted', latitude: entry.latitude, longitude: entry.longitude, photo_ids: [], description: entry.description,
   }))
   return {
@@ -87,6 +88,8 @@ export function publicShape({ sites, reports, mine, own = [] }) {
         // What the photo check found, when there was one: Explore shows it on the report.
         ...(report.ai_analysis ? { aiAnalysis: report.ai_analysis } : {}),
         reporter: { name: '', email: '', contact: '' },
+        // Followed from this browser: sent from it, joined with a photo, or merged into from a report sent from it.
+        ...(own_.has(report.id) ? { yours: true } : {}),
         history: note ? [{ id: `h-${report.id}-note`, status: STATUS_OF_STAGE[stage] ?? 'pending', by: '', at, note }] : [],
       }
     }),

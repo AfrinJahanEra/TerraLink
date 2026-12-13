@@ -1,6 +1,7 @@
 import { Camera, CircleCheck, LoaderCircle, LocateFixed, ScanSearch, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PHOTO_RULES, REPORT_CATEGORIES } from '@/domain/reports'
+import { findNearbyOpenReports } from '@/domain/duplicates'
 import { useApp } from '@/store/useApp'
 import { compressImage, putPhoto } from '@/shared/services/photoStore'
 import { apiMode } from '@/shared/services/api'
@@ -11,6 +12,7 @@ import { findSiteForPoint } from '@/shared/utils/geo'
 import { todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
 import { LocationPicker } from './LocationPicker'
+import { SameProblemDialog } from './SameProblemDialog'
 import { WasteScanModal } from './WasteScanModal'
 
 const inputClass = (error) => cn(
@@ -40,7 +42,7 @@ function Field({ label, required = false, error, children }) {
 
 /** Public report form. Calls `onSubmitted(report)` once the photos and the record are saved. */
 export function ReportForm({ initialSiteId = '', onSubmitted }) {
-  const { sites, submitReport } = useApp()
+  const { sites, communityReports, submitReport, joinReport } = useApp()
   const initialSite = sites.find((site) => site.id === initialSiteId) ?? null
   const [photos, setPhotos] = useState([])
   const [category, setCategory] = useState('')
@@ -58,6 +60,10 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const fileInput = useRef(null)
   // Photos waiting in, or reopened in, the AI waste detection window.
   const [scanUrls, setScanUrls] = useState([])
+  // Open reports close by that may show the same problem, asked about before sending; and the answer being saved.
+  const [sameProblem, setSameProblem] = useState(null)
+  const [choosing, setChoosing] = useState('')
+  const [choiceError, setChoiceError] = useState('')
 
   useEffect(() => {
     const urls = previews.current
@@ -161,41 +167,85 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       return
     }
 
+    // Someone may have reported this already: ask before a second report of the same problem is opened.
+    const types = [...new Set(photos.flatMap((photo) => photo.analysis?.types ?? []))]
+    const matches = findNearbyOpenReports({ latitude: location[0], longitude: location[1], category, types }, communityReports)
+    if (matches.length) {
+      setChoiceError('')
+      setSameProblem(matches)
+      return
+    }
     setSubmitting(true)
     try {
-      const stamp = Date.now()
-      const stored = []
-      const analyses = []
-      // On the server the photos were sent and checked as they were picked: the report only names them. In the local demo
-      // they are kept in this browser now, with the check's result.
-      if (apiMode) photos.forEach((photo) => stored.push({ id: photo.serverId, name: photo.file.name }))
-      else {
-        for (const [index, photo] of photos.entries()) {
-          const id = `photo-${stamp}-${index}`
-          await putPhoto(id, await compressImage(photo.file))
-          stored.push({ id, name: photo.file.name })
-          const annotatedPhotoId = photo.annotatedBlob ? `ai-photo-${stamp}-${index}` : null
-          if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
-          analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
-        }
-      }
-      const report = await submitReport({
-        siteId: siteId && siteId !== 'other' ? siteId : null,
-        category,
-        description: description.trim(),
-        latitude: location[0],
-        longitude: location[1],
-        observedAt,
-        photos: stored,
-        ...(apiMode ? {} : { aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` } }),
-        reporter: { name: reporterName.trim(), email: '', contact: contact.trim() },
-      })
-      // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
-      if (!apiMode) await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
-      onSubmitted(report)
+      await send()
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'The report could not be saved. Please try again.')
+      setSubmitError(failure(error))
       setSubmitting(false)
+    }
+  }
+
+  const failure = (error) => (error instanceof Error ? error.message : 'The report could not be saved. Please try again.')
+  const reporter = () => ({ name: reporterName.trim(), email: '', contact: contact.trim() })
+
+  /**
+   * On the server the photos were sent and checked as they were picked: the report only names them. In the local demo they are
+   * kept in this browser now, with the check's result.
+   */
+  async function storePhotos() {
+    const stamp = Date.now()
+    const stored = []
+    const analyses = []
+    if (apiMode) photos.forEach((photo) => stored.push({ id: photo.serverId, name: photo.file.name }))
+    else {
+      for (const [index, photo] of photos.entries()) {
+        const id = `photo-${stamp}-${index}`
+        await putPhoto(id, await compressImage(photo.file))
+        stored.push({ id, name: photo.file.name })
+        const annotatedPhotoId = photo.annotatedBlob ? `ai-photo-${stamp}-${index}` : null
+        if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
+        analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
+      }
+    }
+    return { stamp, stored, analyses }
+  }
+
+  /** A new report. `possibleDuplicateOf` is the report close by that the resident said is a different problem. */
+  async function send(possibleDuplicateOf = null) {
+    const { stamp, stored, analyses } = await storePhotos()
+    const report = await submitReport({
+      siteId: siteId && siteId !== 'other' ? siteId : null,
+      category,
+      description: description.trim(),
+      latitude: location[0],
+      longitude: location[1],
+      observedAt,
+      photos: stored,
+      ...(apiMode ? {} : { aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` } }),
+      ...(possibleDuplicateOf ? { possibleDuplicateOf } : {}),
+      reporter: reporter(),
+    })
+    // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
+    if (!apiMode) await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
+    onSubmitted(report)
+  }
+
+  /** The same problem: the photos go to that report, and the resident follows it. */
+  async function join(target) {
+    const { stamp, stored, analyses } = await storePhotos()
+    // Locally the photo check is kept on the report, so it is worked out again with the new photos (and a new PDF, built when opened).
+    const aiAnalysis = apiMode ? undefined : { ...summarizeAnalyses([...(target.aiAnalysis?.photos ?? []), ...analyses]), pdfId: `ai-report-${stamp}` }
+    const report = await joinReport(target.id, { target, latitude: location[0], longitude: location[1], photos: stored, aiAnalysis, reporter: reporter() })
+    onSubmitted(report)
+  }
+
+  async function choose(choice, run) {
+    setChoosing(choice)
+    setChoiceError('')
+    try {
+      await run()
+    } catch (error) {
+      setChoiceError(failure(error))
+      setChoosing('')
     }
   }
 
@@ -293,6 +343,16 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </Button>
       </div>
 
+      {sameProblem && (
+        <SameProblemDialog
+          matches={sameProblem}
+          busy={choosing}
+          error={choiceError}
+          onJoin={(report) => choose(report.id, () => join(report))}
+          onNew={() => choose('new', () => send(sameProblem[0].report.id))}
+          onClose={() => setSameProblem(null)}
+        />
+      )}
       {scanItems.length > 0 && <WasteScanModal items={scanItems} onResult={handleScanResult} onRemove={removePhoto} onClose={() => setScanUrls([])} />}
     </form>
   )

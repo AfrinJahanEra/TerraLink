@@ -16,7 +16,7 @@ create table report_followers (
 create index report_followers_report_idx on report_followers (report_id);
 
 -- The resident said "this is a different problem" although an open report was close by: a hint for the manager.
-alter table community_reports add column possible_duplicate_of text references community_reports (id);
+alter table community_reports add column possible_duplicate_of text references community_reports (id) on delete set null;
 -- Merged into another report by a manager. Its status becomes rejected (so it leaves every list and count) and its
 -- photos and tracking move to the report it was merged into.
 alter table community_reports add column merged_into text references community_reports (id);

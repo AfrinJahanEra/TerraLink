@@ -93,6 +93,19 @@ export function reportBody(report) {
     reporter_email: trim(report.reporter?.email) || null,
     // The photos were sent (and checked for waste) as they were picked; the report names them by the ids the server made.
     photo_ids: serverIds(report.photos),
+    // The resident said "this is different" to an open report close by: a hint for the manager, who may merge the two.
+    possible_duplicate_of: report.possibleDuplicateOf || null,
+  }
+}
+
+/** Adding photos to a report of the same problem: where the resident stands, their photos and how to reach them. */
+export function joinBody(join) {
+  return {
+    location: { lat: join.latitude, lon: join.longitude },
+    photo_ids: serverIds(join.photos),
+    reporter_name: trim(join.reporter?.name) || null,
+    reporter_contact: trim(join.reporter?.contact) || null,
+    reporter_email: trim(join.reporter?.email) || null,
   }
 }
 
@@ -170,6 +183,20 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: report.category, description: trim(report.description), latitude: report.latitude, longitude: report.longitude, observedAt: isoDay(report.observedAt) })
       return { ...report, id: saved.id, siteId: saved.site_id ?? report.siteId ?? null, trackingToken: saved.tracking_token, status: 'pending' }
     },
+
+    /**
+     * The resident's problem was already reported: their photos join that report, and they follow it with a token of their own.
+     * `join.target` is the report as the form showed it, so it can be remembered like one the resident sent.
+     */
+    async joinReport(reportId, join) {
+      const saved = await api.post(`/public/reports/${encodeURIComponent(reportId)}/join`, joinBody(join))
+      const target = join.target ?? {}
+      rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: target.category, description: trim(target.description), latitude: target.latitude, longitude: target.longitude, observedAt: isoDay(target.observedAt) })
+      return { ...target, id: saved.id, siteId: saved.site_id ?? target.siteId ?? null, trackingToken: saved.tracking_token, joined: true }
+    },
+
+    /** Folds a duplicate into the report it repeats. The server moves its photos, followers and tracking link. */
+    mergeReport: (reportId, into) => change(api.post(`/reports/${encodeURIComponent(reportId)}/merge`, { into })),
 
     /** A manager enters a report for a resident without a smartphone. A photo is optional; nothing is kept for "my reports". */
     async enterReport(report) {

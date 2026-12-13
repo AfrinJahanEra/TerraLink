@@ -236,3 +236,37 @@ test('invitations are followed per person, and an old failure is not mistaken fo
   assert.equal(inviteStatuses(again, [{ id: 11, recipient: 'partner@t.test', status: 'Failed', detail: '' }])[1].status, 'Queued')
   assert.equal(inviteStatuses(again, [{ id: 12, recipient: 'partner@t.test', status: 'Sent', detail: '' }])[1].status, 'Sent')
 })
+
+test('a new report next to an open one says which, so the manager may merge them', () => {
+  assert.equal(reportBody({ category: 'waste', photos: [], possibleDuplicateOf: 'RPT-4' }).possible_duplicate_of, 'RPT-4')
+  assert.equal(reportBody({ category: 'waste', photos: [] }).possible_duplicate_of, null)
+})
+
+test('adding a photo to a report of the same problem follows that report with a token of its own', async () => {
+  const { made, calls, remembered } = actions({ 'POST /public/reports/RPT-4/join': { id: 'RPT-4', tracking_token: 'tok-2', site_id: 'gulshan', stage: 'under_review' } })
+  const target = { id: 'RPT-4', category: 'waste_dumping', description: 'Bags on the bank', latitude: 23.79, longitude: 90.41, observedAt: '2026-12-10T00:00:00+06:00', siteId: 'gulshan' }
+  const report = await made.joinReport('RPT-4', { target, latitude: 23.7901, longitude: 90.4101, photos: [{ id: A }, { id: 'photo-local' }], reporter: { name: ' Rina ', contact: '01712345678' } })
+  assert.equal(calls[0].path, '/public/reports/RPT-4/join')
+  assert.deepEqual(calls[0].body, { location: { lat: 23.7901, lon: 90.4101 }, photo_ids: [A], reporter_name: 'Rina', reporter_contact: '01712345678', reporter_email: null })
+  assert.deepEqual([report.id, report.trackingToken, report.joined], ['RPT-4', 'tok-2', true])
+  assert.deepEqual([remembered[0].id, remembered[0].token, remembered[0].category, remembered[0].observedAt], ['RPT-4', 'tok-2', 'waste_dumping', '2026-12-10'])
+})
+
+test('a merge names the report it folds into and fetches the workspace again', async () => {
+  const { made, calls, refreshed } = actions()
+  await made.mergeReport('RPT-7', 'RPT-4')
+  assert.deepEqual([calls[0].path, calls[0].body], ['/reports/RPT-7/merge', { into: 'RPT-4' }])
+  assert.equal(refreshed(), 1)
+})
+
+test('a report merged into another is followed through that one, not shown on its own', () => {
+  const own = [{ id: 'RPT-7', token: 't7', category: 'waste', observedAt: '2026-12-01' }]
+  const shaped = publicShape({
+    sites: [],
+    reports: [{ id: 'RPT-4', site_id: null, category: 'waste', observed_at: '2026-12-01', stage: 'verified', latitude: 1, longitude: 2, photo_ids: [] }],
+    // The server answers RPT-7's token with the report it was merged into.
+    mine: [{ id: 'RPT-4', stage: 'verified', note: null }],
+    own,
+  })
+  assert.deepEqual(shaped.communityReports.map((report) => [report.id, report.yours]), [['RPT-4', true]])
+})

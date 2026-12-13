@@ -399,3 +399,119 @@ async def test_the_manager_drafts_a_whatsapp_update_about_the_lake(api):
     assert (await api.client.post(path, headers=api.headers(worker))).status_code == 403
     unknown = "/api/v1/reports/RPT-99999/reporter-message"
     assert (await api.client.post(unknown, headers=api.headers(boss))).status_code == 404
+
+
+# --- the same problem reported twice ---------------------------------------------------------------------------------
+
+NEARBY = {"lat": 23.8005, "lon": 90.4009}  # about 30 m east of BANK
+
+
+async def join(api, report_id, photos, location=NEARBY, **changes):
+    body = {"location": location, "photo_ids": [str(photo) for photo in photos], "reporter_contact": "01712345678"}
+    body.update(changes)
+    return await api.client.post(f"/api/v1/public/reports/{report_id}/join", json=body)
+
+
+async def staff_report(api, auth, report_id):
+    listed = (await api.client.get("/api/v1/reports", headers=api.headers(auth))).json()
+    return next((report for report in listed if report["id"] == report_id), None)
+
+
+async def test_a_resident_adds_their_photo_to_a_report_of_the_same_problem(api):
+    _, boss = await manager(api)
+    await api.add_site()
+    first = (await submit(api, [await api.add_photo()])).json()
+    photo = await api.add_photo()
+    response = await join(api, first["id"], [photo], reporter_name="Rina Akter")
+    body = response.json()
+    assert response.status_code == 201, body
+    assert body["id"] == first["id"] and body["stage"] == "submitted" and body["site_name"] == "Test Lake"
+    assert body["tracking_token"] and body["tracking_token"] != first["tracking_token"]
+    media = await api.db.fetchrow("select linked_id from media where id = $1", photo)
+    assert media["linked_id"] == first["id"]  # the photo is now evidence on the first report
+    assert (
+        await api.db.fetchval(
+            "select count(*) from community_reports where id like 'RPT-%' and site_id = 'zz-test-lake'"
+        )
+        == 1
+    )
+    history = await api.db.fetch("select note from report_history where report_id = $1 order by id", first["id"])
+    assert [h["note"] for h in history] == ["Report submitted", "Another resident added a photo"]
+    # Their own link follows the report, and the manager sees who else is waiting for news.
+    mine = await api.client.get("/api/v1/public/reports/mine", params={"tokens": body["tracking_token"]})
+    assert [item["id"] for item in mine.json()] == [first["id"]]
+    staff = await staff_report(api, boss, first["id"])
+    assert staff["followers"] == [{"name": "Rina Akter", "contact": "01712345678", "email": None}]
+    assert len(staff["photo_ids"]) == 2
+
+
+async def test_joining_needs_a_waste_photo_an_open_report_close_by(api):
+    _, boss = await manager(api)
+    await api.add_site()
+    first = (await submit(api, [await api.add_photo()])).json()
+    too_far = await join(api, first["id"], [await api.add_photo()], location=NOWHERE)
+    assert too_far.status_code == 422 and too_far.json()["error"]["code"] == "too_far"
+    clean = await join(api, first["id"], [await api.add_photo(has_waste=False)])
+    assert clean.status_code == 422 and clean.json()["error"]["code"] == "no_waste_in_photos"
+    assert (await join(api, "RPT-99999", [await api.add_photo()])).status_code == 404
+    await review(api, boss, first["id"], "rejected", "Not on the lake")
+    closed = await join(api, first["id"], [await api.add_photo()])
+    assert closed.status_code == 422 and closed.json()["error"]["code"] == "report_closed"
+
+
+async def test_a_different_problem_close_by_is_flagged_for_the_manager(api):
+    _, boss = await manager(api)
+    await api.add_site()
+    first = (await submit(api, [await api.add_photo()])).json()
+    second = (await submit(api, [await api.add_photo()], possible_duplicate_of=first["id"])).json()
+    unknown = (await submit(api, [await api.add_photo()], possible_duplicate_of="RPT-99999")).json()
+    assert (await staff_report(api, boss, second["id"]))["possible_duplicate_of"] == first["id"]
+    assert (await staff_report(api, boss, unknown["id"]))["possible_duplicate_of"] is None  # only a real report
+
+
+async def test_the_manager_merges_a_duplicate_and_nothing_the_resident_sent_is_lost(api):
+    _, boss = await manager(api)
+    await api.add_site()
+    first = (await submit(api, [await api.add_photo()])).json()
+    photo = await api.add_photo()
+    second = (await submit(api, [photo], possible_duplicate_of=first["id"], reporter_contact="01812345678")).json()
+    response = await api.client.post(
+        f"/api/v1/reports/{second['id']}/merge", json={"into": first["id"]}, headers=api.headers(boss)
+    )
+    body = response.json()
+    assert response.status_code == 200, body
+    assert body["id"] == first["id"] and len(body["photo_ids"]) == 2
+    assert body["followers"] == [{"name": "Karim Hossain", "contact": "01812345678", "email": "karim@t.test"}]
+    assert body["history"][-1]["note"] == f"{second['id']} was merged into this report"
+    row = await api.db.fetchrow("select status, merged_into from community_reports where id = $1", second["id"])
+    assert (row["status"], row["merged_into"]) == ("rejected", first["id"])
+    assert (await api.db.fetchval("select linked_id from media where id = $1", photo)) == first["id"]
+    # The merged report leaves the manager's list and the public one; its tracking link now shows the first report.
+    assert await staff_report(api, boss, second["id"]) is None
+    public = [report["id"] for report in (await api.client.get("/api/v1/public/reports")).json()]
+    assert second["id"] not in public and first["id"] in public
+    mine = await api.client.get("/api/v1/public/reports/mine", params={"tokens": second["tracking_token"]})
+    assert [item["id"] for item in mine.json()] == [first["id"]]
+
+
+async def test_a_merge_needs_two_open_reports_and_no_task_on_the_duplicate(api):
+    _, boss = await manager(api)
+    _, worker = await api.add_member("Sabbir Rahman", "coordinator")
+    site = await api.add_site()
+    first = (await submit(api, [await api.add_photo()])).json()["id"]
+    second = (await submit(api, [await api.add_photo()])).json()["id"]
+
+    async def merge(child, into, auth=boss):
+        return await api.client.post(f"/api/v1/reports/{child}/merge", json={"into": into}, headers=api.headers(auth))
+
+    assert (await merge(second, first, worker)).status_code == 403
+    assert (await merge(second, second)).json()["error"]["code"] == "same_report"
+    assert (await merge(second, "RPT-99999")).status_code == 404
+    await api.db.execute(
+        "insert into tasks (id, title, site_id, report_id, origin) values ('ZZ-3', 'Check the bank', $1, $2, 'report')",
+        site,
+        second,
+    )
+    assert (await merge(second, first)).json()["error"]["code"] == "has_tasks"
+    await review(api, boss, first, "rejected", "Not on the lake")
+    assert (await merge(second, first)).json()["error"]["code"] == "report_closed"

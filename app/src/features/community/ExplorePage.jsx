@@ -153,13 +153,18 @@ function ReportRow({ report, siteName, mine, open, onToggle }) {
 export function ExplorePage() {
   const { sites, communityReports, myReportIds } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const mine = useMemo(() => new Set(myReportIds), [myReportIds])
+  // Yours: sent or joined from this device. A report merged into another is followed through that one, which the server marks.
+  const mine = useMemo(() => {
+    const mergedInto = new Map(communityReports.filter((report) => report.mergedInto).map((report) => [report.id, report.mergedInto]))
+    const followed = communityReports.filter((report) => report.yours).map((report) => report.id)
+    return new Set([...myReportIds.map((id) => mergedInto.get(id) ?? id), ...followed])
+  }, [communityReports, myReportIds])
   const filters = FILTERS.filter(([id]) => id !== 'mine' || mine.size > 0)
   const filter = filters.find(([id]) => id === searchParams.get('show')) ?? filters[0]
   const openId = searchParams.get('report')
   const siteName = (id) => sites.find((site) => site.id === id)?.name
 
-  const reports = useMemo(() => [...communityReports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [communityReports])
+  const reports = useMemo(() => communityReports.filter((report) => !report.mergedInto).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [communityReports])
   const shown = reports.filter((report) => filter[2](report, mine))
 
   function setParam(key, value) {

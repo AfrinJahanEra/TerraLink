@@ -153,6 +153,12 @@ def report_record(r: StaffReportOut, *, manager: bool, scans: list[dict] | None 
         if manager
         else {"name": "", "email": "", "contact": ""},
         "submittedVia": r.submitted_via,
+        # The resident said "this is different" to a report close by: the manager may merge the two.
+        "possibleDuplicateOf": r.possible_duplicate_of,
+        # Other residents who added a photo to this report, or whose report was merged into it. Manager only, as above.
+        "followers": [{"name": f.name or "", "email": f.email or "", "contact": f.contact or ""} for f in r.followers]
+        if manager
+        else [],
         "history": [
             {
                 "id": f"h-{r.id}-{n}",
@@ -366,6 +372,7 @@ class WorkspaceService:
         nobody = {"name": "", "email": "", "contact": ""}
         for report in snapshot["communityReports"]:
             report["reporter"] = nobody
+            report["followers"] = []
             report.pop("history", None)
         return {**snapshot, "teamMembers": [], "meetings": [], "notificationLogs": []}
 
