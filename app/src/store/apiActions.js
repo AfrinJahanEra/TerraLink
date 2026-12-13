@@ -98,11 +98,13 @@ export function reportBody(report) {
   }
 }
 
-/** Adding photos to a report of the same problem: where the resident stands, their photos and how to reach them. */
+/** Adding photos to a report of the same problem: where the resident stands, their photos, what they saw and how to reach them. */
 export function joinBody(join) {
   return {
     location: { lat: join.latitude, lon: join.longitude },
     photo_ids: serverIds(join.photos),
+    // Shown under the report's own description, with everyone else's.
+    description: trim(join.description) || null,
     reporter_name: trim(join.reporter?.name) || null,
     reporter_contact: trim(join.reporter?.contact) || null,
     reporter_email: trim(join.reporter?.email) || null,

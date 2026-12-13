@@ -1,6 +1,6 @@
 """Community reports through the real API and database: the public form, staff entry, review and what residents see."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -412,6 +412,11 @@ async def join(api, report_id, photos, location=NEARBY, **changes):
     return await api.client.post(f"/api/v1/public/reports/{report_id}/join", json=body)
 
 
+def without_time(followers):
+    assert all(follower["at"] for follower in followers)
+    return [{key: value for key, value in follower.items() if key != "at"} for follower in followers]
+
+
 async def staff_report(api, auth, report_id):
     listed = (await api.client.get("/api/v1/reports", headers=api.headers(auth))).json()
     return next((report for report in listed if report["id"] == report_id), None)
@@ -422,7 +427,9 @@ async def test_a_resident_adds_their_photo_to_a_report_of_the_same_problem(api):
     await api.add_site()
     first = (await submit(api, [await api.add_photo()])).json()
     photo = await api.add_photo()
-    response = await join(api, first["id"], [photo], reporter_name="Rina Akter")
+    response = await join(
+        api, first["id"], [photo], reporter_name="Rina Akter", description="  The heap is bigger now.  "
+    )
     body = response.json()
     assert response.status_code == 201, body
     assert body["id"] == first["id"] and body["stage"] == "submitted" and body["site_name"] == "Test Lake"
@@ -441,7 +448,9 @@ async def test_a_resident_adds_their_photo_to_a_report_of_the_same_problem(api):
     mine = await api.client.get("/api/v1/public/reports/mine", params={"tokens": body["tracking_token"]})
     assert [item["id"] for item in mine.json()] == [first["id"]]
     staff = await staff_report(api, boss, first["id"])
-    assert staff["followers"] == [{"name": "Rina Akter", "contact": "01712345678", "email": None}]
+    assert without_time(staff["followers"]) == [
+        {"name": "Rina Akter", "contact": "01712345678", "email": None, "description": "The heap is bigger now."}
+    ]
     assert len(staff["photo_ids"]) == 2
 
 
@@ -481,7 +490,17 @@ async def test_the_manager_merges_a_duplicate_and_nothing_the_resident_sent_is_l
     body = response.json()
     assert response.status_code == 200, body
     assert body["id"] == first["id"] and len(body["photo_ids"]) == 2
-    assert body["followers"] == [{"name": "Karim Hossain", "contact": "01812345678", "email": "karim@t.test"}]
+    # The merged report's reporter, with what they wrote and when they sent it.
+    sent_at = await api.db.fetchval("select created_at from community_reports where id = $1", second["id"])
+    assert without_time(body["followers"]) == [
+        {
+            "name": "Karim Hossain",
+            "contact": "01812345678",
+            "email": "karim@t.test",
+            "description": "Plastic bags and household waste piled along the north bank.",
+        }
+    ]
+    assert datetime.fromisoformat(body["followers"][0]["at"]) == sent_at
     assert body["history"][-1]["note"] == f"{second['id']} was merged into this report"
     row = await api.db.fetchrow("select status, merged_into from community_reports where id = $1", second["id"])
     assert (row["status"], row["merged_into"]) == ("rejected", first["id"])

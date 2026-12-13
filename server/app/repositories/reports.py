@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from app.schemas.reports import HistoryEntry, MineOut, PublicReportOut, Reporter, StaffReportOut, TaskRef
+from app.schemas.reports import Follower, HistoryEntry, MineOut, PublicReportOut, Reporter, StaffReportOut, TaskRef
 
 PHOTOS = """coalesce((select jsonb_agg(m.id order by m.created_at, m.id) from media m
                        where m.linked_table = 'community_reports' and m.linked_id = r.id and m.kind = 'report'), '[]')"""
@@ -18,7 +18,8 @@ select r.id, r.site_id, s.name as site_name, r.category, r.description, r.observ
                  from report_history h left join team_members hm on hm.id = h.by_member_id
                  where h.report_id = r.id), '[]') as history,
        c.possible_duplicate_of,
-       coalesce((select jsonb_agg(jsonb_build_object('name', f.name, 'contact', f.contact, 'email', f.email)
+       coalesce((select jsonb_agg(jsonb_build_object('name', f.name, 'contact', f.contact, 'email', f.email,
+                                                     'description', f.description, 'at', f.created_at)
                                   order by f.created_at, f.id)
                  from report_followers f where f.report_id = r.id), '[]') as followers
 from v_reports r
@@ -45,7 +46,7 @@ def to_staff(row) -> StaffReportOut:
         reporter=Reporter(name=row["reporter_name"], contact=row["reporter_contact"], email=row["reporter_email"]),
         tasks=[TaskRef(**task) for task in row["tasks"]],
         history=[HistoryEntry(**entry) for entry in row["history"]],
-        followers=[Reporter(**follower) for follower in row["followers"]],
+        followers=[Follower(**follower) for follower in row["followers"]],
     )  # fmt: skip
 
 
@@ -155,7 +156,7 @@ class ReportsRepository:
         """A report that others may be joined or merged into: its state, locked, and its distance in metres to a pin."""
         return await self.db.fetchrow(
             """select c.status, c.merged_into, c.has_photo_evidence, c.tracking_token_hash,
-                      c.reporter_name, c.reporter_contact, c.reporter_email,
+                      c.reporter_name, c.reporter_contact, c.reporter_email, c.description, c.created_at,
                       exists (select 1 from tasks t where t.report_id = c.id and t.status = 'completed'
                                 and t.resolution ->> 'outcome' = 'resolved') as resolved,
                       exists (select 1 from tasks t where t.report_id = c.id and t.status <> 'cancelled') as has_tasks,
@@ -180,11 +181,14 @@ class ReportsRepository:
             report_id,
         )
 
-    async def add_follower(self, report_id: str, token_hash: str | None, name, contact, email) -> None:
+    async def add_follower(
+        self, report_id: str, token_hash: str | None, name, contact, email, description=None, at=None
+    ) -> None:
+        """`at` is when they reported it: now for a photo added, the merged report's own time for a merge."""
         await self.db.execute(
-            """insert into report_followers (report_id, tracking_token_hash, name, contact, email)
-               values ($1, $2, $3, $4, $5)""",
-            report_id, token_hash, name, contact, email,
+            """insert into report_followers (report_id, tracking_token_hash, name, contact, email, description, created_at)
+               values ($1, $2, $3, $4, $5, $6, coalesce($7, now()))""",
+            report_id, token_hash, name, contact, email, description, at,
         )  # fmt: skip
 
     async def mark_photo_evidence(self, report_id: str) -> None:

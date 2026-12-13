@@ -36,3 +36,12 @@ test('the template names the report and lake in Bangla and English and ends with
     'https://t.example/explore?report=RPT-012',
   ])
 })
+
+test('the template counts the residents who reported it, without naming them', () => {
+  const report = { id: 'RPT-012', status: 'verified', followers: [{ name: 'Rina', contact: '01812345678', description: 'Bigger now' }, { name: '', description: '' }] }
+  const text = templateMessage({ report, siteName: 'Dhanmondi Lake', appUrl: 'https://t.example' })
+  assert.match(text, /3 জন বাসিন্দা সমস্যাটি জানিয়েছেন।/)
+  assert.match(text, /3 residents reported this problem\./)
+  assert.doesNotMatch(text, /Rina|01812345678|Bigger/)
+  assert.doesNotMatch(templateMessage({ report: { id: 'RPT-1', status: 'pending' }, siteName: 'X', appUrl: 'https://t.example' }), /residents reported/)
+})

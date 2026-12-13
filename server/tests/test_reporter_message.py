@@ -2,7 +2,7 @@
 
 from datetime import UTC, date, datetime
 
-from app.schemas.reports import Reporter, StaffReportOut, TaskRef
+from app.schemas.reports import Follower, Reporter, StaffReportOut, TaskRef
 from app.services.reporter_message import ReporterMessageService, build_prompt, facts_of, template_message
 
 APP_URL = "https://terralink.example"
@@ -84,3 +84,24 @@ async def test_falls_back_when_gemini_fails_or_is_not_configured():
     assert "Our field team is working on it." in failed.message
     unset = await service(None).draft_for(report(stage="verified"))
     assert unset.source == "template"
+
+
+def test_more_residents_are_counted_but_never_named():
+    many = report(stage="action_taken").model_copy(
+        update={
+            "followers": [
+                Follower(name="Rina Akter", contact="01812345678", email=None, description="Bigger now, near gate 3"),
+                Follower(name=None, contact=None, email=None, description="Smells bad"),
+            ]
+        }
+    )
+    facts = facts_of(many, APP_URL)
+    assert facts.residents == 3
+    prompt = build_prompt(facts)
+    assert "Residents who reported this problem: 3" in prompt
+    for private in ("Rina", "01812345678", "gate 3", "Smells"):
+        assert private not in prompt
+    text = template_message(facts)
+    assert "3 জন বাসিন্দা" in text and "3 residents reported this problem." in text
+    # One resident: the template says nothing about a count.
+    assert "residents reported" not in template_message(facts_of(report(), APP_URL))

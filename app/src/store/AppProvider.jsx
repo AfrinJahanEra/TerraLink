@@ -222,7 +222,8 @@ function workspaceReducer(state, action) {
       // As the server does it: the duplicate's photos and the people following it move over, and it is closed as merged.
       const { reportId, into, aiAnalysis, childEntry, parentEntry } = action.payload
       const child = state.communityReports.find((report) => report.id === reportId)
-      const sender = child.reporter?.contact || child.reporter?.email ? [child.reporter] : []
+      // Its reporter joins the report with what they wrote and when, as the server does.
+      const sender = { ...child.reporter, description: child.description ?? '', at: child.createdAt }
       return {
         ...state,
         communityReports: state.communityReports.map((report) => {
@@ -231,7 +232,7 @@ function workspaceReducer(state, action) {
           return {
             ...report,
             photos: [...(report.photos ?? []), ...(child.photos ?? [])],
-            followers: [...(report.followers ?? []), ...sender, ...(child.followers ?? [])],
+            followers: [...(report.followers ?? []), sender, ...(child.followers ?? [])],
             ...(aiAnalysis ? { aiAnalysis } : {}),
             history: [...report.history, parentEntry],
           }
@@ -385,7 +386,10 @@ export function AppProvider({ children }) {
   const joinReport = useCallback((reportId, join) => {
     const target = communityReports.find((report) => report.id === reportId)
     if (!target || target.mergedInto || target.resolved || target.status === 'rejected') throw new Error('That report is already closed. Send yours as a new report.')
-    const follower = { name: join.reporter?.name?.trim() ?? '', email: join.reporter?.email?.trim() ?? '', contact: join.reporter?.contact?.trim() ?? '' }
+    const follower = {
+      name: join.reporter?.name?.trim() ?? '', email: join.reporter?.email?.trim() ?? '', contact: join.reporter?.contact?.trim() ?? '',
+      description: join.description?.trim() ?? '', at: new Date().toISOString(),
+    }
     // The history is public, so it says "a resident", never their name.
     const entry = { id: `h-${reportId}-${Date.now()}`, status: target.status, by: 'Resident', at: new Date().toISOString(), note: 'Another resident added a photo' }
     dispatch({ type: 'JOIN_REPORT', payload: { reportId, photos: join.photos ?? [], aiAnalysis: join.aiAnalysis, follower, entry } })

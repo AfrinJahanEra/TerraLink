@@ -1,8 +1,8 @@
 """Drafts the WhatsApp message a manager sends to the resident who reported a problem.
 
 Gemini writes a short Bangla + English message about that lake and how far the report has got. It receives the report's
-facts only (lake, type of problem, stage, task outcomes, date seen): never the reporter's name, phone, email or their own
-description, which can contain personal details. A draft that leaves out the report id, the lake or the link, or that
+facts only (lake, type of problem, stage, task outcomes, date seen, how many residents reported it): never anyone's name,
+phone, email or description, which can contain personal details. A draft that leaves out the report id, the lake or the link, or that
 runs too long, is replaced by the fixed template, as is any failure or a server without a Gemini key.
 """
 
@@ -49,6 +49,7 @@ Rules:
 - At most 45 words in each language. Warm, plain and respectful. No greeting by name.
 - Mention the report id and the lake name exactly as given.
 - Say where the report is now using only the facts given. Never invent dates, people, numbers or promises.
+- If more than one resident reported it, you may say how many, using the number given.
 - If the problem is fixed, thank them for helping their lake.
 - End with the tracking link exactly as given, on its own line.
 - Plain text only: no markdown, no emojis, no hashtags."""
@@ -63,6 +64,8 @@ class MessageFacts:
     outcomes: tuple[str, ...]
     observed: str
     link: str
+    # The reporter and everyone who added a photo or whose report was merged in: a number, never who they are.
+    residents: int = 1
 
 
 def facts_of(report: StaffReportOut, app_url: str) -> MessageFacts:
@@ -80,11 +83,15 @@ def facts_of(report: StaffReportOut, app_url: str) -> MessageFacts:
         outcomes=tuple(outcome for outcome in outcomes if outcome),
         observed=report.observed_at.isoformat(),
         link=f"{app_url.rstrip('/')}/explore?report={report.id}",
+        residents=1 + len(report.followers),
     )
 
 
 def template_message(facts: MessageFacts) -> str:
     bangla, english = STAGE_TEXT.get(facts.stage, STAGE_TEXT["under_review"])
+    if facts.residents > 1:
+        bangla += f" {facts.residents} জন বাসিন্দা সমস্যাটি জানিয়েছেন।"
+        english += f" {facts.residents} residents reported this problem."
     return (
         f"আপনার রিপোর্ট {facts.report_id} ({facts.lake}): {bangla} ধন্যবাদ!\n"
         f"Your report {facts.report_id} ({facts.lake}): {english} Thank you!\n"
@@ -100,6 +107,7 @@ def build_prompt(facts: MessageFacts) -> str:
         f"Problem reported: {facts.problem}, seen on {facts.observed}\n"
         f"Stage now: {facts.stage.replace('_', ' ')}\n"
         f"Cleanup task outcomes: {outcomes}\n"
+        f"Residents who reported this problem: {facts.residents}\n"
         f"Tracking link: {facts.link}"
     )
 

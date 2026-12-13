@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { daysAgoLabel, findNearbyOpenReports } from '../duplicates.js'
+import { daysAgoLabel, findNearbyOpenReports, reportDescriptions } from '../duplicates.js'
 
 const NOW = Date.parse('2026-12-13T12:00:00+06:00')
 const HERE = { latitude: 23.8005, longitude: 90.4006, category: 'waste_dumping', types: ['Plastic'] }
@@ -73,4 +73,19 @@ test('the age reads as words', () => {
   assert.equal(daysAgoLabel(0), 'today')
   assert.equal(daysAgoLabel(1), 'yesterday')
   assert.equal(daysAgoLabel(12), '12 days ago')
+})
+
+test('a report lists its own description first, then each other resident oldest first', () => {
+  const report = {
+    description: 'Plastic heap by the bridge',
+    createdAt: '2026-12-01T09:00:00+06:00',
+    reporter: { name: 'Karim', contact: '', email: '' },
+    followers: [
+      { name: '', contact: '01812345678', email: '', description: 'Bigger now', at: '2026-12-09T10:00:00+06:00' },
+      { name: 'Rina', contact: '', email: '', description: 'Smells too', at: '2026-12-03T10:00:00+06:00' },
+    ],
+  }
+  assert.deepEqual(reportDescriptions(report).map((item) => item.description), ['Plastic heap by the bridge', 'Smells too', 'Bigger now'])
+  assert.equal(reportDescriptions(report)[1].who.name, 'Rina')
+  assert.deepEqual(reportDescriptions({ description: 'Only one' }).map((item) => item.description), ['Only one'])
 })

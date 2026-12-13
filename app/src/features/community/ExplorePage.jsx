@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Lightbox } from '@/shared/components/Lightbox'
 import { PhotoImage } from '@/shared/components/PhotoImage'
 import { ReportThumb } from './ReportCard'
+import { ReportDescriptions } from '@/features/community/components/ReportDescriptions'
 import { ReportProgress } from '@/features/community/components/ReportProgress'
 import { WasteAnalysis } from '@/features/community/components/WasteAnalysis'
 import { Badge } from '@/shared/components/Badge'
@@ -57,7 +58,7 @@ function ReportEvidence({ report, siteName }) {
         <div className="grid aspect-[16/10] place-items-center rounded-xl bg-slate-200 text-xs text-slate-500">No photo</div>
       )}
 
-      <p className="mt-3 text-sm leading-6 text-slate-700">{report.description}</p>
+      <ReportDescriptions report={report} className="mt-3" />
       <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 text-xs">
         <dt className="text-slate-400">Place</dt>
         <dd className="text-slate-700">{siteName ?? 'Outside the monitored water bodies'}</dd>

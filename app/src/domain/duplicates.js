@@ -55,3 +55,16 @@ export function daysAgoLabel(days) {
   if (days === 1) return 'yesterday'
   return `${days} days ago`
 }
+
+/**
+ * Every description on a report, to show one below another: the report's own first, then each resident who added a photo or
+ * whose report was merged into it, oldest first. `who` is the person where the record carries one (the manager's view).
+ */
+export function reportDescriptions(report) {
+  const own = { description: report.description ?? '', at: report.createdAt ?? report.observedAt ?? null, who: report.reporter ?? null }
+  const others = [...(report.followers ?? [])]
+    // By the moment, not the text: the times may carry different offsets ("Z", "+06:00").
+    .sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0))
+    .map((follower) => ({ description: follower.description ?? '', at: follower.at ?? null, who: follower }))
+  return [own, ...others]
+}

@@ -245,9 +245,9 @@ test('a new report next to an open one says which, so the manager may merge them
 test('adding a photo to a report of the same problem follows that report with a token of its own', async () => {
   const { made, calls, remembered } = actions({ 'POST /public/reports/RPT-4/join': { id: 'RPT-4', tracking_token: 'tok-2', site_id: 'gulshan', stage: 'under_review' } })
   const target = { id: 'RPT-4', category: 'waste_dumping', description: 'Bags on the bank', latitude: 23.79, longitude: 90.41, observedAt: '2026-12-10T00:00:00+06:00', siteId: 'gulshan' }
-  const report = await made.joinReport('RPT-4', { target, latitude: 23.7901, longitude: 90.4101, photos: [{ id: A }, { id: 'photo-local' }], reporter: { name: ' Rina ', contact: '01712345678' } })
+  const report = await made.joinReport('RPT-4', { target, latitude: 23.7901, longitude: 90.4101, photos: [{ id: A }, { id: 'photo-local' }], description: ' Bigger now ', reporter: { name: ' Rina ', contact: '01712345678' } })
   assert.equal(calls[0].path, '/public/reports/RPT-4/join')
-  assert.deepEqual(calls[0].body, { location: { lat: 23.7901, lon: 90.4101 }, photo_ids: [A], reporter_name: 'Rina', reporter_contact: '01712345678', reporter_email: null })
+  assert.deepEqual(calls[0].body, { location: { lat: 23.7901, lon: 90.4101 }, photo_ids: [A], description: 'Bigger now', reporter_name: 'Rina', reporter_contact: '01712345678', reporter_email: null })
   assert.deepEqual([report.id, report.trackingToken, report.joined], ['RPT-4', 'tok-2', true])
   assert.deepEqual([remembered[0].id, remembered[0].token, remembered[0].category, remembered[0].observedAt], ['RPT-4', 'tok-2', 'waste_dumping', '2026-12-10'])
 })

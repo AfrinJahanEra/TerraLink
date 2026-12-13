@@ -2,7 +2,8 @@
 --
 -- A resident whose photo shows a problem already reported nearby can add the photo to that report instead of opening a
 -- new one. They become a follower: their own tracking token follows the existing report, and their contact details are
--- kept for the "fixed" update. A manager can also merge a report into another one later.
+-- kept for the "fixed" update. What they wrote is kept too, so the report shows every resident's description. A manager
+-- can also merge a report into another one later: its reporter becomes a follower, with the report's description.
 
 create table report_followers (
   id bigint generated always as identity primary key,
@@ -11,6 +12,8 @@ create table report_followers (
   name text,
   contact text,
   email text,
+  description text,
+  -- When this resident reported it: for a merged report, when that report was sent.
   created_at timestamptz not null default now()
 );
 create index report_followers_report_idx on report_followers (report_id);

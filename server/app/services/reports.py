@@ -58,7 +58,8 @@ class ReportsService:
     async def join(self, report_id: str, data: JoinIn) -> Created:
         """A resident whose problem was already reported adds their photos to that report and follows it.
 
-        They get their own tracking link for it, and their contact is kept for the update when it is fixed."""
+        They get their own tracking link for it; what they wrote is shown with the report, and their contact is kept for
+        the update when it is fixed."""
         photos = await self._waste_photos(data.photo_ids)
         token = secrets.token_urlsafe(24)
         async with self.pool.acquire() as connection, connection.transaction():
@@ -78,6 +79,7 @@ class ReportsService:
                 (data.reporter_name or "").strip() or None,
                 (data.reporter_contact or "").strip() or None,
                 (data.reporter_email or "").strip().lower() or None,
+                (data.description or "").strip() or None,
             )
             await reports.add_history(report_id, target["status"], None, "Another resident added a photo")
             now = await reports.stage(report_id)
@@ -129,8 +131,8 @@ class ReportsService:
         return await self._staff_one(report_id)
 
     async def merge(self, by: Member, report_id: str, data: MergeIn) -> StaffReportOut:
-        """Folds a duplicate into the report it repeats. Its photos, followers and tracking link move to that report,
-        and it is closed as merged, so nothing the resident sent is lost."""
+        """Folds a duplicate into the report it repeats. Its photos, followers, description and tracking link move to
+        that report, and it is closed as merged, so nothing the resident sent is lost."""
         into = data.into.strip()
         if into == report_id:
             raise Invalid("A report cannot be merged into itself.", code="same_report")
@@ -150,14 +152,16 @@ class ReportsService:
                     "This report already has a task. Finish or cancel the task, or keep both reports.",
                     code="has_tasks",
                 )
-            if child["tracking_token_hash"] or child["reporter_contact"] or child["reporter_email"]:
-                await reports.add_follower(
-                    into,
-                    child["tracking_token_hash"],
-                    child["reporter_name"],
-                    child["reporter_contact"],
-                    child["reporter_email"],
-                )
+            # Its reporter joins the report, with what they wrote and when, even when there is no way to reach them.
+            await reports.add_follower(
+                into,
+                child["tracking_token_hash"],
+                child["reporter_name"],
+                child["reporter_contact"],
+                child["reporter_email"],
+                child["description"],
+                child["created_at"],
+            )
             await reports.merge(report_id, into)
             if child["has_photo_evidence"]:
                 await reports.mark_photo_evidence(into)

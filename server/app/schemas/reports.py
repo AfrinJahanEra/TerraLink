@@ -37,6 +37,8 @@ class JoinIn(BaseModel):
 
     location: PinIn
     photo_ids: list[UUID] = Field(min_length=1, max_length=3)
+    # What this resident saw, shown under the report's own description.
+    description: str | None = Field(default=None, max_length=1000)
     reporter_name: str | None = None
     reporter_contact: str | None = None
     reporter_email: str | None = None
@@ -76,6 +78,13 @@ class Reporter(BaseModel):
     email: str | None
 
 
+class Follower(Reporter):
+    """Another resident on the same report: they added a photo, or their report was merged into it."""
+
+    description: str | None = None
+    at: datetime | None = None
+
+
 class StaffReportOut(BaseModel):
     """Everything the manager sees, including who reported it."""
 
@@ -100,7 +109,7 @@ class StaffReportOut(BaseModel):
     created_at: datetime
     possible_duplicate_of: str | None = None
     # Residents who added their photos to this report, or whose report was merged into it.
-    followers: list[Reporter] = Field(default_factory=list)
+    followers: list[Follower] = Field(default_factory=list)
 
 
 class ReporterMessageOut(BaseModel):

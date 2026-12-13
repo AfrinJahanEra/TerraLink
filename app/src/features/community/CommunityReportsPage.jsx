@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ReportCard } from './ReportCard'
 import { ReportDetail } from '@/features/community/components/ReportDetail'
+import { ReportDuplicates } from '@/features/community/components/ReportDuplicates'
 import { ReportReview } from '@/features/community/components/ReportReview'
 import { ResidentReportModal } from '@/features/community/components/ResidentReportModal'
 import { ComparisonModal } from '@/features/compare/ComparisonModal'
@@ -24,7 +25,9 @@ const FILTERS = [
 ]
 
 export function CommunityReportsPage() {
-  const { can, sites, communityReports, enterReport } = useApp()
+  const { can, sites, communityReports: allReports, enterReport } = useApp()
+  // A report merged into another lives on in that one (the server leaves it out already; the local demo keeps it, closed).
+  const communityReports = useMemo(() => allReports.filter((report) => !report.mergedInto), [allReports])
   const [searchParams, setSearchParams] = useSearchParams()
   const [statusFilter, setStatusFilter] = useState(() => (communityReports.some(FILTERS[0].match) ? 'review' : 'all'))
   const [comparingId, setComparingId] = useState(null)
@@ -115,6 +118,13 @@ export function CommunityReportsPage() {
               <div key={selected.id} className={cn('thin-scroll min-h-0 flex-1 overflow-y-auto p-5', !hasPicture && 'pt-14')}>
                 <ReportDetail report={selected} siteName={selectedSite?.name} showPrivate>
                   {selectedSite && canCompare && <Button type="button" variant="secondary" onClick={() => setComparingId(selectedSite.id)} className="mt-5 h-10 w-full">View satellite comparison</Button>}
+                  <ReportDuplicates
+                    report={selected}
+                    reports={communityReports}
+                    canMerge={canReview}
+                    onOpen={openReport}
+                    onMerged={(child, parent) => { openReport(parent); showNotice(`${child} was merged into ${parent}.`) }}
+                  />
                   {canReview && (
                     <div className="mt-5 border-t border-slate-100 pt-5">
                       <ReportReview report={selected} site={selectedSite} onDone={reviewed} />

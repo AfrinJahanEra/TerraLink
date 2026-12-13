@@ -37,9 +37,13 @@ const STAGE_TEXT = {
 export function templateMessage({ report, siteName, appUrl }) {
   const lake = siteName || 'the reported place'
   const [bangla, english] = STAGE_TEXT[reportStage(report)] ?? STAGE_TEXT.under_review
+  // The reporter and every resident who added a photo or whose report was merged in: a number, never who they are.
+  const residents = 1 + (report.followers?.length ?? 0)
+  const banglaCount = residents > 1 ? ` ${residents} জন বাসিন্দা সমস্যাটি জানিয়েছেন।` : ''
+  const englishCount = residents > 1 ? ` ${residents} residents reported this problem.` : ''
   return [
-    `আপনার রিপোর্ট ${report.id} (${lake}): ${bangla} ধন্যবাদ!`,
-    `Your report ${report.id} (${lake}): ${english} Thank you!`,
+    `আপনার রিপোর্ট ${report.id} (${lake}): ${bangla}${banglaCount} ধন্যবাদ!`,
+    `Your report ${report.id} (${lake}): ${english}${englishCount} Thank you!`,
     `${appUrl.replace(/\/$/, '')}/explore?report=${report.id}`,
   ].join('\n')
 }

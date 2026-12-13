@@ -19,7 +19,13 @@ export function ReportThumb({ report, className = 'size-16' }) {
 export function ReportCard({ report, siteName, active = false, onSelect }) {
   const category = REPORT_CATEGORIES[report.category]
   const status = REPORT_STATUS[report.status]
-  const extra = [report.aiAnalysis?.hasWaste && 'AI found waste', report.resolved && 'Resolved'].filter(Boolean)
+  const followers = report.followers?.length ?? 0
+  const extra = [
+    report.aiAnalysis?.hasWaste && 'AI found waste',
+    report.resolved && 'Resolved',
+    report.possibleDuplicateOf && report.status !== 'rejected' && 'Possible duplicate',
+    followers > 0 && `${followers} more ${followers === 1 ? 'resident' : 'residents'}`,
+  ].filter(Boolean)
   return (
     <button
       type="button"

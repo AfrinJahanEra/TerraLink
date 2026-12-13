@@ -229,12 +229,12 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
     onSubmitted(report)
   }
 
-  /** The same problem: the photos go to that report, and the resident follows it. */
+  /** The same problem: the photos and what the resident wrote go to that report, and they follow it. */
   async function join(target) {
     const { stamp, stored, analyses } = await storePhotos()
     // Locally the photo check is kept on the report, so it is worked out again with the new photos (and a new PDF, built when opened).
     const aiAnalysis = apiMode ? undefined : { ...summarizeAnalyses([...(target.aiAnalysis?.photos ?? []), ...analyses]), pdfId: `ai-report-${stamp}` }
-    const report = await joinReport(target.id, { target, latitude: location[0], longitude: location[1], photos: stored, aiAnalysis, reporter: reporter() })
+    const report = await joinReport(target.id, { target, latitude: location[0], longitude: location[1], photos: stored, aiAnalysis, description: description.trim(), reporter: reporter() })
     onSubmitted(report)
   }
 
