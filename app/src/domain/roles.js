@@ -1,4 +1,4 @@
-import { ClipboardCheck, KeyRound, ShieldCheck } from 'lucide-react'
+import { ClipboardCheck, HeartHandshake, KeyRound, ShieldCheck } from 'lucide-react'
 
 export const ROLES = {
   // Only with the server: the demo has no accounts, so the sign-in screen never offers this role.
@@ -41,11 +41,25 @@ export const ROLES = {
   },
 }
 
+// Volunteers are not staff: they sign up themselves, have their own login and pages, and only the server knows them.
+ROLES.volunteer = {
+  id: 'volunteer',
+  label: 'Volunteer',
+  description: 'Say where you can work, ask to be added, and collect certificates.',
+  icon: HeartHandshake,
+  staff: false,
+  volunteer: true,
+  serverOnly: true,
+  capabilities: ['Mark the lakes you can work at', 'Ask the admin to add you', 'Earn certificates for your contributions'],
+  user: { name: 'Volunteer', email: '' },
+}
+
 export const ROLE_LIST = Object.values(ROLES).filter((role) => !role.serverOnly)
 
 /** Where a signed-in role lands: the manager on Reports, where new work arrives; the coordinator on their own tasks. */
 export function homePathFor(roleId) {
   if (roleId === 'admin') return '/team'
+  if (roleId === 'volunteer') return '/volunteer'
   return roleId === 'coordinator' ? '/tasks' : '/community'
 }
 

@@ -7,6 +7,7 @@
 const ADMIN = 'admin' // makes accounts and runs the team list; never sees the programme's work or money
 const MANAGER = 'manager'
 const COORDINATOR = 'coordinator'
+const VOLUNTEER = 'volunteer' // signs up, says where they can work, and works where the project manager assigns them
 
 export const PERMISSIONS = {
   // Pages
@@ -20,7 +21,12 @@ export const PERMISSIONS = {
   'team.view': [ADMIN, MANAGER],
   'reports.view': [MANAGER],
   'assistant.use': [ADMIN, MANAGER, COORDINATOR], // the admin asks about members only
-  'atlas.view': [ADMIN, MANAGER, COORDINATOR], // the water atlas; also open to visitors without an account
+  'atlas.view': [ADMIN, MANAGER, COORDINATOR, VOLUNTEER], // the water atlas; also open to visitors without an account
+  'volunteer.profile': [VOLUNTEER], // their own form, sites, request, assignments and certificates
+  'volunteer.review': [ADMIN], // approve or reject a volunteer, suspend them
+  'volunteer.view': [ADMIN, MANAGER], // approved volunteers and where they can work
+  'volunteer.assign': [MANAGER], // put an approved volunteer on a lake they are available or interested at
+  'certificates.issue': [ADMIN],
 
   // Actions
   'tasks.create': [MANAGER],
@@ -52,6 +58,19 @@ export function can(roleId, permission) {
 
 /** Plain-language summary shown on the Settings tab of Report & settings. Keep it in step with PERMISSIONS above. */
 export const ROLE_ACCESS = {
+  volunteer: {
+    headline: 'Offers time and works where the project manager assigns',
+    can: [
+      'Fill in your details, experience and where you live',
+      'Say which lakes you are available or interested to work at, and change it any time',
+      'Ask the admin to add you to the system',
+      'Accept or decline assignments, and collect certificates for the tasks you contribute to',
+    ],
+    cannot: [
+      'See tasks, budgets, reports or the team',
+      'Be assigned to a lake you did not mark',
+    ],
+  },
   admin: {
     headline: 'Makes accounts and keeps the team list',
     can: [

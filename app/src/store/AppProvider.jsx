@@ -272,7 +272,8 @@ export function AppProvider({ children }) {
     // Signed in: the person's own view (the admin is given the team list, never the programme's records). Signed out: the public one.
     enabled: auth.status === 'ready' || auth.status === 'signedOut',
     admin: auth.me?.role === 'admin',
-    publicOwn: auth.status === 'signedOut' ? publicOwn : null,
+    // A volunteer is signed in but has no programme records (the server refuses /workspace), so they read the public lakes too.
+    publicOwn: auth.status === 'signedOut' || auth.me?.role === 'volunteer' ? publicOwn : null,
   })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
