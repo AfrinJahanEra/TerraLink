@@ -152,3 +152,39 @@ class GeminiAssistantClient:
         if getattr(response, "parsed", None) is not None and isinstance(response.parsed, AssistantPlan):
             return response.parsed
         return AssistantPlan.model_validate_json(response.text)
+
+
+class MessageWriter(Protocol):
+    def write(self, *, system: str, prompt: str) -> str: ...
+
+
+class GeminiMessageWriter:
+    """Writes one short plain-text message (such as a WhatsApp reply to a resident) from facts given in the prompt.
+
+    Same privacy contract as the assistant: callers pass report facts only, never names, phone numbers or emails.
+    """
+
+    def __init__(self, *, api_key: str, model: str = "gemini-3.5-flash-lite", client: Any = None):
+        self.api_key = api_key
+        self.model = model
+        self._client = client
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> GeminiMessageWriter | None:
+        key = (settings.gemini_api_key or "").strip()
+        if not key:
+            return None
+        return cls(api_key=key, model=settings.gemini_model)
+
+    def write(self, *, system: str, prompt: str) -> str:
+        from google import genai
+        from google.genai import types
+
+        if self._client is None:
+            self._client = genai.Client(api_key=self.api_key)
+        response = self._client.models.generate_content(
+            model=self.model,
+            contents=prompt,
+            config=types.GenerateContentConfig(system_instruction=system, temperature=0.4, max_output_tokens=400),
+        )
+        return (response.text or "").strip()

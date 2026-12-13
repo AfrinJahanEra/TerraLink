@@ -8,6 +8,7 @@ import { formatDateTime, formatShortDate } from '@/shared/utils/dates'
 import { Badge } from '@/shared/components/Badge'
 import { Lightbox } from '@/shared/components/Lightbox'
 import { PhotoImage } from '@/shared/components/PhotoImage'
+import { ReporterWhatsApp } from './ReporterWhatsApp'
 import { WasteAnalysis } from './WasteAnalysis'
 
 /**
@@ -73,7 +74,7 @@ export function ReportDetail({ report, siteName, showPrivate = false, children }
         {showPrivate && (
           <>
             <dt className="text-slate-400">Reported by</dt>
-            <dd className="text-slate-700">{report.reporter.name || 'Anonymous'}{contact && <span className="block text-slate-400">{contact}</span>}</dd>
+            <dd className="text-slate-700">{report.reporter.name || 'Anonymous'}{contact && <span className="block text-slate-400">{contact}</span>}<ReporterWhatsApp key={report.id} report={report} siteName={siteName} /></dd>
           </>
         )}
       </dl>

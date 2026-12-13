@@ -82,6 +82,13 @@ class StaffReportOut(BaseModel):
     created_at: datetime
 
 
+class ReporterMessageOut(BaseModel):
+    """A draft message to the resident about their report, for the manager to check and send on WhatsApp."""
+
+    message: str
+    source: Literal["ai", "template"]
+
+
 class PublicReportOut(BaseModel):
     """What the public map shows: no name, no contact, no email, and no rejected reports."""
 

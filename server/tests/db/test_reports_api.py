@@ -378,3 +378,24 @@ async def test_a_report_outside_every_lake_needs_the_task_to_name_one(api):
     assert missing.status_code == 422 and missing.json()["error"]["code"] == "site_needed"
     named = await api.client.post(path, json=draft(coord, site_id=site), headers=api.headers(boss))
     assert named.status_code == 201 and named.json()["site_id"] == site
+
+
+# --- the WhatsApp update to the resident -------------------------------------------------------------------------------
+
+
+async def test_the_manager_drafts_a_whatsapp_update_about_the_lake(api):
+    await api.add_site()
+    report = (await submit(api, [await api.add_photo()])).json()["id"]
+    _, boss = await manager(api)
+    _, worker = await api.add_member("Rahim Uddin", "coordinator")
+    path = f"/api/v1/reports/{report}/reporter-message"
+    response = await api.client.post(path, headers=api.headers(boss))
+    body = response.json()
+    assert response.status_code == 200, body
+    assert body["source"] == "template"  # the tests run without a Gemini key
+    assert report in body["message"] and "Test Lake" in body["message"]
+    assert f"/explore?report={report}" in body["message"]
+    assert "Karim" not in body["message"] and "karim@t.test" not in body["message"]
+    assert (await api.client.post(path, headers=api.headers(worker))).status_code == 403
+    unknown = "/api/v1/reports/RPT-99999/reporter-message"
+    assert (await api.client.post(unknown, headers=api.headers(boss))).status_code == 404
