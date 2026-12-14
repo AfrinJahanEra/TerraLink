@@ -28,6 +28,7 @@ const TeamPage = page(() => import('@/features/team/TeamPage'), 'TeamPage')
 const FieldMapPage = page(() => import('@/features/field-map/FieldMapPage'), 'FieldMapPage')
 const AtlasPage = page(() => import('@/features/atlas/AtlasPage'), 'AtlasPage')
 const VolunteersPage = page(() => import('@/features/volunteers/VolunteersPage'), 'VolunteersPage')
+const DocumentsPage = page(() => import('@/features/documents/DocumentsPage'), 'DocumentsPage')
 const VolunteerAuthPage = page(() => import('@/features/volunteer/VolunteerAuthPage'), 'VolunteerAuthPage')
 const VolunteerProfilePage = page(() => import('@/features/volunteer/VolunteerProfilePage'), 'VolunteerProfilePage')
 const VolunteerAssignmentsPage = page(() => import('@/features/volunteer/VolunteerWorkPages'), 'VolunteerAssignmentsPage')
@@ -138,6 +139,7 @@ function AppRoutes() {
           <Route path="/expenses" element={<Navigate to="/budget" replace />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/volunteers" element={<VolunteersPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
           {/* The progress report is a floating page now; old links open it over the Reports tab. */}
           <Route path="/reports" element={<Navigate to="/community?sheet=report" replace />} />
         </Route>

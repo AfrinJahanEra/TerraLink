@@ -16,6 +16,9 @@ from app.core.hardening import IpRateLimiter, client_ip
 from app.core.logging import configure_logging
 from app.core.security import TokenVerifier
 from app.db.pool import create_pool
+from app.integrations.embeddings import GeminiEmbedder
+from app.integrations.gemini_docs import GeminiDocumentAnswerer
+from app.integrations.gemini_graph import GeminiGraphExtractor
 from app.integrations.openrouter_vision import OpenRouterWasteVerifier
 from app.integrations.storage import DiskStorage
 from app.integrations.supabase_auth import SupabaseAuthAdmin
@@ -60,6 +63,9 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
     app.state.storage = DiskStorage(settings.storage_dir)
     app.state.detector = None  # loaded when the server starts; tests put their own here
     app.state.vision_verifier = OpenRouterWasteVerifier.from_settings(settings)
+    app.state.embedder = GeminiEmbedder.from_settings(settings)  # None without GEMINI_API_KEY
+    app.state.doc_answerer = GeminiDocumentAnswerer.from_settings(settings)
+    app.state.doc_graph = GeminiGraphExtractor.from_settings(settings)
     app.state.verifier = TokenVerifier(settings)
     app.state.auth_admin = SupabaseAuthAdmin(settings)
     app.state.public_limiter = IpRateLimiter()

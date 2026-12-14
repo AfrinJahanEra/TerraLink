@@ -13,10 +13,13 @@ from app.core.config import Settings, get_settings
 from app.db.pool import create_pool
 from app.integrations.dynamic_world import GeeDynamicWorldEstimator
 from app.integrations.email import Mailer, SmtpMailer
+from app.integrations.embeddings import GeminiEmbedder
+from app.integrations.gemini_graph import GeminiGraphExtractor
 from app.integrations.storage import DiskStorage
 from app.ml.satellite_waste import OnnxSatelliteWasteSegmenter
 from app.repositories.jobs import Job, JobsRepository
 from app.services.delivery import deliver, remind_due_tasks
+from app.services.documents import DocumentsService
 from app.services.media_cleanup import purge_unattached
 from app.services.satellite import SatelliteService
 from app.services.satellite_waste import SatelliteWasteService
@@ -52,6 +55,17 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
     async def remind(job: Job) -> dict:
         return await remind_due_tasks(pool)
 
+    docs = DocumentsService(
+        pool, storage, GeminiEmbedder.from_settings(settings), None, min_similarity=settings.docs_min_similarity,
+        graph=GeminiGraphExtractor.from_settings(settings), graph_enabled=settings.docs_graph_enabled,
+    )  # fmt: skip
+
+    async def ingest_document(job: Job) -> dict:
+        return await docs.run_ingest_job(job)
+
+    async def extract_graph(job: Job) -> dict:
+        return await docs.run_graph_job(job)
+
     sat = SatelliteService(pool, storage, dw_estimator=GeeDynamicWorldEstimator.from_settings(settings))
     sat_waste = SatelliteWasteService(
         pool,
@@ -77,6 +91,8 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
         "satellite_composite": satellite_observe,
         "monthly_monitoring": monthly_monitoring,
         "satellite_waste_scan": satellite_waste_scan,
+        "ingest_document": ingest_document,
+        "extract_graph": extract_graph,
     }
 
 

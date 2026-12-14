@@ -67,6 +67,17 @@ class Settings(BaseSettings):
     # The assistant (BACKEND_PLAN.md §4d). Free key from Google AI Studio.
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Document search (docs/DOCUMENT_SEARCH.md): the model that turns passages and questions into vectors, and how close
+    # (cosine similarity, 0 to 1) a passage must be to count as a match. 0.45 is a starting point: tune it with
+    # `python -m scripts.docs_eval` on your own questions.
+    gemini_embedding_model: str = "gemini-embedding-001"
+    docs_min_similarity: float = Field(default=0.45, ge=0.0, le=1.0)
+    # The graph of links between things the documents name (docs/DOCUMENT_SEARCH.md, "Graph"). Off by default: reading
+    # the links costs about one Gemini call per six passages. Hops is how far a question's passages are followed through
+    # shared entities; extra is how many linked passages may be added to an answer.
+    docs_graph_enabled: bool = False
+    docs_graph_hops: int = Field(default=2, ge=1, le=3)
+    docs_graph_extra: int = Field(default=3, ge=0, le=6)
     # Password of the read-only database login its queries will run as (app/db/assistant_login.py).
     assistant_db_password: str = ""
     turnstile_secret: str = ""
