@@ -11,10 +11,13 @@ set -euo pipefail
 
 SERVER="$(cd "$(dirname "$0")/.." && pwd)"
 NAME="terralink-test-db-$$"
-IMAGE="postgis/postgis:15-3.4" # Supabase runs Postgres 15 with PostGIS
+IMAGE="terralink-test-db:15-postgis-pgvector" # Supabase runs Postgres 15 with PostGIS and pgvector; see test_db.Dockerfile
 
 docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop and try again." >&2; exit 1; }
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+
+# PostGIS plus pgvector. The first build downloads a package; after that Docker's cache makes this a no-op.
+docker build -q --platform linux/amd64 -t "$IMAGE" -f "$SERVER/scripts/test_db.Dockerfile" "$SERVER/scripts" >/dev/null
 
 echo "Starting a throwaway $IMAGE ..." >&2
 docker run -d --name "$NAME" --platform linux/amd64 -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres "$IMAGE" >/dev/null
