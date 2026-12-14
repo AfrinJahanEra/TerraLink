@@ -1,0 +1,378 @@
+"""Document search on a real database with pgvector: the tables, the hybrid search, adding a PDF and having the worker read
+it, who may do what, and a question answered with citations (docs/DOCUMENT_SEARCH.md).
+
+Gemini is replaced by a bag-of-words embedder and a scripted answerer (tests/doc_fakes.py); everything else is real: the
+PDF is parsed, cut up, stored, searched in Postgres and cited."""
+
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, patch
+from uuid import UUID, uuid4
+
+import asyncpg
+import pytest
+
+from app.core.config import Settings
+from app.integrations.embeddings import DIMENSIONS, EmbeddingUnavailable
+from app.integrations.gemini import AssistantPlan
+from app.integrations.gemini_docs import DocAnswer
+from app.integrations.storage import DiskStorage
+from app.repositories.documents import DocumentsRepository, keyword_query, vector_literal
+from app.repositories.jobs import Job
+from app.repositories.team import TeamRepository
+from app.schemas.assistant import AskIn
+from app.services.assistant import AssistantService, _MemberRateLimiter
+from app.services.documents import DocumentsService
+from tests.db.conftest import fails
+from tests.doc_fakes import BagOfWordsEmbedder, ScriptedAnswerer, make_pdf, sentences
+
+QUESTION = "how is the matter of permit handled in practice"
+
+
+def pdf_about(topic, pages=3, on_page=None):
+    """A PDF whose pages are all about `topic`, or only page `on_page` is (the rest are about something else)."""
+    return make_pdf([sentences(topic if on_page in (None, number) else "filler", 4) for number in range(1, pages + 1)])
+
+
+# --- the tables ----------------------------------------------------------------------------------------------------
+
+
+async def insert_document(db, title="Water Act 2013", sha=None, status="ready"):
+    return await db.fetchval(
+        """insert into documents (title, file_name, path, sha256, size_bytes, status, ready_at, error)
+           values ($1, 'act.pdf', $2, $3, 1000, $4, case when $4 = 'ready' then now() end,
+                   case when $4 = 'failed' then 'x' end) returning id""",
+        title, f"{uuid4()}.pdf", sha or uuid4().hex * 2, status,
+    )  # fmt: skip
+
+
+async def insert_chunk(db, document, ordinal, body, *, pages=(1, 1), embedding=None):
+    vector = vector_literal(embedding or BagOfWordsEmbedder.vector(body))
+    return await db.fetchval(
+        """insert into document_chunks (document_id, ordinal, page_start, page_end, body, token_estimate, embedding)
+           values ($1, $2, $3, $4, $5, 10, $6::text::vector) returning id""",
+        document, ordinal, pages[0], pages[1], body, vector,
+    )  # fmt: skip
+
+
+async def test_the_vector_extension_and_the_768_number_column_are_there(db):
+    assert await db.fetchval("select count(*) from pg_extension where extname = 'vector'") == 1
+    size = await db.fetchval(
+        "select atttypmod from pg_attribute where attrelid = 'document_chunks'::regclass and attname = 'embedding'"
+    )
+    assert size == DIMENSIONS == 768
+    index = await db.fetchval("select indexdef from pg_indexes where indexname = 'document_chunks_embedding_idx'")
+    assert "hnsw" in index and "vector_cosine_ops" in index
+
+
+async def test_the_same_file_cannot_be_added_twice(db):
+    sha = "a" * 64
+    await insert_document(db, sha=sha)
+    await fails(db, "insert into documents (title, file_name, path, sha256, size_bytes) values ('Other', 'o.pdf', 'o', $1, 5)",
+                sha, kind=asyncpg.UniqueViolationError)  # fmt: skip
+
+
+async def test_a_document_is_ready_exactly_when_it_says_when_and_a_failure_says_why(db):
+    row = "insert into documents (title, file_name, path, sha256, size_bytes, status, ready_at, error) values ('T', 'f', 'p', $1, 5, $2, $3, $4)"
+    await fails(db, row, "b" * 64, "ready", None, None)
+    await fails(db, row, "c" * 64, "queued", datetime.now(UTC), None)
+    await fails(db, row, "d" * 64, "failed", None, None)
+
+
+async def test_a_passage_must_have_the_right_number_of_numbers_and_sane_pages(db):
+    document = await insert_document(db)
+    insert = "insert into document_chunks (document_id, ordinal, page_start, page_end, body, token_estimate, embedding) values ($1, 0, $2, $3, 'text', 5, $4::text::vector)"
+    await fails(db, insert, document, 1, 1, "[1,2,3]", kind=asyncpg.DataError)  # 3 numbers, not 768
+    await fails(
+        db, insert, document, 3, 2, vector_literal(BagOfWordsEmbedder.vector("x"))
+    )  # page_end before page_start
+
+
+async def test_removing_a_document_removes_its_passages(db):
+    document = await insert_document(db)
+    await insert_chunk(db, document, 0, "some text")
+    await db.execute("delete from documents where id = $1", document)
+    assert await db.fetchval("select count(*) from document_chunks") == 0
+
+
+async def test_only_the_server_can_read_the_library_never_the_browser_or_the_assistants_sql(db):
+    for role in ("anon", "authenticated", "terralink_assistant"):
+        for table in ("documents", "document_chunks"):
+            for privilege in ("select", "insert", "update", "delete"):
+                assert not await db.fetchval(
+                    "select has_table_privilege($1, $2, $3)", role, f"public.{table}", privilege
+                )
+
+
+# --- search --------------------------------------------------------------------------------------------------------
+
+
+async def test_the_passage_about_the_question_comes_first_and_an_unrelated_question_finds_nothing_close(db):
+    document = await insert_document(db)
+    await insert_chunk(db, document, 0, " ".join(sentences("permit", 3)), pages=(2, 2))
+    await insert_chunk(db, document, 1, " ".join(sentences("river", 3)), pages=(5, 5))
+    await insert_chunk(db, document, 2, " ".join(sentences("waste", 3)), pages=(9, 9))
+    repo = DocumentsRepository(db)
+    hits = await repo.search(BagOfWordsEmbedder.vector(QUESTION), QUESTION)
+    assert hits[0].page_start == 2 and hits[0].similarity > 0.6 and hits[0].title == "Water Act 2013"
+    far = await repo.search(BagOfWordsEmbedder.vector("volcano magma"), "volcano magma")
+    assert all(h.similarity < 0.3 for h in far)  # whatever is returned, none of it is close: the service drops it
+
+
+async def test_a_rare_word_finds_its_passage_by_keyword_even_when_the_meaning_match_is_weak(db):
+    document = await insert_document(db)
+    for ordinal in range(40):  # more passages than the meaning search keeps (30), so the word match has to carry it
+        await insert_chunk(
+            db, document, ordinal, f"{' '.join(sentences('filler', 2))} number {ordinal}", pages=(ordinal + 1,) * 2
+        )
+    needle = await insert_chunk(
+        db,
+        document,
+        40,
+        "Ramsar designation applies to this wetland " + " ".join(sentences("filler", 2)),
+        pages=(41, 41),
+    )
+    hits = await DocumentsRepository(db).search(BagOfWordsEmbedder.vector("zzz"), "Ramsar", limit=8)
+    assert needle in [h.chunk_id for h in hits]
+
+
+async def test_keyword_search_works_on_bangla_words(db):
+    document = await insert_document(db)
+    bangla = await insert_chunk(db, document, 0, "লেকের পাড়ে নির্মাণ নিষিদ্ধ করা হয়েছে এবং জলাভূমি ভরাট করা যাবে না।")
+    await insert_chunk(db, document, 1, "Unrelated English text about something else entirely.")
+    found = await db.fetch(
+        "select id from document_chunks where fts @@ to_tsquery('simple', $1)", keyword_query("নির্মাণ নিষিদ্ধ")
+    )
+    assert [row["id"] for row in found] == [bangla]
+
+
+async def test_a_hostile_query_string_is_only_ever_data(db):
+    document = await insert_document(db)
+    await insert_chunk(db, document, 0, "plain text about lakes")
+    hits = await DocumentsRepository(db).search([0.0] * (DIMENSIONS - 1) + [1.0], "x'); drop table documents; -- | & !")
+    assert isinstance(hits, list) and await db.fetchval("select count(*) from documents") == 1
+
+
+# --- the whole thing through the service and the API ----------------------------------------------------------------
+
+
+@pytest.fixture
+async def lib(api, tmp_path):
+    """The API on a real database with a folder for files and fake Gemini clients. Returns the pieces tests need."""
+    api.app.state.storage = DiskStorage(tmp_path)
+    api.app.state.embedder = BagOfWordsEmbedder()
+    api.app.state.doc_answerer = ScriptedAnswerer(DocAnswer(answer="Filling a lake needs a permit [c1].", used=["c1"]))
+    admin_id, admin_auth = await api.add_member("Admin Docs", "admin")
+    manager_id, manager_auth = await api.add_member("Manager Docs", "manager")
+    _, coordinator_auth = await api.add_member("Field Docs", "coordinator")
+    _, volunteer_auth = await api.add_member("Volly Docs", "volunteer", job_title="Volunteer")
+    service = DocumentsService(
+        api.app.state.pool, api.app.state.storage, api.app.state.embedder, api.app.state.doc_answerer
+    )
+
+    class Lib:
+        pass
+
+    lib = Lib()
+    lib.api, lib.service, lib.admin_id, lib.manager_id = api, service, admin_id, manager_id
+    lib.manager_auth = manager_auth
+    lib.admin, lib.manager = api.headers(admin_auth), api.headers(manager_auth)
+    lib.coordinator, lib.volunteer = api.headers(coordinator_auth), api.headers(volunteer_auth)
+    lib.pool, lib.storage = api.app.state.pool, api.app.state.storage
+    return lib
+
+
+async def add(lib, pdf, title="Water Act 2013", headers=None, **form):
+    return await lib.api.client.post(
+        "/api/v1/admin/documents",
+        headers=headers or lib.admin,
+        files={"file": ("act.pdf", pdf, "application/pdf")},
+        data={"title": title, "publisher": "Government of Bangladesh", "language": "en", **form},
+    )
+
+
+async def read(lib, response):
+    """Has the worker read the document that `add` returned; returns the document as the library lists it."""
+    document_id = UUID(response.json()["id"])
+    await lib.service.ingest(document_id)
+    return await lib.service.get(document_id)
+
+
+async def test_an_admin_adds_a_pdf_and_the_worker_makes_it_searchable_with_its_pages(lib):
+    response = await add(lib, pdf_about("permit", pages=3, on_page=2), source_url="https://example.org/act.pdf")
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["status"] == "queued" and body["title"] == "Water Act 2013" and body["chunk_count"] == 0
+    queued = await lib.api.db.fetchval(
+        "select count(*) from jobs where type = 'ingest_document' and payload->>'document_id' = $1", body["id"]
+    )
+    assert queued == 1
+
+    document = await read(lib, response)
+    assert document.status == "ready" and document.page_count == 3 and document.chunk_count >= 1
+    assert document.ready_at is not None and document.error is None
+    hits = await lib.service.search(QUESTION)
+    assert hits and hits[0].title == "Water Act 2013" and hits[0].page_start <= 2 <= hits[0].page_end
+
+
+async def test_reading_a_document_twice_leaves_one_set_of_passages(lib):
+    response = await add(lib, pdf_about("permit"))
+    first = await read(lib, response)
+    second = await read(lib, response)
+    count = await lib.api.db.fetchval("select count(*) from document_chunks where document_id = $1", first.id)
+    assert count == first.chunk_count == second.chunk_count
+
+
+async def test_a_question_is_answered_from_the_best_passages_with_the_page_to_open(lib):
+    await read(lib, await add(lib, pdf_about("permit", pages=2), title="Water Act 2013"))
+    await read(lib, await add(lib, pdf_about("river", pages=2), title="River Guide"))
+    answer = await lib.service.answer("Is a permit needed to fill a lake?", QUESTION)
+    assert answer.found and answer.text == "Filling a lake needs a permit [1]."
+    citation = answer.citations[0]
+    assert citation.title == "Water Act 2013" and citation.page_start >= 1 and citation.excerpt.startswith("Clause")
+    shown = lib.service.answerer.seen[0][1]  # what Gemini was shown: passages only, the best one first
+    assert shown[0].label == "c1" and "Water Act 2013" in shown[0].source and "permit" in shown[0].text
+
+
+async def test_a_question_the_documents_do_not_touch_says_so_without_asking_gemini(lib):
+    await read(lib, await add(lib, pdf_about("permit")))
+    answer = await lib.service.answer("volcano magma eruption")
+    assert answer.found is False and "could not find" in answer.text
+    assert lib.service.answerer.seen == []
+
+
+async def test_an_empty_library_says_there_is_nothing_yet(lib):
+    await lib.api.db.execute("delete from documents")
+    answer = await lib.service.answer("anything at all")
+    assert answer.found is False and "No documents have been added" in answer.text
+
+
+async def test_the_assistant_answers_a_law_question_from_the_library_end_to_end(lib):
+    await read(lib, await add(lib, pdf_about("permit", pages=2)))
+    plan = AssistantPlan(doc_query=QUESTION, title="Water Act")
+
+    class Planner:
+        def plan(self, **_):
+            return plan
+
+    svc = AssistantService(
+        lib.pool,
+        Settings(_env_file=None, gemini_api_key="k", assistant_db_password="x" * 20),
+        planner=Planner(),
+        executor=AsyncMock(side_effect=AssertionError("the database must not be queried")),
+        rate_limiter=_MemberRateLimiter(max_requests=10),
+        documents=lib.service,
+    )
+    manager = await TeamRepository(lib.pool).by_auth_user_id(lib.manager_auth)
+    out = await svc.ask(manager, AskIn(question="Is a permit needed to fill a lake?"))
+    assert out.display == "document" and out.document.found and out.document.citations[0].title == "Water Act 2013"
+    messages = await lib.api.db.fetch("select role, content, sql from assistant_messages order by id desc limit 2")
+    assert [m["role"] for m in messages] == ["assistant", "user"] and messages[0]["sql"] is None
+
+
+async def test_who_may_add_list_and_open_documents(lib):
+    pdf = pdf_about("permit")
+    assert (await add(lib, pdf, headers=lib.manager)).status_code == 403  # the admin curates the library
+    assert (await add(lib, pdf, headers=lib.coordinator)).status_code == 403
+    added = await add(lib, pdf)
+    document_id = added.json()["id"]
+    await read(lib, added)
+
+    client = lib.api.client
+    for headers in (lib.admin, lib.manager, lib.coordinator):
+        listing = await client.get("/api/v1/documents", headers=headers)
+        assert [d["id"] for d in listing.json()] == [document_id]
+    assert (await client.get("/api/v1/documents", headers=lib.volunteer)).status_code == 403  # no assistant, no library
+    assert (await client.get("/api/v1/documents")).status_code == 401
+
+    opened = await client.get(f"/api/v1/documents/{document_id}/file", headers=lib.coordinator)
+    assert opened.status_code == 200 and opened.headers["content-type"] == "application/pdf" and opened.content == pdf
+
+
+async def test_a_document_still_being_read_is_hidden_from_everyone_but_the_admin(lib):
+    added = await add(lib, pdf_about("permit"))  # queued, not read yet
+    document_id = added.json()["id"]
+    client = lib.api.client
+    assert (await client.get("/api/v1/documents", headers=lib.manager)).json() == []
+    assert (await client.get(f"/api/v1/documents/{document_id}/file", headers=lib.manager)).status_code == 404
+    assert [d["status"] for d in (await client.get("/api/v1/documents", headers=lib.admin)).json()] == ["queued"]
+    assert (await client.get(f"/api/v1/documents/{document_id}/file", headers=lib.admin)).status_code == 200
+
+
+async def test_the_same_pdf_twice_and_files_that_are_not_pdfs_are_refused(lib):
+    pdf = pdf_about("permit")
+    assert (await add(lib, pdf)).status_code == 201
+    twice = await add(lib, pdf, title="Same file again")
+    assert twice.status_code == 409 and "already in the library as" in twice.json()["error"]["message"]
+    not_a_pdf = await add(lib, b"just some words", title="Not a PDF")
+    assert not_a_pdf.status_code == 422 and not_a_pdf.json()["error"]["code"] == "not_a_pdf"
+    assert (await add(lib, pdf_about("river"), title="x")).status_code == 422  # a title of one letter
+    assert (await add(lib, pdf_about("waste"), source_url="ftp://nope")).status_code == 422
+    # A refused file leaves nothing behind in storage.
+    stored = list((lib.storage.root / "documents").glob("*.pdf"))
+    assert len(stored) == 1
+
+
+async def test_a_pdf_over_the_size_limit_is_refused(lib, monkeypatch):
+    monkeypatch.setattr("app.services.documents.MAX_BYTES", 500)
+    big = await add(lib, pdf_about("permit"))
+    assert big.status_code == 422 and big.json()["error"]["code"] == "too_big"
+
+
+async def test_a_scan_fails_with_a_reason_and_can_be_read_again_after_it_is_fixed(lib):
+    scanned = await add(lib, make_pdf([["x"], ["y"], ["z"]]), title="Scanned guide")
+    document = await read(lib, scanned)
+    assert document.status == "failed" and "OCR" in document.error and document.chunk_count == 0
+    document_id = scanned.json()["id"]
+
+    client = lib.api.client
+    assert (await client.post(f"/api/v1/admin/documents/{document_id}/retry", headers=lib.manager)).status_code == 403
+    retried = await client.post(f"/api/v1/admin/documents/{document_id}/retry", headers=lib.admin)
+    assert retried.status_code == 200 and retried.json()["status"] == "queued" and retried.json()["error"] is None
+    assert (await client.post(f"/api/v1/admin/documents/{document_id}/retry", headers=lib.admin)).status_code == 409
+    assert (await client.post(f"/api/v1/admin/documents/{uuid4()}/retry", headers=lib.admin)).status_code == 404
+
+
+async def test_a_quota_problem_is_tried_again_and_only_the_last_failure_marks_the_document(lib):
+    added = await add(lib, pdf_about("permit"))
+    document_id = UUID(added.json()["id"])
+
+    def refuse(texts):
+        raise EmbeddingUnavailable("quota")
+
+    lib.service.embedder.embed_documents = refuse
+    with pytest.raises(EmbeddingUnavailable):
+        await lib.service.ingest(document_id, final_attempt=False)
+    assert (await lib.service.get(document_id)).status == "processing"  # the worker will try again later
+    with pytest.raises(EmbeddingUnavailable):
+        await lib.service.run_ingest_job(Job(1, "ingest_document", {"document_id": str(document_id)}, 3, 3))
+    failed = await lib.service.get(document_id)
+    assert failed.status == "failed" and "quota" in failed.error and failed.chunk_count == 0
+
+
+async def test_without_a_gemini_key_a_document_says_so_instead_of_waiting_forever(lib):
+    added = await add(lib, pdf_about("permit"))
+    keyless = DocumentsService(lib.pool, lib.storage, None, None)
+    result = await keyless.ingest(UUID(added.json()["id"]))
+    assert "Gemini key" in result["failed"]
+    assert (await keyless.answer("anything")).found is False
+
+
+async def test_removing_a_document_removes_its_passages_and_its_file(lib):
+    added = await add(lib, pdf_about("permit"))
+    document = await read(lib, added)
+    document_id = added.json()["id"]
+    client = lib.api.client
+    assert (await client.delete(f"/api/v1/admin/documents/{document_id}", headers=lib.manager)).status_code == 403
+    assert (await client.delete(f"/api/v1/admin/documents/{document_id}", headers=lib.admin)).status_code == 204
+    assert await lib.api.db.fetchval("select count(*) from document_chunks where document_id = $1", document.id) == 0
+    assert not list((lib.storage.root / "documents").glob("*.pdf"))
+    assert (await client.delete(f"/api/v1/admin/documents/{document_id}", headers=lib.admin)).status_code == 404
+    assert (await lib.service.ingest(UUID(document_id)))["skipped"]  # a job that was still queued finds nothing to do
+
+
+@patch("app.services.documents.extract_pages", side_effect=OSError("disk gone"))
+async def test_an_unexpected_error_marks_the_document_failed_on_the_last_try(_extract, lib):
+    added = await add(lib, pdf_about("permit"))
+    with pytest.raises(OSError):
+        await lib.service.ingest(UUID(added.json()["id"]), final_attempt=True)
+    assert (await lib.service.get(UUID(added.json()["id"]))).status == "failed"
