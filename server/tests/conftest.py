@@ -21,3 +21,12 @@ async def client():
     transport = httpx.ASGITransport(app=create_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
         yield http
+
+
+@pytest_asyncio.fixture
+async def mcp_app(monkeypatch):
+    """TerraLink's MCP server on a fresh app, with fakes in place of the database (tests/mcp_fakes.py)."""
+    from tests.mcp_fakes import running
+
+    async with running(monkeypatch) as harness:
+        yield harness

@@ -19,6 +19,7 @@ from app.db.pool import create_pool
 from app.integrations.openrouter_vision import OpenRouterWasteVerifier
 from app.integrations.storage import DiskStorage
 from app.integrations.supabase_auth import SupabaseAuthAdmin
+from app.mcp.server import build_mcp
 from app.ml.waste_detector import DetectorUnavailable, WasteDetector
 
 API_VERSION = "0.1.0"
@@ -43,7 +44,8 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
                 log.warning("%s", error.message)
         if app.state.vision_verifier is not None:
             log.info("OpenRouter vision fallback enabled (%s)", ", ".join(app.state.vision_verifier.models))
-        yield
+        async with app.state.mcp.session_manager.run():  # the MCP server at /mcp (docs/MCP.md)
+            yield
         if app.state.vision_verifier is not None:
             await app.state.vision_verifier.close()
         await app.state.verifier.close()
@@ -99,6 +101,7 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
         allow_credentials=False,  # the browser sends a bearer token, never cookies
     )
     app.include_router(api_router, prefix="/api/v1")
+    app.state.mcp = build_mcp(app)
 
     @app.get("/health", tags=["health"])
     async def health() -> dict:

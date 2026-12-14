@@ -60,7 +60,9 @@ class AccessKeysService:
     async def create(self, member: Member, data: AccessKeyIn) -> AccessKeyCreated:
         if not may_make_keys(member.app_role):
             raise Forbidden("Your role has nothing an AI tool could read, so it cannot make access keys.")
-        name = need_text(data.name, 2, "Give the key a name, for example 'Claude Code on my laptop'.", code="name_needed")
+        name = need_text(
+            data.name, 2, "Give the key a name, for example 'Claude Code on my laptop'.", code="name_needed"
+        )
         if len(name) > NAME_MAX:
             raise Invalid(f"Keep the name under {NAME_MAX} characters.", code="name_too_long")
         repo = AccessKeysRepository(self.pool)

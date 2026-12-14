@@ -42,3 +42,6 @@ earthengine-api==1.7.56
 # AI assistant text-to-SQL (Gemini structured JSON + AST SQL guard)
 google-genai==3.9.0
 sqlglot==30.40.0
+
+# TerraLink's MCP server at /mcp: read-only tools for AI clients (docs/MCP.md)
+mcp==2.3.0

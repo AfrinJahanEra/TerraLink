@@ -33,7 +33,8 @@ class Lake(BaseModel):
     center_lat_lon: list[float] = Field(description="[latitude, longitude]")
     outline_geojson: dict[str, Any] | None = Field(
         default=None,
-        description="The lake's outline as a GeoJSON Polygon ([longitude, latitude] pairs). Only when one lake is asked for.",
+        description="The lake's outline as a GeoJSON Polygon ([longitude, latitude] pairs). "
+        "Only when one lake is asked for.",
     )
 
 
@@ -136,8 +137,10 @@ class ProjectCosts(BaseModel):
     summary: str
     currency: str = "BDT"
     planned_total_bdt: float
-    spent_bdt: float
-    pending_bdt: float = Field(description="Expenses waiting for the manager's approval.")
-    remaining_bdt: float
+    spent_bdt: float = Field(description="Approved expenses.")
+    committed_to_open_tasks_bdt: float = Field(
+        description="Money still set aside for unfinished tasks: each one's budget less what it has used so far."
+    )
+    remaining_bdt: float = Field(description="Planned less spent. Negative means over budget.")
     over_budget_count: int
     lakes: list[LakeCosts]
