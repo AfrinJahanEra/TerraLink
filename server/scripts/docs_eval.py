@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.repositories.documents import DocumentsRepository, Hit
+from app.services.doc_tags import TagMatcher
 
 THRESHOLDS = (0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60)
 TOP = 8
@@ -122,20 +123,38 @@ async def main(argv: list[str]) -> int:
         pool, DiskStorage(settings.storage_dir), embedder,
         GeminiDocumentAnswerer.from_settings(settings) if args.answers else None,
         min_similarity=settings.docs_min_similarity,
+        graph_enabled=settings.docs_graph_enabled, graph_hops=settings.docs_graph_hops,
+        graph_extra=settings.docs_graph_extra,
     )  # fmt: skip
     results: dict[str, list[tuple[Question, list[Hit]]]] = defaultdict(list)
     answers_ok: list[dict | None] = []
     wrong_none = 0
+    graph_gain = 0.0
     try:
         for question in questions:
             vector = await asyncio.to_thread(embedder.embed_query, question.text)
             async with pool.acquire() as connection:
-                raw = await DocumentsRepository(connection).search(vector, question.text, limit=TOP + 12)
+                repo = DocumentsRepository(connection)
+                named = TagMatcher(await repo.entities()).match(question.text)  # the same tags the server would use
+                raw = await repo.search(vector, question.text, limit=TOP + 12, entity_ids=list(named))
+                kept = at_threshold(raw, settings.docs_min_similarity)
+                linked = []
+                if settings.docs_graph_enabled and kept:
+                    linked = await repo.graph_expand(
+                        [h.chunk_id for h in kept],
+                        vector,
+                        hops=settings.docs_graph_hops,
+                        limit=settings.docs_graph_extra,
+                    )
             results[question.kind].append((question, raw))
             top = f"{raw[0].similarity:.2f}" if raw else "-"
-            kept = at_threshold(raw, settings.docs_min_similarity)
             share = found_share(kept, question)
-            print(f"{question.id:<6} {question.kind:<10} top similarity {top}  found {share:.0%}  {question.text[:60]}")
+            line = f"{question.id:<6} {question.kind:<10} top similarity {top}  found {share:.0%}"
+            if settings.docs_graph_enabled:
+                with_graph = found_share(kept + linked, question)
+                graph_gain += with_graph - share
+                line += f"  with graph {with_graph:.0%}"
+            print(f"{line}  {question.text[:60]}")
             if args.answers:
                 answer = await service.answer(question.text)
                 if question.kind == "none" and answer.found:
@@ -158,6 +177,8 @@ async def main(argv: list[str]) -> int:
             f"{n:>2} q, {avg:>4.0%} avg, {full:>4.0%} full" for n, avg, full in report(results, threshold).values()
         ]
         print(f"{threshold:>5.2f}  " + "  ".join(f"{cell:<22}" for cell in cells))
+    if settings.docs_graph_enabled:
+        print(f"\nThe graph added {graph_gain:+.2f} found-questions in total over search alone.")
     if args.answers:
         print(f"\nCitations that point at a real passage: {citations_exist(answers_ok):.0%} (must be 100%)")
         print(f"Questions with no answer in the documents that were answered anyway: {wrong_none}")
