@@ -56,6 +56,16 @@ ROLES.volunteer = {
 
 export const ROLE_LIST = Object.values(ROLES).filter((role) => !role.serverOnly)
 
+/**
+ * The demo has no accounts, so the two demo emails stand in for them and the email alone decides the role, as the server does
+ * with real accounts. Anything else is unknown (null), never a guess.
+ */
+export function demoRoleForEmail(email) {
+  const wanted = String(email ?? '').trim().toLowerCase()
+  if (!wanted) return null
+  return ROLE_LIST.find((role) => role.user.email.toLowerCase() === wanted)?.id ?? null
+}
+
 /** Where a signed-in role lands: the manager on Reports, where new work arrives; the coordinator on their own tasks. */
 export function homePathFor(roleId) {
   if (roleId === 'admin') return '/team'
