@@ -22,6 +22,8 @@ class DocumentOut(BaseModel):
     status: Status
     error: str | None = None
     chunk_count: int = 0
+    relation_count: int = 0
+    graph_ready: bool = False
     added_at: datetime
     ready_at: datetime | None = None
 

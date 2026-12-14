@@ -11,7 +11,9 @@ from app.schemas.documents import DocumentOut
 from app.services.doc_tags import Entity, entity_key
 
 COLUMNS = """id, title, publisher, source_url, licence, language, file_name, page_count, status, error, chunk_count,
-             added_at, ready_at"""
+             (select count(*) from doc_relations r join document_chunks c on c.id = r.chunk_id
+               where c.document_id = documents.id)::int as relation_count,
+             graph_extracted_at is not null as graph_ready, added_at, ready_at"""
 
 # Words that match nearly every passage and so say nothing about the question (English, and a few Bangla ones).
 STOPWORDS = frozenset(
@@ -201,6 +203,100 @@ class DocumentsRepository:
         return [
             r["id"] for r in await self.db.fetch("select id from documents where status = 'ready' order by added_at")
         ]
+
+    # --- graph -----------------------------------------------------------------------------------------------------
+
+    async def graph_chunks(self, document_id: UUID) -> list[tuple[int, str]]:
+        """(passage id, heading and body) of every passage of a document, for reading its links."""
+        rows = await self.db.fetch(
+            "select id, coalesce(heading, '') || ' ' || body as text from document_chunks where document_id = $1 order by ordinal",
+            document_id,
+        )
+        return [(r["id"], r["text"]) for r in rows]
+
+    async def upsert_extracted_entity(self, kind: str, name: str, key: str) -> int:
+        return await self.db.fetchval(
+            """insert into doc_entities (kind, name, key, source) values ($1, $2, $3, 'extracted')
+               on conflict (kind, key) do update set name = doc_entities.name returning id""",
+            kind, name[:120], key,
+        )  # fmt: skip
+
+    async def replace_relations(self, document_id: UUID, rows: Sequence[tuple[int, str, int, int]]) -> None:
+        """Swaps in the links of a document, as (subject id, predicate, object id, passage id), and notes when."""
+        await self.db.execute(
+            "delete from doc_relations where chunk_id in (select id from document_chunks where document_id = $1)",
+            document_id,
+        )
+        await self.db.executemany(
+            """insert into doc_relations (subject_id, predicate, object_id, chunk_id) values ($1, $2, $3, $4)
+               on conflict do nothing""",
+            list(rows),
+        )
+        await self.db.execute("update documents set graph_extracted_at = now() where id = $1", document_id)
+
+    async def documents_without_graph(self) -> list[UUID]:
+        rows = await self.db.fetch(
+            "select id from documents where status = 'ready' and graph_extracted_at is null order by added_at"
+        )
+        return [r["id"] for r in rows]
+
+    async def graph_expand(
+        self, seed_chunk_ids: Sequence[int], embedding: list[float], *, hops: int, limit: int, hub_degree: int = 40
+    ) -> list[Hit]:
+        """Passages linked to the ones a search found, through the things they name.
+
+        Starting from the entities of the found passages (what their links connect, and what they are tagged with), it
+        walks the links up to `hops` steps in either direction and returns the passages that state a link it touched,
+        nearest first, then the ones reached by most links. Entities with more than `hub_degree` links are not used: "Dhaka"
+        or "the Government" would connect everything to everything. The found passages themselves are left out. The
+        similarity is returned for display only: a linked passage is not required to resemble the question."""
+        if not seed_chunk_ids or limit <= 0:
+            return []
+        rows = await self.db.fetch(
+            """
+            with recursive
+            degree as (
+              select entity_id, count(*) as n
+              from (select subject_id as entity_id from doc_relations union all select object_id from doc_relations) ends
+              group by entity_id
+            ),
+            usable as (select entity_id from degree where n <= $4),
+            seed_entities as (
+              select entity_id from (
+                select subject_id as entity_id from doc_relations where chunk_id = any($1)
+                union select object_id from doc_relations where chunk_id = any($1)
+                union select entity_id from document_chunk_tags where chunk_id = any($1)
+              ) s where entity_id in (select entity_id from usable)
+            ),
+            walk(entity_id, depth) as (
+              select entity_id, 0 from seed_entities
+              union
+              select case when r.subject_id = w.entity_id then r.object_id else r.subject_id end, w.depth + 1
+              from walk w
+              join doc_relations r on r.subject_id = w.entity_id or r.object_id = w.entity_id
+              where w.depth < $3
+                and (case when r.subject_id = w.entity_id then r.object_id else r.subject_id end)
+                    in (select entity_id from usable)
+            ),
+            reached as (select entity_id, min(depth) as depth from walk group by entity_id),
+            candidates as (
+              select r.chunk_id, min(reached.depth) as depth, count(*) as links
+              from doc_relations r
+              join reached on reached.entity_id = r.subject_id or reached.entity_id = r.object_id
+              where reached.depth < $3 and r.chunk_id <> all($1)
+              group by r.chunk_id
+            )
+            select c.id as chunk_id, c.document_id, d.title, d.publisher, c.page_start, c.page_end, c.heading, c.body,
+                   1 - (c.embedding <=> $2::text::vector) as similarity
+            from candidates k
+            join document_chunks c on c.id = k.chunk_id
+            join documents d on d.id = c.document_id
+            order by k.depth, k.links desc, c.id
+            limit $5
+            """,
+            list(seed_chunk_ids), vector_literal(embedding), hops, hub_degree, limit,
+        )  # fmt: skip
+        return [Hit(**row) for row in rows]
 
     async def delete(self, document_id: UUID) -> tuple[str, str] | None:
         row = await self.db.fetchrow("delete from documents where id = $1 returning bucket, path", document_id)
