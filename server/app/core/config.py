@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     # The assistant (BACKEND_PLAN.md §4d). Free key from Google AI Studio.
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Document search (docs/DOCUMENT_SEARCH.md): the model that turns passages and questions into vectors, and how close
+    # (cosine similarity, 0 to 1) a passage must be to count as a match. 0.45 is a starting point: tune it with
+    # `python -m scripts.docs_eval` on your own questions.
+    gemini_embedding_model: str = "gemini-embedding-001"
+    docs_min_similarity: float = Field(default=0.45, ge=0.0, le=1.0)
     # Password of the read-only database login its queries will run as (app/db/assistant_login.py).
     assistant_db_password: str = ""
     turnstile_secret: str = ""
