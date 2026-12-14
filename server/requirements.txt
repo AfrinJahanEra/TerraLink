@@ -45,3 +45,7 @@ sqlglot==30.40.0
 
 # TerraLink's MCP server at /mcp: read-only tools for AI clients (docs/MCP.md)
 mcp==2.3.0
+
+# Document search for the assistant: read the text of a PDF (BSD licence; PyMuPDF is AGPL, so not used). The vectors go in
+# Postgres (pgvector) and are made by Gemini through google-genai above.
+pypdf==7.3.1
