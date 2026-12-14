@@ -13,7 +13,7 @@ question ─► planner (existing call): records, documents, or both?
 documents ─► find passages by meaning AND by word ─► Gemini answers from those passages only ─► server checks the citations
 ```
 
-It is **hybrid search with citations**, plus [tags](#tags) (free, always on) and an optional [graph](#graph).
+It is **hybrid search with citations**, plus [tags](#tags) (free, always on) and an optional [graph](#graph) (off by default).
 
 ## Public documents only
 
@@ -34,6 +34,8 @@ is kept and opened by signed-in staff.
 | Cutting text into passages with page numbers | `app/services/doc_chunker.py` |
 | The library, ingest job, search, citation check | `app/services/documents.py`, `app/repositories/documents.py` |
 | Embeddings (Gemini) | `app/integrations/embeddings.py` |
+| Tags: names in text | `app/services/doc_tags.py` |
+| Graph: Gemini reads links, the server cleans them | `app/integrations/gemini_graph.py`, `app/services/doc_graph.py` |
 | Writing an answer from passages (Gemini) | `app/integrations/gemini_docs.py` |
 | The planner's `doc_query` and the routing | `app/integrations/gemini.py`, `app/services/assistant.py` |
 | Routes | `app/api/v1/routes/documents.py` |
@@ -94,6 +96,36 @@ instant, repeatable, and a question can be tagged on the server without anything
 - **A lake added later:** older documents do not know it until they are tagged again. `POST /admin/documents/retag` does that in a moment, from
   the stored passages, without reading a PDF or calling Gemini.
 
+## Graph
+
+A graph records what the documents say about *things*: "Ramsar convention — requires — wetland management plan", "Department of
+Environment — approves — wetland management plan". Each link points at the passage that states it, and is never stored without that passage.
+It helps **multi-step questions**, where the answer needs two passages joined ("who approves the plans that the Ramsar handbook
+requires?"): meaning and word search find the first passage and may miss the second, because the second never says "Ramsar".
+
+It is **off by default** (`DOCS_GRAPH_ENABLED=false`) because it costs Gemini calls. Turn it on when the evaluation shows multi-step questions failing.
+
+- **Reading links:** when a document is ready and the graph is on, a worker job (`extract_graph`) sends its passages to Gemini, six at a
+  time, and asks for the links each states. Only public document text goes, nothing from the database, no question. A failure never changes
+  the document's own status (it already says Ready): the job is retried, and the document just has no links yet. `POST /admin/documents/graph`
+  queues the documents that have none (the ones added before it was turned on).
+- **Cleaning:** Gemini's list is untrusted. The server keeps a link only if it cites a passage it was shown, both ends are real names (not
+  "it", "the authority", a number or a sentence), the verb phrase is short, and there are at most eight links per passage.
+- **Joining names:** two spellings that differ only in case or punctuation are one entity. A name that is a lake or an organisation in
+  TerraLink becomes that entity (so the graph and the tags agree), unless it only contains the name ("Gulshan Lake Authority" is not the
+  lake). No extra model call is used for this.
+- **Using it:** after the normal search finds its passages, the server starts from the entities of those passages (what their links connect,
+  and what they are tagged with), walks the links up to `DOCS_GRAPH_HOPS` steps either way, and adds up to `DOCS_GRAPH_EXTRA` of the passages
+  that state a link it touched, nearest first. They are ordinary passages to the answer step: cited the same way, and checked the same way.
+  An entity with more than 40 links ("Dhaka", "the Government") is never walked through, because it would connect everything to everything.
+  Linked passages are not required to resemble the question, which is the point; they are only added when the search found something.
+- **The Documents page** shows how many links each document has. `scripts/docs_eval.py` prints, for every question, the share found with and
+  without the graph, so you can see whether it earns its calls.
+
+Known limits: names that mean the same but are spelled differently ("Department of Environment", "DoE") stay two entities unless one is a
+lake or organisation TerraLink knows, so links can split; a link Gemini misreads is wrong, though it always cites the passage it came from,
+so an answer built on it still shows the page; extraction is one pass, with no review step.
+
 ## What cannot be read
 
 A file is refused with a reason (the admin sees it and can fix the file) instead of being indexed as noise:
@@ -115,7 +147,8 @@ The free Gemini key is shared by the whole team and Google does not publish the 
 sends its passages in batches of 50 and retries with a growing wait on a rate limit (HTTP 429), so a big upload is slow rather than
 broken. A job that keeps failing is tried three times, and only then does the document show Failed. A 200-page document is
 about 100 to 200 passages. Each question costs one embedding call and, when the documents answer it, one answer call, on top of the
-planner call.
+planner call. With the graph on, each document also costs one call per six passages (a 200-page document: roughly 20 to 35 calls), spread over the
+worker's retries if the quota is hit; the questions themselves cost nothing extra, because the walk is SQL.
 
 ## Stage 0: measure before building more
 
@@ -133,12 +166,10 @@ the threshold comes from your questions. Aim for: the right page in the top 8 fo
 
 ## Not built yet
 
-This is held back on purpose, until the evaluation says it is needed:
-
-1. **A graph** of entities and relations in Postgres, followed with recursive queries. It costs one language-model call per passage
-   and needs duplicates cleaned up. Build it only if multi-step questions (kind `multi_step`) still fail after tags.
-2. **Overview questions** ("main problems across all reports"): store a short summary per document when it is read, and merge
-   them on demand. Cheaper than a graph.
+- **Overview questions** ("main problems across all reports"): store a short summary per document when it is read, and merge them on
+  demand. Cheaper than reading the whole library, and the graph does not help with these.
+- **Merging near-duplicate entities** ("DoE" and "Department of Environment") with a reviewed alias list the admin edits.
+- **Reading the graph in the app:** there is no graph view; only counts on the Documents page.
 
 ## Tests
 
@@ -146,5 +177,6 @@ This is held back on purpose, until the evaluation says it is needed:
 - `tests/test_documents_rules.py`: citation checking, the keyword query, the Gemini clients' retries (Gemini is a fake).
 - `tests/test_assistant_documents.py`: the routing and the privacy rule (no row reaches a document call).
 - `tests/test_doc_tags.py`: finding lake and organisation names, in English and Bangla.
-- `tests/db/test_documents.py`: pgvector, hybrid search, tags and retagging, Bangla keywords, adding and reading a PDF end to end, who may do what.
+- `tests/test_doc_graph.py`: cleaning Gemini's links and tying names to entities.
+- `tests/db/test_documents.py`: pgvector, hybrid search, tags and retagging, the graph (reading, walking, hubs), Bangla keywords, adding and reading a PDF end to end, who may do what.
 - `scripts/test_db.Dockerfile`: the throwaway test database now has pgvector as well as PostGIS.
