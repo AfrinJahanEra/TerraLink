@@ -97,6 +97,12 @@ class ReportsService:
     async def staff_list(self) -> list[StaffReportOut]:
         return await ReportsRepository(self.pool).staff_list()
 
+    async def photo_checks_for_site(self, site_id: str) -> list[tuple[StaffReportOut, dict | None]]:
+        """Each report at one water body with what the photo check found (None when no photo was scanned)."""
+        reports = [r for r in await self.staff_list() if r.site_id == site_id]
+        scans = await MediaRepository(self.pool).analyses_for([r.id for r in reports]) if reports else {}
+        return [(report, summarize(scans.get(report.id, []))) for report in reports]
+
     async def enter_for_resident(self, by: Member, data: ReportIn) -> Created:
         """The manager enters a report for someone without a smartphone. A photo is optional."""
         return await self._create(data, by=by)
