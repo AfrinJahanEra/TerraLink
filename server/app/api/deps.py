@@ -32,9 +32,12 @@ def get_documents(request: Request):
     from app.services.documents import DocumentsService
 
     state = request.app.state
+    settings = state.settings
     return DocumentsService(
         get_pool(request), state.storage, state.embedder, state.doc_answerer,
-        min_similarity=state.settings.docs_min_similarity,
+        min_similarity=settings.docs_min_similarity,
+        graph=getattr(state, "doc_graph", None), graph_enabled=settings.docs_graph_enabled,
+        graph_hops=settings.docs_graph_hops, graph_extra=settings.docs_graph_extra,
     )  # fmt: skip
 
 

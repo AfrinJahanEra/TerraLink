@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.integrations.embeddings import DIMENSIONS, EmbeddingUnavailable
 from app.integrations.gemini import AssistantPlan
 from app.integrations.gemini_docs import DocAnswer
+from app.integrations.gemini_graph import GraphUnavailable
 from app.integrations.storage import DiskStorage
 from app.repositories.documents import DocumentsRepository, keyword_query, vector_literal
 from app.repositories.jobs import Job
@@ -23,7 +24,7 @@ from app.schemas.assistant import AskIn
 from app.services.assistant import AssistantService, _MemberRateLimiter
 from app.services.documents import DocumentsService
 from tests.db.conftest import fails
-from tests.doc_fakes import BagOfWordsEmbedder, ScriptedAnswerer, make_pdf, sentences
+from tests.doc_fakes import BagOfWordsEmbedder, ScriptedAnswerer, ScriptedGraph, link, make_pdf, sentences
 
 QUESTION = "how is the matter of permit handled in practice"
 
@@ -498,3 +499,169 @@ async def test_retagging_gives_older_documents_the_names_of_lakes_added_since(li
     result = await lib.api.client.post("/api/v1/admin/documents/retag", headers=lib.admin)
     assert result.status_code == 200 and result.json()["documents"] >= 1 and result.json()["tags"] >= 1
     assert await lib.api.db.fetchval(tags, document.id) >= 1
+
+
+# --- the graph: links between the things the documents name ----------------------------------------------------------
+
+PLAN = "wetland management plan"
+RAMSAR_TEXT = "The Ramsar convention requires a wetland management plan for every listed wetland. " * 12
+DOE_TEXT = "The Department of Environment approves every wetland management plan before work starts. " * 12
+RULES = [
+    ("Ramsar convention", link("Ramsar convention", "requires", PLAN, subject_kind="law")),
+    ("Department of Environment", link("Department of Environment", "approves", PLAN)),
+]
+
+
+def graph_service(lib, graph, **kwargs):
+    kwargs.setdefault("min_similarity", 0.3)
+    return DocumentsService(
+        lib.pool, lib.storage, lib.api.app.state.embedder, lib.api.app.state.doc_answerer,
+        graph=graph, graph_enabled=True, **kwargs,
+    )  # fmt: skip
+
+
+async def add_two_documents(lib):
+    first = await read(lib, await add(lib, pdf_with(RAMSAR_TEXT), title="Ramsar handbook"))
+    second = await read(lib, await add(lib, pdf_with(DOE_TEXT), title="Environment rules"))
+    return first, second
+
+
+async def test_links_are_server_only_need_two_different_ends_and_go_with_their_passage(db):
+    for role in ("anon", "authenticated", "terralink_assistant"):
+        if await db.fetchval("select exists (select 1 from pg_roles where rolname = $1)", role):
+            assert not await db.fetchval("select has_table_privilege($1, 'doc_relations', 'select')", role)
+    await db.execute("delete from doc_entities")
+    one = await db.fetchval("insert into doc_entities (kind, name, key) values ('law', 'Act', 'act') returning id")
+    two = await db.fetchval(
+        "insert into doc_entities (kind, name, key) values ('concept', 'Permit', 'permit') returning id"
+    )
+    document = await insert_document(db)
+    chunk = await insert_chunk(db, document, 0, "text")
+    add_link = "insert into doc_relations (subject_id, predicate, object_id, chunk_id) values ($1, $2, $3, $4)"
+    await db.execute(add_link, one, "requires", two, chunk)
+    await fails(db, add_link, one, "requires", two, chunk, kind=asyncpg.UniqueViolationError)
+    await fails(db, add_link, one, "requires", one, chunk)  # a thing linked to itself
+    await db.execute("delete from documents where id = $1", document)
+    assert await db.fetchval("select count(*) from doc_relations") == 0  # no link without its evidence
+    await db.execute("delete from doc_entities")
+
+
+async def test_reading_links_stores_them_with_their_passages_and_a_second_reading_changes_nothing(lib):
+    graph = ScriptedGraph(RULES)
+    service = graph_service(lib, graph)
+    first, _ = await add_two_documents(lib)
+    result = await service.extract_graph(first.id)
+    assert result["links"] == 1 and graph.seen  # the passages of this document went, in batches
+    rows = await lib.api.db.fetch(
+        """select s.name as subject, r.predicate, o.name as object, o.source from doc_relations r
+           join doc_entities s on s.id = r.subject_id join doc_entities o on o.id = r.object_id"""
+    )
+    assert [(r["subject"], r["predicate"], r["object"], r["source"]) for r in rows] == [
+        ("Ramsar convention", "requires", PLAN, "extracted")
+    ]
+    await service.extract_graph(first.id)
+    assert await lib.api.db.fetchval("select count(*) from doc_relations") == 1
+    listed = await lib.service.get(first.id)
+    assert listed.graph_ready and listed.relation_count == 1
+
+
+async def test_a_name_that_is_a_lake_in_terralink_links_to_that_lake_not_a_copy(lib):
+    await lib.api.add_site("zz-zorbak-lake", "Zorbak Lake")
+    graph = ScriptedGraph([("Zorbak", link("Zorbak lake", "needs", "a permit", subject_kind="lake"))])
+    document = await read(lib, await add(lib, pdf_with("Zorbak Lake needs a permit. " * 20)))
+    await graph_service(lib, graph).extract_graph(document.id)
+    lakes = await lib.api.db.fetch(
+        "select name, site_id, source from doc_entities where kind = 'lake' and name ilike 'zorbak%'"
+    )
+    assert [(r["name"], r["site_id"], r["source"]) for r in lakes] == [("Zorbak Lake", "zz-zorbak-lake", "site")]
+
+
+async def test_a_graph_failure_never_changes_the_document_and_is_tried_again(lib):
+    document = await read(lib, await add(lib, pdf_with(RAMSAR_TEXT)))
+    broken = graph_service(lib, ScriptedGraph([], error=GraphUnavailable("quota")))
+    with pytest.raises(GraphUnavailable):
+        await broken.extract_graph(document.id)
+    listed = await lib.service.get(document.id)
+    assert listed.status == "ready" and not listed.graph_ready and listed.relation_count == 0
+
+
+async def test_a_question_reaches_the_passage_that_the_found_one_is_linked_to(lib):
+    first, second = await add_two_documents(lib)
+    graph = ScriptedGraph(RULES)
+    plain = graph_service(lib, graph, graph_extra=0)
+    for document in (first, second):
+        await plain.extract_graph(document.id)
+    question = "what does the Ramsar convention require"
+    titles = [hit.title for hit in await plain.search(question)]
+    assert titles == ["Ramsar handbook"]  # the passage about who approves is not about this question
+
+    linked = [hit.title for hit in await graph_service(lib, graph).search(question)]
+    assert linked == ["Ramsar handbook", "Environment rules"]  # it is found through the plan both passages name
+
+
+async def test_the_graph_is_not_used_when_it_is_off(lib):
+    first, second = await add_two_documents(lib)
+    graph = ScriptedGraph(RULES)
+    for document in (first, second):
+        await graph_service(lib, graph).extract_graph(document.id)
+    off = DocumentsService(lib.pool, lib.storage, lib.api.app.state.embedder, None, min_similarity=0.3)
+    assert [hit.title for hit in await off.search("what does the Ramsar convention require")] == ["Ramsar handbook"]
+
+
+async def link_three_passages(db):
+    """Three passages in a chain: A names X and Y, B names Y and Z, C names Z and W. Returns their ids."""
+    await db.execute("delete from doc_entities")
+    entities = {}
+    for name in "XYZW":
+        entities[name] = await db.fetchval(
+            "insert into doc_entities (kind, name, key, source) values ('concept', $1, lower($1), 'extracted') returning id",
+            f"Thing {name}",
+        )
+    document = await insert_document(db)
+    chunks = [await insert_chunk(db, document, n, f"passage {n}") for n in range(3)]
+    for (a, b), chunk in zip([("X", "Y"), ("Y", "Z"), ("Z", "W")], chunks, strict=True):
+        await db.execute(
+            "insert into doc_relations (subject_id, predicate, object_id, chunk_id) values ($1, 'relates to', $2, $3)",
+            entities[a], entities[b], chunk,
+        )  # fmt: skip
+    return chunks
+
+
+async def test_each_hop_reaches_one_step_further_nearest_first(db):
+    a, b, c = await link_three_passages(db)
+    repo = DocumentsRepository(db)
+    vector = BagOfWordsEmbedder.vector("passage")
+    assert [h.chunk_id for h in await repo.graph_expand([a], vector, hops=1, limit=5)] == [b]
+    assert [h.chunk_id for h in await repo.graph_expand([a], vector, hops=2, limit=5)] == [b, c]
+    assert [h.chunk_id for h in await repo.graph_expand([a], vector, hops=2, limit=1)] == [b]
+    assert await repo.graph_expand([], vector, hops=2, limit=5) == []
+    await db.execute("delete from doc_entities")
+
+
+async def test_an_entity_linked_to_everything_is_not_followed(db):
+    a, b, _ = await link_three_passages(db)
+    repo = DocumentsRepository(db)
+    vector = BagOfWordsEmbedder.vector("passage")
+    # "Thing Y" is in two links; with a limit of one link per entity it connects nothing.
+    assert await repo.graph_expand([a], vector, hops=2, limit=5, hub_degree=1) == []
+    await db.execute("delete from doc_entities")
+
+
+async def test_only_the_admin_can_queue_links_and_nothing_runs_while_the_graph_is_off(lib):
+    await read(lib, await add(lib, pdf_with(RAMSAR_TEXT)))
+    assert (await lib.api.client.post("/api/v1/admin/documents/graph", headers=lib.manager)).status_code == 403
+    off = await lib.api.client.post("/api/v1/admin/documents/graph", headers=lib.admin)
+    assert off.status_code == 422 and off.json()["error"]["code"] == "graph_off"
+    queued = await lib.api.db.fetchval("select count(*) from jobs where type = 'extract_graph'")
+    assert queued == 0
+
+
+async def test_reading_a_document_queues_its_links_only_when_the_graph_is_on(lib):
+    response = await add(lib, pdf_with(RAMSAR_TEXT), title="First")
+    await read(lib, response)
+    assert await lib.api.db.fetchval("select count(*) from jobs where type = 'extract_graph'") == 0
+    on = graph_service(lib, ScriptedGraph(RULES))
+    second = await add(lib, pdf_with(DOE_TEXT), title="Second")
+    await on.ingest(UUID(second.json()["id"]))
+    assert await lib.api.db.fetchval("select count(*) from jobs where type = 'extract_graph'") == 1
+    assert (await on.queue_missing_graphs()) == {"queued": 2}  # both documents still lack links

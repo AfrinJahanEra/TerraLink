@@ -20,12 +20,14 @@ import asyncpg
 from app.core.errors import Conflict, Invalid, NotFound
 from app.integrations.embeddings import Embedder, EmbeddingUnavailable
 from app.integrations.gemini_docs import DocAnswer, DocumentAnswerer, Passage
+from app.integrations.gemini_graph import PASSAGES_PER_CALL, GraphExtractor, GraphPassage
 from app.integrations.storage import Storage
 from app.repositories.documents import DocumentsRepository, Hit
 from app.repositories.jobs import Job, JobsRepository
 from app.schemas.documents import Citation, DocumentAnswer, DocumentOut
 from app.services.doc_chunker import Chunk, chunk_pages
 from app.services.doc_extract import DocumentUnreadable, extract_pages
+from app.services.doc_graph import EntityIndex, clean_links, resolve_links
 from app.services.doc_tags import TagMatcher
 
 log = logging.getLogger("terralink.documents")
@@ -127,12 +129,20 @@ class DocumentsService:
         answerer: DocumentAnswerer | None,
         *,
         min_similarity: float = 0.45,
+        graph: GraphExtractor | None = None,
+        graph_enabled: bool = False,
+        graph_hops: int = 2,
+        graph_extra: int = 3,
     ):
         self.pool = pool
         self.storage = storage
         self.embedder = embedder
         self.answerer = answerer
         self.min_similarity = min_similarity
+        self.graph = graph
+        self.graph_enabled = graph_enabled
+        self.graph_hops = graph_hops
+        self.graph_extra = graph_extra
 
     # --- the library --------------------------------------------------------------------------------------------
 
@@ -281,11 +291,75 @@ class DocumentsService:
                 await self._fail(document_id, reason)
             raise
         log.info("document %s ready: %s pages, %s passages", document_id, len(pages), len(chunks))
+        if self.graph_enabled and self.graph is not None:
+            await self._queue_graph(document_id)
         return {"pages": len(pages), "chunks": len(chunks)}
 
     async def _fail(self, document_id: UUID, reason: str) -> None:
         async with self.pool.acquire() as connection:
             await DocumentsRepository(connection).mark_failed(document_id, reason)
+
+    # --- the graph ---------------------------------------------------------------------------------------------
+
+    async def _queue_graph(self, document_id: UUID) -> None:
+        async with self.pool.acquire() as connection:
+            await JobsRepository(connection).enqueue("extract_graph", {"document_id": str(document_id)})
+
+    async def queue_missing_graphs(self) -> dict:
+        """Queues the reading of links for every ready document that has none yet (the ones added before the graph was
+        turned on, or whose reading failed)."""
+        if not self.graph_enabled or self.graph is None:
+            raise Invalid(
+                "The graph is turned off. Set DOCS_GRAPH_ENABLED=true (and a Gemini key) and restart the server.",
+                code="graph_off",
+            )
+        async with self.pool.acquire() as connection:
+            ids = await DocumentsRepository(connection).documents_without_graph()
+        for document_id in ids:
+            await self._queue_graph(document_id)
+        return {"queued": len(ids)}
+
+    async def run_graph_job(self, job: Job) -> dict:
+        return await self.extract_graph(UUID(job.payload["document_id"]))
+
+    async def extract_graph(self, document_id: UUID) -> dict:
+        """Reads the links each passage states and stores them. Safe to run twice: the links are replaced. A problem raises,
+        so the worker tries again later; it never changes the document's own status, which already says ready."""
+        if self.graph is None:
+            return {"skipped": "the graph needs a Gemini key"}
+        async with self.pool.acquire() as connection:
+            passages = await DocumentsRepository(connection).graph_chunks(document_id)
+        if not passages:
+            return {"skipped": "the document has no passages (it was removed)"}
+        raw = []
+        for start in range(0, len(passages), PASSAGES_PER_CALL):
+            batch = passages[start : start + PASSAGES_PER_CALL]
+            labels = {f"p{n}": chunk_id for n, (chunk_id, _) in enumerate(batch, 1)}
+            asked = [GraphPassage(label, text) for label, (_, text) in zip(labels, batch, strict=True)]
+            found = await asyncio.to_thread(self.graph.extract, asked)
+            raw.extend(clean_links(found, labels))
+        async with self.pool.acquire() as connection, connection.transaction():
+            repo = DocumentsRepository(connection)
+            if await repo.source(document_id) is None:
+                return {"skipped": "the document was removed"}
+            await repo.sync_site_entities()
+            resolved, to_create = resolve_links(raw, EntityIndex(await repo.entities()))
+            created = {
+                (kind, key): await repo.upsert_extracted_entity(kind, name, key)
+                for (kind, key), name in to_create.items()
+            }
+            rows = [
+                (
+                    created[link.subject] if isinstance(link.subject, tuple) else link.subject,
+                    link.predicate,
+                    created[link.object] if isinstance(link.object, tuple) else link.object,
+                    link.chunk_id,
+                )
+                for link in resolved
+            ]
+            await repo.replace_relations(document_id, rows)
+        log.info("document %s: %s links read from %s passages", document_id, len(rows), len(passages))
+        return {"passages": len(passages), "links": len(rows)}
 
     async def _matcher(self, repo: DocumentsRepository) -> TagMatcher:
         """A matcher over today's lakes and organisations (re-read from `sites`, so a new lake is known at once)."""
@@ -319,7 +393,13 @@ class DocumentsService:
             repo = DocumentsRepository(connection)
             named = TagMatcher(await repo.entities()).match(text)  # the lakes and organisations the question names
             hits = await repo.search(vector, text, limit=limit + 4, entity_ids=list(named))
-        return [hit for hit in hits if hit.similarity >= self.min_similarity][:limit]
+            close = [hit for hit in hits if hit.similarity >= self.min_similarity][:limit]
+            if close and self.graph_enabled and self.graph_extra > 0:
+                # Passages linked to the found ones through the things they name: for questions that need two passages.
+                close += await repo.graph_expand(
+                    [hit.chunk_id for hit in close], vector, hops=self.graph_hops, limit=self.graph_extra
+                )
+        return close
 
     async def answer(self, question: str, search_text: str | None = None) -> DocumentAnswer:
         """An answer to `question` from the documents, with citations; or "not found". `search_text` is what to look for

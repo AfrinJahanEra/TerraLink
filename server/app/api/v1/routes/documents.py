@@ -74,6 +74,12 @@ async def retag_documents(member: Curator, documents: Documents):
     return await documents.retag_all()
 
 
+@admin_router.post("/graph")
+async def read_missing_graphs(member: Curator, documents: Documents):
+    """Queues the reading of links for every ready document that has none. Needs DOCS_GRAPH_ENABLED."""
+    return await documents.queue_missing_graphs()
+
+
 @admin_router.post("/{document_id}/retry", response_model=DocumentOut)
 async def retry_document(document_id: UUID, member: Curator, documents: Documents):
     """Reads a failed document again, for example after the file was fixed or the quota came back."""

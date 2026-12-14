@@ -15,6 +15,7 @@ from collections.abc import Sequence
 
 from app.integrations.embeddings import DIMENSIONS, unit_length
 from app.integrations.gemini_docs import DocAnswer, Passage
+from app.integrations.gemini_graph import GraphPassage, RawRelation
 
 
 def _escape(text: str) -> str:
@@ -90,3 +91,31 @@ class ScriptedAnswerer:
     def answer(self, *, question: str, passages: Sequence[Passage]) -> DocAnswer:
         self.seen.append((question, list(passages)))
         return self.reply
+
+
+class ScriptedGraph:
+    """A graph extractor that returns prepared links for the passages that contain a given text, and records every
+    batch of passages it was shown (so a test can check what would have gone to Gemini)."""
+
+    def __init__(self, rules: Sequence[tuple[str, dict]], *, error: Exception | None = None):
+        self.rules = list(rules)
+        self.error = error
+        self.seen: list[list[GraphPassage]] = []
+
+    def extract(self, passages: Sequence[GraphPassage]) -> list[RawRelation]:
+        self.seen.append(list(passages))
+        if self.error:
+            raise self.error
+        return [
+            RawRelation(passage=passage.label, **link)
+            for passage in passages
+            for needle, link in self.rules
+            if needle in passage.text
+        ]
+
+
+def link(subject, predicate, obj, *, subject_kind="organisation", object_kind="concept") -> dict:
+    return {
+        "subject": subject, "subject_kind": subject_kind, "predicate": predicate,
+        "object": obj, "object_kind": object_kind,
+    }  # fmt: skip
