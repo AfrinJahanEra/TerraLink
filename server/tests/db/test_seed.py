@@ -42,6 +42,7 @@ async def test_the_seeded_admin_gets_through_the_api(api):
         "assistant.use",
         "atlas.view",
         "certificates.issue",
+        "documents.manage",
         "team.manage",
         "team.view",
         "volunteer.review",

@@ -40,6 +40,8 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "volunteer.view": [ADMIN, MANAGER],  # see approved volunteers and where they can work
         "volunteer.assign": [MANAGER],  # put an approved volunteer on a lake they are available or interested at
         "certificates.issue": [ADMIN],
+        # The document library the assistant answers from (docs/DOCUMENT_SEARCH.md): public PDFs only.
+        "documents.manage": [ADMIN],  # add, retry and remove documents. Anyone who may ask the assistant may read them.
         # Actions
         "tasks.create": [MANAGER],
         "tasks.assign": [MANAGER],

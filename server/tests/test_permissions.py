@@ -34,12 +34,14 @@ def test_every_permission_has_the_same_roles_here_and_in_the_frontend():
 
 
 def test_admin_runs_accounts_and_nothing_of_the_programme():
-    # The assistant is on the list for questions about team members only.
+    # The assistant is on the list for questions about team members and about the public documents; the admin also
+    # keeps the document library.
     assert permissions_for("admin") == [
         "accounts.manage",
         "assistant.use",
         "atlas.view",
         "certificates.issue",
+        "documents.manage",
         "team.manage",
         "team.view",
         "volunteer.review",
