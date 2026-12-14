@@ -251,7 +251,7 @@ async def purge_test_data(connection) -> None:
     await connection.execute(f"delete from account_events where member_id in ({members})", like)
     # Documents the tests added (their passages go with them), the jobs that read them, and the assistant chats.
     await connection.execute(f"delete from documents where added_by in ({members})", like)
-    await connection.execute("delete from jobs where type = 'ingest_document'")
+    await connection.execute("delete from jobs where type in ('ingest_document', 'extract_graph')")
     conversations = f"select id from assistant_conversations where member_id in ({members})"
     await connection.execute(f"delete from assistant_messages where conversation_id in ({conversations})", like)
     await connection.execute(f"delete from assistant_conversations where member_id in ({members})", like)
