@@ -6,14 +6,14 @@ project_id = "terralink"
 
 [api]
 enabled = true
-port = 54321
+port = 55321
 schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
-shadow_port = 54320
+port = 55322
+shadow_port = 55320
 major_version = 15
 
 [db.seed]
@@ -22,7 +22,10 @@ sql_paths = ["./seed.sql"]
 
 [studio]
 enabled = true
-port = 54323
+port = 55323
+
+[local_smtp]
+port = 55324
 
 [auth]
 enabled = true
@@ -40,10 +43,10 @@ enabled = true
 enable_confirmations = false
 
 # Invitation and password emails are sent by Auth, not by the API worker. Off, they stay in the local inbox (Mailpit,
-# port 54324). To send them for real, put SUPABASE_AUTH_EMAIL_SMTP_ENABLED=true beside SMTP_USER and SMTP_PASS in
+# port 55324). To send them for real, put SUPABASE_AUTH_EMAIL_SMTP_ENABLED=true beside SMTP_USER and SMTP_PASS in
 # server/.env, then `supabase stop` and `supabase start`. The server and port below are Gmail's.
 [auth.email.smtp]
-enabled = false
+enabled = true
 host = "smtp.gmail.com"
 port = 587
 user = "env(SMTP_USER)"
@@ -70,3 +73,6 @@ allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
 public = false
 file_size_limit = "25MiB"
 allowed_mime_types = ["application/pdf"]
+
+[analytics]
+enabled = false
