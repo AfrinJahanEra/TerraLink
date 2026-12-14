@@ -74,7 +74,7 @@ function Row({ item, busy, onRetry, onRemove }) {
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500"><FileText size={16} /></span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold text-slate-900">{item.title}</span>
-          <span className="block truncate text-xs text-slate-500">{[item.publisher, item.licence, item.page_count ? `${item.page_count} pages` : null, item.chunk_count ? `${item.chunk_count} passages` : null, formatShortDate(item.added_at)].filter(Boolean).join(' · ')}</span>
+          <span className="block truncate text-xs text-slate-500">{[item.publisher, item.licence, item.page_count ? `${item.page_count} pages` : null, item.chunk_count ? `${item.chunk_count} passages` : null, item.relation_count ? `${item.relation_count} links` : null, formatShortDate(item.added_at)].filter(Boolean).join(' · ')}</span>
           {item.error && <span className="mt-1 block text-xs text-rose-600">{item.error}</span>}
         </span>
       </span>
