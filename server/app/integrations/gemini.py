@@ -35,6 +35,14 @@ class AssistantPlan(BaseModel):
         default_factory=list,
         description="Human-readable column headers matching the SELECT list.",
     )
+    doc_query: str = Field(
+        default="",
+        description=(
+            "A short search phrase, in the question's own language, when the question asks what a law, rule, official "
+            "guide or report says, or wants background about wetlands. Empty when the question is only about "
+            "TerraLink's own records."
+        ),
+    )
     refusal: str = Field(
         default="",
         description="Non-empty explanation if the question asks for data outside this role or outside TerraLink.",
@@ -68,6 +76,12 @@ def build_system_prompt(role: str) -> str:
         "3. Use placeholders like :person_1, :email_1, :phone_1 directly inside ILIKE or = comparisons when present.\n"
         "4. Never invent numbers. Use `{row_count}` and `{first.<column_name>}` in `answer`.\n"
         "5. Always include LIMIT 200 or smaller. Only use standard SQL aggregate/string/date functions.\n"
+        "6. DOCUMENTS. TerraLink also keeps a library of public documents (laws, official guides, open reports), which "
+        "the server searches for you. If the question asks what a law, rule, guide, policy or report says, or asks "
+        "for background knowledge about wetlands, set `doc_query` to a short search phrase in the question's own "
+        "language and leave `sql` empty. If it needs both TerraLink records and the documents, fill both. Never put "
+        "TerraLink data or names in `doc_query`. Do not refuse a documents question: `refusal` is only for TerraLink "
+        "data this role cannot see.\n"
     )
 
 

@@ -17,10 +17,12 @@ from app.core.errors import AppError, NotFound
 from app.integrations.gemini import AssistantPlan, AssistantPlanner, GeminiAssistantClient
 from app.repositories.assistant import AssistantRepository, execute_as_assistant
 from app.schemas.assistant import AskIn, AskOut, ConversationOut, TableData
+from app.schemas.documents import DocumentAnswer
 from app.schemas.team import Member
 from app.services.assistant_format import build_formatted_answer
 from app.services.assistant_guard import SqlGuardError, validate_and_rewrite_sql
 from app.services.assistant_privacy import redact_question
+from app.services.documents import DocumentsService
 
 log = logging.getLogger("terralink.assistant")
 
@@ -72,8 +74,10 @@ class AssistantService:
         planner: AssistantPlanner | None = None,
         executor: QueryExecutor | None = None,
         rate_limiter: _MemberRateLimiter | None = None,
+        documents: DocumentsService | None = None,
     ):
         self.pool = pool
+        self.documents = documents
         self.settings = settings
         self.planner = planner if planner is not None else GeminiAssistantClient.from_settings(settings)
         self._executor = executor
@@ -142,6 +146,22 @@ class AssistantService:
         if plan is None:
             return self._fallback_response("The AI service is temporarily unavailable.")
 
+        doc_query = plan.doc_query.strip() if self.documents is not None else ""
+        if not plan.sql.strip() and doc_query:
+            # A question for the documents alone. If the model also declined a records part, say so beside the answer.
+            document = await self._answer_from_documents(redacted.text, doc_query)
+            declined = plan.refusal.strip()
+            await repo.add_message(conv_id, role="user", content=redacted.text)
+            await repo.add_message(conv_id, role="assistant", content=document.text, sql=None, row_count=None)
+            return AskOut(
+                conversation_id=conv_id,
+                title=plan.title or "From the documents",
+                lines=[declined] if declined else [],
+                access="denied" if declined else "public",
+                display="document",
+                document=document,
+                processed_by_google=True,
+            )
         if plan.refusal.strip() or not plan.sql.strip():
             refusal_text = plan.refusal.strip() or "I cannot answer that from your TerraLink access."
             await repo.add_message(conv_id, role="user", content=redacted.text)
@@ -166,6 +186,7 @@ class AssistantService:
         if rows is None or executed_sql is None:
             return self._fallback_response("Could not build a valid query for that question.")
 
+        document = await self._answer_from_documents(redacted.text, doc_query) if doc_query else None
         formatted = build_formatted_answer(
             title=plan.title or "Answer",
             answer_template=plan.answer,
@@ -193,7 +214,18 @@ class AssistantService:
             display=formatted["display"],
             row_count=len(rows),
             processed_by_google=True,
+            document=document,
         )
+
+    async def _answer_from_documents(self, question: str, search_text: str) -> DocumentAnswer:
+        """What the public documents say. Only the redacted question and passages of public documents leave the server:
+        no row of the database ever goes into this call, and none steers it. A failure never loses the records answer."""
+        assert self.documents is not None
+        try:
+            return await self.documents.answer(question, search_text)
+        except Exception as exc:
+            log.warning("Document answer failed (%s): %s", type(exc).__name__, exc)
+            return DocumentAnswer(text="The document search is temporarily unavailable.", found=False)
 
     async def _plan_safely(
         self,
