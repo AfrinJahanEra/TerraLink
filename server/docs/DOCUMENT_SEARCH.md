@@ -13,8 +13,7 @@ question ─► planner (existing call): records, documents, or both?
 documents ─► find passages by meaning AND by word ─► Gemini answers from those passages only ─► server checks the citations
 ```
 
-It is **hybrid search with citations, and nothing more**. The two later stages in [Not built yet](#not-built-yet) are
-deliberately held back until the evaluation shows they are needed.
+It is **hybrid search with citations**, plus [tags](#tags) (free, always on) and an optional [graph](#graph).
 
 ## Public documents only
 
@@ -78,6 +77,23 @@ Gemini sees the passages as `c1`, `c2` and cites with those labels. The server c
 retrieved, renumbers them `[1]`, `[2]` in order of appearance, drops invented ones, and turns an answer that ends up citing nothing
 into "not found". The chat shows each source as `Title, p. 14` with the start of the passage; clicking it opens the PDF at that page.
 
+## Tags
+
+A tag says "this passage mentions that lake or that organisation". Tags are found by **matching names, with no language model**: free,
+instant, repeatable, and a question can be tagged on the server without anything about it leaving the server.
+
+- **Where the names come from:** the `sites` table. Every lake is an entity, and so is every authority listed on a lake (DNCC, DoE, ...).
+  They are copied into `doc_entities` whenever a document is read, so they are exactly the names TerraLink already uses.
+- **How a name is found:** both sides are cleaned the same way (lower case, no punctuation, one script form). A lake is also known by the
+  parts of a compound name without the generic word, so "Gulshan-Baridhara Lake" is found as "Gulshan" or "Baridhara". A Latin name must be a
+  whole word; a Bangla name matches as the start of a word, because Bangla puts endings on nouns ("গুলশানের"). A name two entities share is
+  ignored rather than guessed. Parts shorter than four characters are not used.
+- **What it does:** a question that names a lake ranks the passages tagged with it higher, as a third ranking in the same fusion as meaning and
+  word. It **boosts and never filters**: general passages (a law that applies to every lake) still rank, and a tagged passage the question does
+  not resemble is still dropped by `DOCS_MIN_SIMILARITY`.
+- **A lake added later:** older documents do not know it until they are tagged again. `POST /admin/documents/retag` does that in a moment, from
+  the stored passages, without reading a PDF or calling Gemini.
+
 ## What cannot be read
 
 A file is refused with a reason (the admin sees it and can fix the file) instead of being indexed as noise:
@@ -119,12 +135,9 @@ the threshold comes from your questions. Aim for: the right page in the top 8 fo
 
 This is held back on purpose, until the evaluation says it is needed:
 
-1. **Tags.** Which lake, ward or organisation each passage mentions, matched against a list of names with no language model
-   (so "Gulshan Lake" and "Gulshan–Baridhara Lake" resolve to one name). Lets the server filter passages by a lake it found in the
-   database, without sending any row to Gemini. Build it if multi-step questions about one lake keep failing.
-2. **A graph** of entities and relations in Postgres, followed with recursive queries. It costs one language-model call per passage
+1. **A graph** of entities and relations in Postgres, followed with recursive queries. It costs one language-model call per passage
    and needs duplicates cleaned up. Build it only if multi-step questions (kind `multi_step`) still fail after tags.
-3. **Overview questions** ("main problems across all reports"): store a short summary per document when it is read, and merge
+2. **Overview questions** ("main problems across all reports"): store a short summary per document when it is read, and merge
    them on demand. Cheaper than a graph.
 
 ## Tests
@@ -132,5 +145,6 @@ This is held back on purpose, until the evaluation says it is needed:
 - `tests/test_doc_chunker.py`: cleaning, passages, page numbers, overlap, reading real PDFs, refusing bad ones.
 - `tests/test_documents_rules.py`: citation checking, the keyword query, the Gemini clients' retries (Gemini is a fake).
 - `tests/test_assistant_documents.py`: the routing and the privacy rule (no row reaches a document call).
-- `tests/db/test_documents.py`: pgvector, hybrid search, Bangla keywords, adding and reading a PDF end to end, who may do what.
+- `tests/test_doc_tags.py`: finding lake and organisation names, in English and Bangla.
+- `tests/db/test_documents.py`: pgvector, hybrid search, tags and retagging, Bangla keywords, adding and reading a PDF end to end, who may do what.
 - `scripts/test_db.Dockerfile`: the throwaway test database now has pgvector as well as PostGIS.
