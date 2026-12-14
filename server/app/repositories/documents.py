@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from app.schemas.documents import DocumentOut
+from app.services.doc_tags import Entity, entity_key
 
 COLUMNS = """id, title, publisher, source_url, licence, language, file_name, page_count, status, error, chunk_count,
              added_at, ready_at"""
@@ -132,9 +134,11 @@ class DocumentsRepository:
         *,
         model: str,
         page_count: int,
+        tags: Sequence[tuple[int, int, int]] = (),
     ) -> None:
-        """Swaps in the passages of a document and marks it ready, together. Run inside a transaction: a job that is
-        repeated (after a crash, or a retry) leaves exactly one set of passages, never half of two."""
+        """Swaps in the passages of a document (and their tags, as (ordinal, entity id, mentions)) and marks it ready,
+        together. Run inside a transaction: a job that is repeated (after a crash, or a retry) leaves exactly one set of
+        passages, never half of two."""
         await self.db.execute("delete from document_chunks where document_id = $1", document_id)
         await self.db.executemany(
             """insert into document_chunks (document_id, ordinal, page_start, page_end, heading, body, token_estimate,
@@ -142,23 +146,84 @@ class DocumentsRepository:
                values ($1, $2, $3, $4, $5, $6, $7, $8::text::vector)""",
             [(document_id, o, ps, pe, heading, body, tokens, vector_literal(v)) for o, ps, pe, heading, body, tokens, v in rows],
         )  # fmt: skip
+        await self.replace_tags(document_id, tags)
         await self.db.execute(
             """update documents set status = 'ready', error = null, chunk_count = $2, page_count = $3,
                       embedding_model = $4, ready_at = now() where id = $1""",
             document_id, len(rows), page_count, model,
         )  # fmt: skip
 
+    # --- tags ------------------------------------------------------------------------------------------------------
+
+    async def sync_site_entities(self) -> None:
+        """Makes sure every lake, and every authority that runs one, is an entity. Names come from `sites`, so a lake
+        added to TerraLink is taggable the next time a document is read (or the library is re-tagged)."""
+        sites = await self.db.fetch("select id, name, name_bn, authority from sites")
+        lakes = [(site["name"], site["name_bn"], entity_key(site["name"]), site["id"]) for site in sites]
+        await self.db.executemany(
+            """insert into doc_entities (kind, name, name_bn, key, site_id, source) values ('lake', $1, $2, $3, $4, 'site')
+               on conflict (kind, key) do update set name = excluded.name, name_bn = excluded.name_bn,
+                                                     site_id = excluded.site_id""",
+            [lake for lake in lakes if len(lake[2]) >= 2],
+        )
+        authorities = {a.strip() for site in sites for a in site["authority"] if a and len(a.strip()) >= 2}
+        await self.db.executemany(
+            """insert into doc_entities (kind, name, key, source) values ('organisation', $1, $2, 'site')
+               on conflict (kind, key) do nothing""",
+            [(a, entity_key(a)) for a in sorted(authorities) if len(entity_key(a)) >= 2],
+        )
+
+    async def entities(self) -> list[Entity]:
+        rows = await self.db.fetch("select id, kind, name, name_bn, aliases from doc_entities order by id")
+        return [Entity(r["id"], r["kind"], r["name"], r["name_bn"], tuple(r["aliases"])) for r in rows]
+
+    async def replace_tags(self, document_id: UUID, tags: Sequence[tuple[int, int, int]]) -> None:
+        """Swaps in the tags of a document's passages: (passage ordinal, entity id, mentions)."""
+        await self.db.execute(
+            "delete from document_chunk_tags where chunk_id in (select id from document_chunks where document_id = $1)",
+            document_id,
+        )
+        await self.db.executemany(
+            """insert into document_chunk_tags (chunk_id, entity_id, mentions)
+               select c.id, $3, $4 from document_chunks c where c.document_id = $1 and c.ordinal = $2""",
+            [(document_id, ordinal, entity_id, mentions) for ordinal, entity_id, mentions in tags],
+        )
+
+    async def chunk_texts(self, document_id: UUID) -> list[tuple[int, str]]:
+        """(ordinal, heading and body) of every passage of a document, to tag them again without reading the PDF."""
+        rows = await self.db.fetch(
+            "select ordinal, coalesce(heading, '') || ' ' || body as text from document_chunks where document_id = $1 order by ordinal",
+            document_id,
+        )
+        return [(r["ordinal"], r["text"]) for r in rows]
+
+    async def ready_document_ids(self) -> list[UUID]:
+        return [
+            r["id"] for r in await self.db.fetch("select id from documents where status = 'ready' order by added_at")
+        ]
+
     async def delete(self, document_id: UUID) -> tuple[str, str] | None:
         row = await self.db.fetchrow("delete from documents where id = $1 returning bucket, path", document_id)
         return (row["bucket"], row["path"]) if row else None
 
-    async def search(self, embedding: list[float], question: str, *, pool: int = 30, limit: int = 8) -> list[Hit]:
+    async def search(
+        self,
+        embedding: list[float],
+        question: str,
+        *,
+        pool: int = 30,
+        limit: int = 8,
+        entity_ids: Sequence[int] = (),
+    ) -> list[Hit]:
         """The passages that best match a question, by meaning and by word, merged by reciprocal rank fusion.
 
         Each method ranks its `pool` best passages. A passage's score is the sum of 1 / (60 + rank) over the rankings
         it appears in, so one that both methods like beats one that only a single method likes, and neither method's
         raw scores (which are on different scales) have to be compared. The similarity is returned separately because
         the caller needs an honest "how close is this" to decide whether the documents answer the question at all.
+        A third ranking counts too: the passages tagged with the lakes or organisations the question names (`entity_ids`),
+        most mentions first. It boosts and never filters: a general passage that fits the question still ranks, and a
+        tagged passage the question does not resemble is still dropped by the caller's similarity check.
         Passages are only stored for ready documents, so no status check is needed here."""
         rows = await self.db.fetch(
             """
@@ -175,10 +240,18 @@ class DocumentsRepository:
               order by ts_rank_cd(c.fts, q.query) desc, c.id
               limit $3
             ),
+            by_tag as (
+              select t.chunk_id as id, row_number() over (order by sum(t.mentions) desc, t.chunk_id) as rank
+              from document_chunk_tags t
+              where t.entity_id = any($5::bigint[])
+              group by t.chunk_id
+              order by sum(t.mentions) desc, t.chunk_id
+              limit $3
+            ),
             fused as (
-              select coalesce(m.id, w.id) as id,
-                     coalesce(1.0 / (60 + m.rank), 0) + coalesce(1.0 / (60 + w.rank), 0) as score
-              from by_meaning m full join by_word w on w.id = m.id
+              select id, sum(1.0 / (60 + rank)) as score
+              from (select * from by_meaning union all select * from by_word union all select * from by_tag) ranked
+              group by id
             )
             select c.id as chunk_id, c.document_id, d.title, d.publisher, c.page_start, c.page_end, c.heading, c.body,
                    1 - (c.embedding <=> $1::text::vector) as similarity
@@ -192,5 +265,6 @@ class DocumentsRepository:
             keyword_query(question),
             pool,
             limit,
+            list(entity_ids),
         )
         return [Hit(**row) for row in rows]

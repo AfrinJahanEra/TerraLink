@@ -26,6 +26,7 @@ from app.repositories.jobs import Job, JobsRepository
 from app.schemas.documents import Citation, DocumentAnswer, DocumentOut
 from app.services.doc_chunker import Chunk, chunk_pages
 from app.services.doc_extract import DocumentUnreadable, extract_pages
+from app.services.doc_tags import TagMatcher
 
 log = logging.getLogger("terralink.documents")
 
@@ -48,6 +49,11 @@ def embedding_text(title: str, chunk: Chunk) -> str:
     finds it."""
     head = f"{title} — {chunk.heading}" if chunk.heading else title
     return f"{head}\n\n{chunk.body}"
+
+
+def tag_rows(matcher: TagMatcher, texts: Sequence[tuple[int, str]]) -> list[tuple[int, int, int]]:
+    """(passage ordinal, entity id, mentions) for every lake or organisation each passage names."""
+    return [(ordinal, entity, mentions) for ordinal, text in texts for entity, mentions in matcher.match(text).items()]
 
 
 def source_label(hit: Hit) -> str:
@@ -255,9 +261,12 @@ class DocumentsService:
                 (c.ordinal, c.page_start, c.page_end, c.heading, c.body, c.tokens, vector)
                 for c, vector in zip(chunks, vectors, strict=True)
             ]
+            async with self.pool.acquire() as connection:
+                matcher = await self._matcher(DocumentsRepository(connection))
+            tags = tag_rows(matcher, [(c.ordinal, f"{c.heading or ''} {c.body}") for c in chunks])
             async with self.pool.acquire() as connection, connection.transaction():
                 await DocumentsRepository(connection).replace_chunks(
-                    document_id, rows, model=self.embedder.model, page_count=len(pages)
+                    document_id, rows, model=self.embedder.model, page_count=len(pages), tags=tags
                 )
         except DocumentUnreadable as error:
             await self._fail(document_id, str(error))
@@ -278,6 +287,27 @@ class DocumentsService:
         async with self.pool.acquire() as connection:
             await DocumentsRepository(connection).mark_failed(document_id, reason)
 
+    async def _matcher(self, repo: DocumentsRepository) -> TagMatcher:
+        """A matcher over today's lakes and organisations (re-read from `sites`, so a new lake is known at once)."""
+        await repo.sync_site_entities()
+        return TagMatcher(await repo.entities())
+
+    async def retag_all(self) -> dict:
+        """Tags every ready document again from its stored passages: no PDF is read and nothing is sent to Gemini. Run
+        after lakes were added or renamed, or entities were changed, so older documents know the new names."""
+        async with self.pool.acquire() as connection:
+            repo = DocumentsRepository(connection)
+            matcher = await self._matcher(repo)
+            ids = await repo.ready_document_ids()
+        tagged = 0
+        for document_id in ids:
+            async with self.pool.acquire() as connection, connection.transaction():
+                repo = DocumentsRepository(connection)
+                rows = tag_rows(matcher, await repo.chunk_texts(document_id))
+                await repo.replace_tags(document_id, rows)
+                tagged += len(rows)
+        return {"documents": len(ids), "tags": tagged}
+
     # --- answering ---------------------------------------------------------------------------------------------
 
     async def search(self, text: str, *, limit: int = PASSAGES_FOR_ANSWER) -> list[Hit]:
@@ -286,7 +316,9 @@ class DocumentsService:
             return []
         vector = await asyncio.to_thread(self.embedder.embed_query, text)
         async with self.pool.acquire() as connection:
-            hits = await DocumentsRepository(connection).search(vector, text, limit=limit + 4)
+            repo = DocumentsRepository(connection)
+            named = TagMatcher(await repo.entities()).match(text)  # the lakes and organisations the question names
+            hits = await repo.search(vector, text, limit=limit + 4, entity_ids=list(named))
         return [hit for hit in hits if hit.similarity >= self.min_similarity][:limit]
 
     async def answer(self, question: str, search_text: str | None = None) -> DocumentAnswer:

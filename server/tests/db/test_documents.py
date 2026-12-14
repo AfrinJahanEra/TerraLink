@@ -376,3 +376,125 @@ async def test_an_unexpected_error_marks_the_document_failed_on_the_last_try(_ex
     with pytest.raises(OSError):
         await lib.service.ingest(UUID(added.json()["id"]), final_attempt=True)
     assert (await lib.service.get(UUID(added.json()["id"]))).status == "failed"
+
+
+# --- tags: which lakes and organisations a passage mentions ----------------------------------------------------------
+
+
+async def test_tags_are_server_only_and_one_entity_per_kind_and_name(db):
+    insert = "insert into doc_entities (kind, name, key) values ('lake', 'Zorbak Lake', 'gulshan lake')"
+    await db.execute("delete from doc_entities")
+    await db.execute(insert)
+    await fails(db, insert, kind=asyncpg.UniqueViolationError)
+    await fails(db, "insert into doc_entities (kind, name, key) values ('river', 'Buriganga', 'buriganga')")
+    for role in ("anon", "authenticated", "terralink_assistant"):
+        if await db.fetchval("select exists (select 1 from pg_roles where rolname = $1)", role):
+            assert not await db.fetchval("select has_table_privilege($1, 'doc_entities', 'select')", role)
+            assert not await db.fetchval("select has_table_privilege($1, 'document_chunk_tags', 'select')", role)
+    await db.execute("delete from doc_entities")
+
+
+async def test_every_lake_and_authority_becomes_an_entity_and_syncing_again_adds_nothing(lib):
+    await lib.api.add_site("zz-zorbak-lake", "Zorbak-Quillon Lake")
+    await lib.api.db.execute("update sites set authority = array['DNCC', 'DoE'] where id = 'zz-zorbak-lake'")
+    repo = DocumentsRepository(lib.api.db)
+    await repo.sync_site_entities()
+    first = await repo.entities()
+    await repo.sync_site_entities()
+    assert len(await repo.entities()) == len(first)
+    kinds = {(e.kind, e.name) for e in first}
+    assert {("lake", "Zorbak-Quillon Lake"), ("organisation", "DNCC"), ("organisation", "DoE")} <= kinds
+    lake = next(e for e in first if e.name == "Zorbak-Quillon Lake")
+    assert await lib.api.db.fetchval("select site_id from doc_entities where id = $1", lake.id) == "zz-zorbak-lake"
+
+
+async def test_a_renamed_lake_keeps_its_entity_row_for_the_new_name_and_old_tags_stay_until_retagged(lib):
+    await lib.api.add_site("zz-zorbak-lake", "Zorbak Lake")
+    repo = DocumentsRepository(lib.api.db)
+    await repo.sync_site_entities()
+    await lib.api.db.execute("update sites set name = 'Zorbak Quillon Lake' where id = 'zz-zorbak-lake'")
+    await repo.sync_site_entities()
+    names = {e.name for e in await repo.entities() if e.kind == "lake"}
+    assert "Zorbak Quillon Lake" in names
+
+
+def pdf_with(*page_texts):
+    return make_pdf([[text] for text in page_texts])
+
+
+async def test_reading_a_document_tags_each_passage_with_the_lakes_it_names(lib):
+    await lib.api.add_site("zz-zorbak-lake", "Zorbak Lake")
+    await lib.api.add_site("zz-vantro-lake", "Vantro Lake")
+    text = " ".join(f"Clause {i} says Zorbak Lake needs a permit before work starts." for i in range(40))
+    response = await add(lib, pdf_with(text, "General rules apply to every water body in the city."))
+    document = await read(lib, response)
+    rows = await lib.api.db.fetch(
+        """select c.page_start, e.name, t.mentions from document_chunk_tags t
+           join document_chunks c on c.id = t.chunk_id join doc_entities e on e.id = t.entity_id
+           where c.document_id = $1 order by c.ordinal""",
+        document.id,
+    )
+    assert rows and {r["name"] for r in rows} == {"Zorbak Lake"}  # Vantro Lake is never named
+    assert all(r["page_start"] == 1 and r["mentions"] >= 1 for r in rows)  # the general page has no tag
+
+
+async def test_reading_a_document_twice_leaves_one_set_of_tags(lib):
+    await lib.api.add_site("zz-zorbak-lake", "Zorbak Lake")
+    response = await add(lib, pdf_with("Zorbak Lake needs a permit. " * 20))
+    document = await read(lib, response)
+    count = "select count(*) from document_chunk_tags where chunk_id in (select id from document_chunks where document_id = $1)"
+    first = await lib.api.db.fetchval(count, document.id)
+    await read(lib, response)
+    assert first >= 1 and await lib.api.db.fetchval(count, document.id) == first
+
+
+async def test_a_passage_tagged_with_the_lake_in_the_question_ranks_above_an_equal_untagged_one(db):
+    await db.execute("delete from doc_entities")
+    entity = await db.fetchval(
+        "insert into doc_entities (kind, name, key) values ('lake', 'Zorbak Lake', 'gulshan lake') returning id"
+    )
+    document = await insert_document(db)
+    body = "a permit is needed before any work on the water body"
+    first = await insert_chunk(db, document, 0, body)
+    second = await insert_chunk(db, document, 1, body)
+    vector = BagOfWordsEmbedder.vector(body)
+    repo = DocumentsRepository(db)
+    plain = [h.chunk_id for h in await repo.search(vector, body)]
+    assert plain[:2] == [first, second]  # a tie falls back to the order they were stored in
+    await db.execute(
+        "insert into document_chunk_tags (chunk_id, entity_id, mentions) values ($1, $2, 3)", second, entity
+    )
+    boosted = [h.chunk_id for h in await repo.search(vector, body, entity_ids=[entity])]
+    assert boosted[:2] == [second, first]
+    await db.execute("delete from doc_entities")
+
+
+async def test_a_question_naming_a_lake_looks_up_that_lakes_tags(lib):
+    await lib.api.add_site("zz-zorbak-lake", "Zorbak Lake")
+    response = await add(lib, pdf_with("Zorbak Lake needs a permit. " * 20))
+    await read(lib, response)
+    seen = []
+    original = DocumentsRepository.search
+
+    async def spy(self, *args, **kwargs):
+        seen.append(kwargs.get("entity_ids"))
+        return await original(self, *args, **kwargs)
+
+    with patch.object(DocumentsRepository, "search", spy):
+        await lib.service.search("what does the law say about Zorbak Lake")
+        await lib.service.search("what does the law say about wetlands")
+    assert seen[0] and seen[1] == []
+
+
+async def test_retagging_gives_older_documents_the_names_of_lakes_added_since(lib):
+    response = await add(lib, pdf_with("Vantro Lake needs a permit before any work. " * 20))
+    document = await read(lib, response)
+    tags = "select count(*) from document_chunk_tags where chunk_id in (select id from document_chunks where document_id = $1)"
+    assert await lib.api.db.fetchval(tags, document.id) == 0  # Vantro Lake was not in TerraLink yet
+    await lib.api.add_site("zz-vantro-lake", "Vantro Lake")
+
+    denied = await lib.api.client.post("/api/v1/admin/documents/retag", headers=lib.manager)
+    assert denied.status_code == 403
+    result = await lib.api.client.post("/api/v1/admin/documents/retag", headers=lib.admin)
+    assert result.status_code == 200 and result.json()["documents"] >= 1 and result.json()["tags"] >= 1
+    assert await lib.api.db.fetchval(tags, document.id) >= 1

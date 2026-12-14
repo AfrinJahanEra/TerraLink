@@ -68,6 +68,12 @@ async def add_document(
     )
 
 
+@admin_router.post("/retag")
+async def retag_documents(member: Curator, documents: Documents):
+    """Tags every document again with today's lakes and organisations. Quick: it reads no PDF and calls no Gemini."""
+    return await documents.retag_all()
+
+
 @admin_router.post("/{document_id}/retry", response_model=DocumentOut)
 async def retry_document(document_id: UUID, member: Curator, documents: Documents):
     """Reads a failed document again, for example after the file was fixed or the quota came back."""
