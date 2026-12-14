@@ -7,7 +7,7 @@ sign-in with a team gate, admin account management, the database schema, a backg
 expenses, team, meetings, role-scoped workspace snapshot), phone-photo waste detection (RF-DETR Nano), automations & Discord,
 satellite NDWI + Dynamic World water-change analysis, satellite waste segmentation (SegFormer-B0 / U-Net R34), Gemini text-to-SQL
 assistant with 4-layer read-only isolation, and Phase 8 hardening (rate limits, Cloudflare Turnstile, structured JSON logging with
-PII redaction, and nightly backup scripts — see [docs/PHASE_8.md](docs/PHASE_8.md)). The frontend uses it
+PII redaction, and nightly backup scripts — see [docs/PHASE_8.md](docs/PHASE_8.md)). The assistant can also answer from public PDFs the admin adds, with the page of every source: see [docs/DOCUMENT_SEARCH.md](docs/DOCUMENT_SEARCH.md). The frontend uses it
 when `VITE_API_URL` is set. Without it, the app runs as the local demo, with the small Node layer in [`node/`](node), which
 the frontend's dev server starts by itself.
 
