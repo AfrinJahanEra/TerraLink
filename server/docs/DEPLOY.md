@@ -32,9 +32,12 @@ Most other free hosts do not fit: a 512 MB web service cannot hold the models pl
 2. Apply the migrations from this machine (the repo's `server/` folder):
    ```bash
    npx supabase@3.6.0 login
-   npx supabase@3.6.0 link --project-ref <your-project-ref>
-   npx supabase@3.6.0 db push
+   npx supabase@3.6.0 projects list          # find the reference ID of the right project (the part of its dashboard address after /project/)
+   npx supabase@3.6.0 link --project-ref YOUR_REAL_REF
+   npx supabase@3.6.0 db push --remote --dry-run   # lists what would be applied
+   npx supabase@3.6.0 db push --remote
    ```
+   Run them one at a time and type the real reference ID without angle brackets (the shell reads `<` as a redirect). Without `--remote`, `db push` targets a local Supabase stack, and the first line it prints names the target, so check that it says your hosted project.
    Do not run `seed.sql`: it is demo data and a known admin password.
 3. Authentication, URL Configuration: set the Site URL to your Vercel address and add `https://<your-vercel-address>/set-password` to the redirect URLs (invite links land there).
 4. Authentication, SMTP: add your own SMTP settings (a Gmail app password works). The built-in sender allows only a few emails an hour.
