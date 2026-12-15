@@ -5,6 +5,10 @@ proxies and workers as the rest of the API and needs no session store. Sign-in: 
 token (auth.py). The tools only read, through the same services the web API uses.
 """
 
+# Without this, `-> Services | None` inside build_mcp is worked out each time it runs. The tests swap `Services` for a
+# function (tests/mcp_fakes.py), and `function | None` is an error before Python 3.14, which delays annotations itself.
+from __future__ import annotations
+
 from collections.abc import Callable
 
 from fastapi import FastAPI
