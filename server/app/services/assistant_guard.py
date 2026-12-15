@@ -104,6 +104,17 @@ ALLOWED_FUNCTIONS: frozenset[str] = frozenset(
     }
 )
 
+# sqlglot reads five of the functions above under its own names, which are what the check sees. Without these, every
+# query using them was refused. They are the same functions, and the SQL that runs keeps the Postgres name.
+SQLGLOT_NAMES: dict[str, str] = {
+    "bool_and": "logical_and",
+    "bool_or": "logical_or",
+    "date_trunc": "timestamp_trunc",
+    "string_agg": "group_concat",
+    "to_char": "time_to_str",
+}
+ALLOWED_FUNCTIONS = ALLOWED_FUNCTIONS | frozenset(SQLGLOT_NAMES.values())
+
 
 class SqlGuardError(ValueError):
     """Raised when generated SQL violates any assistant safety rule."""

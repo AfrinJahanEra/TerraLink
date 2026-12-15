@@ -125,6 +125,40 @@ def test_the_guard_checks_sql_with_our_safe_sql_package_and_a_policy_per_role():
     assert exc.value.category == "too_long"
 
 
+# One call of every function the assistant may use, written as Gemini would write it in Postgres.
+FUNCTION_CALLS = {
+    "abs": "abs(actual_cost)", "array_agg": "array_agg(title)", "avg": "avg(actual_cost)", "bool_and": "bool_and(overdue)",
+    "bool_or": "bool_or(overdue)", "btrim": "btrim(title)", "cast": "cast(actual_cost AS int)", "ceil": "ceil(actual_cost)",
+    "ceiling": "ceiling(actual_cost)", "char_length": "char_length(title)", "coalesce": "coalesce(budget, 0)",
+    "concat": "concat(title, site_name)", "concat_ws": "concat_ws(', ', title, site_name)", "count": "count(*)",
+    "current_date": "current_date", "current_timestamp": "current_timestamp", "date_part": "date_part('year', created_at)",
+    "date_trunc": "date_trunc('month', created_at)", "extract": "extract(year FROM created_at)", "floor": "floor(actual_cost)",
+    "greatest": "greatest(budget, actual_cost)", "initcap": "initcap(title)", "least": "least(budget, actual_cost)",
+    "left": "left(title, 3)", "length": "length(title)", "lower": "lower(title)", "ltrim": "ltrim(title)",
+    "max": "max(actual_cost)", "min": "min(actual_cost)", "now": "now()", "nullif": "nullif(budget, 0)",
+    "replace": "replace(title, 'a', 'b')", "right": "right(title, 3)", "round": "round(actual_cost, 2)",
+    "rtrim": "rtrim(title)", "split_part": "split_part(title, ' ', 1)", "string_agg": "string_agg(title, ', ')",
+    "substr": "substr(title, 1, 3)", "substring": "substring(title, 1, 3)", "sum": "sum(actual_cost)",
+    "to_char": "to_char(created_at, 'YYYY-MM')", "trim": "trim(title)", "upper": "upper(title)",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("function", sorted(FUNCTION_CALLS))
+def test_every_allowed_function_really_passes_the_guard(function: str):
+    """sqlglot reads some functions under its own names (to_char is time_to_str); each must still be allowed."""
+    from app.services.assistant_guard import SQLGLOT_NAMES
+
+    out = validate_and_rewrite_sql(f"SELECT {FUNCTION_CALLS[function]} FROM assistant.tasks", "manager")
+    if function in SQLGLOT_NAMES:
+        assert function.upper() in out  # the SQL that runs keeps the Postgres name
+
+
+def test_the_function_list_and_its_test_cover_the_same_functions():
+    from app.services.assistant_guard import ALLOWED_FUNCTIONS, SQLGLOT_NAMES
+
+    assert set(FUNCTION_CALLS) == ALLOWED_FUNCTIONS - set(SQLGLOT_NAMES.values())
+
+
 # ---------------------------------------------------------------------------
 # 2. PII redaction & parameter binding tests
 # ---------------------------------------------------------------------------
