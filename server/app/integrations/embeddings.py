@@ -11,10 +11,11 @@ from __future__ import annotations
 import logging
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from app.core.config import Settings
+from app.integrations.gemini_keys import GeminiKeys
 
 log = logging.getLogger("terralink.embeddings")
 
@@ -47,38 +48,33 @@ class GeminiEmbedder:
     def __init__(
         self,
         *,
-        api_key: str,
+        api_key: str | Sequence[str],
         model: str = "gemini-embedding-001",
         client: Any = None,
+        make_client: Callable[[str], Any] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         retries: int = 5,
     ):
-        self.api_key = api_key
         self.model = model
-        self._client = client
+        self._keys = GeminiKeys(api_key, model=model, client=client, make_client=make_client)
         self._sleep = sleep
         self._retries = retries
 
     @classmethod
     def from_settings(cls, settings: Settings) -> GeminiEmbedder | None:
-        key = (settings.gemini_api_key or "").strip()
-        return cls(api_key=key, model=settings.gemini_embedding_model) if key else None
-
-    def _get_client(self) -> Any:
-        if self._client is None:
-            from google import genai
-
-            self._client = genai.Client(api_key=self.api_key)
-        return self._client
+        keys = settings.gemini_api_key_chain
+        return cls(api_key=keys, model=settings.gemini_embedding_model) if keys else None
 
     def _embed(self, texts: list[str], task_type: str) -> list[list[float]]:
         from google.genai import errors, types
 
-        client = self._get_client()
         config = types.EmbedContentConfig(task_type=task_type, output_dimensionality=DIMENSIONS)
         for attempt in range(self._retries + 1):
             try:
-                response = client.models.embed_content(model=self.model, contents=texts, config=config)
+                # Every key is tried before this counts as one failed attempt (app/integrations/gemini_keys.py).
+                response = self._keys.call(
+                    lambda client: client.models.embed_content(model=self.model, contents=texts, config=config)
+                )
                 vectors = [unit_length(list(item.values)) for item in response.embeddings or []]
                 if len(vectors) != len(texts) or any(len(v) != DIMENSIONS for v in vectors):
                     raise EmbeddingUnavailable("Gemini returned embeddings of an unexpected shape.")

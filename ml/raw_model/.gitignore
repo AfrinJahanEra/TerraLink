@@ -1,0 +1,3 @@
+# The model file is about 2 GB: setup_ollama.py downloads it. Never commit it.
+*.gguf
+*.gguf.part

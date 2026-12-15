@@ -6,10 +6,10 @@ cancelled or handed to someone else before the worker got to it) is dropped with
 A mail server that is unreachable or busy is tried again by the job queue; the history gets one "failed" row, after the
 last attempt. A refused address, or email that is not set up, is recorded at once, since trying again cannot help."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from app.core.clock import today_in_dhaka
+from app.core.clock import DHAKA, today_in_dhaka
 from app.integrations.email import Email, EmailFailed, EmailNotConfigured, EmailRejected, Mailer
 from app.mail import templates
 from app.repositories.jobs import Job
@@ -96,19 +96,34 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
             reviewer_name=expense["reviewer"] or "The manager", link_url=task_url(task_id) if task_id else budget_url,
         ), {"task_id": task_id}  # fmt: skip
 
-    if kind == "meeting_invite":
+    if kind in ("meeting_invite", "meeting_reminder"):
         meeting = await repo.meeting(payload["meeting_id"])
-        if meeting is None or meeting["status"] == "cancelled" or not meeting["meet_url"]:
+        if meeting is None or meeting["status"] == "cancelled":
             return None
         task_id = meeting["task_id"]
-        return templates.meeting_invite(
+        about = dict(
             title=meeting["title"], day=meeting["date"], start=meeting["start_time"],
             minutes=meeting["duration_minutes"], agenda=meeting["agenda"] or "", recipient_name=name,
-            organizer_name=meeting["organizer"] or "TerraLink", meet_url=meeting["meet_url"],
-            calendar_url=meeting["calendar_url"] or "", task_id=task_id or "", task_title=meeting["task_title"] or "",
-            site_name=meeting["site_name"] or "", site_location=meeting["site_location"] or "",
-            task_url=task_url(task_id) if task_id else "",
-        ), {"meeting_id": meeting["id"], "task_id": task_id}  # fmt: skip
+            organizer_name=meeting["organizer"] or "TerraLink", meet_url=meeting["meet_url"] or "",
+            task_id=task_id or "", task_title=meeting["task_title"] or "", site_name=meeting["site_name"] or "",
+            site_location=meeting["site_location"] or "", task_url=task_url(task_id) if task_id else "",
+        )  # fmt: skip
+        points_at = {"meeting_id": meeting["id"], "task_id": task_id}
+        if kind == "meeting_invite":
+            if not meeting["meet_url"]:
+                return None
+            return templates.meeting_invite(**about, calendar_url=meeting["calendar_url"] or ""), points_at
+        # Only on the day itself: a reminder the worker reaches late is dropped.
+        if meeting["date"] != today_in_dhaka():
+            return None
+        return templates.meeting_reminder(**about), points_at
+
+    if kind == "weekly_digest":
+        summary = await repo.weekly_summary()
+        return templates.weekly_digest(
+            manager_name=name, as_of=today_in_dhaka(), tasks_url=f"{settings.app_url.rstrip('/')}/tasks",
+            budget_url=budget_url, **summary,
+        ), {}  # fmt: skip
 
     if kind in ("volunteer_request", "volunteer_decided", "volunteer_assigned", "certificate_issued"):
         return await _write_volunteer(repo, settings, payload, name)
@@ -199,11 +214,45 @@ async def deliver(pool, mailer: Mailer, settings, job: Job) -> dict:
 
 
 async def remind_due_tasks(pool, today=None) -> dict:
-    """The optional daily job: remind the people whose tasks are due tomorrow or are overdue. Nothing schedules it unless
-    the host's cron inserts it, so it is off by default."""
+    """The daily job: remind the people whose tasks are due tomorrow or are overdue. n8n starts it each morning
+    (n8n/README.md), or the host's cron does; without either it never runs."""
     today = today or today_in_dhaka()
     queued = 0
     async with pool.acquire() as connection, connection.transaction():
         for task in await NotificationsRepository(connection).due_for_reminder(today, today + timedelta(days=1)):
             queued += await notify.task_reminder(connection, task["id"], task["assignee_id"])
+    return {"queued": queued}
+
+
+async def remind_meetings(pool, now: datetime | None = None) -> dict:
+    """The daily job n8n starts in the morning (n8n/README.md): remind everyone invited to a meeting later today. Safe to
+    run more than once a day: who was reminded today is not reminded again."""
+    now = (now or datetime.now(DHAKA)).astimezone(DHAKA)
+    queued = 0
+    async with pool.acquire() as connection, connection.transaction():
+        rows = await NotificationsRepository(connection).meetings_to_remind(now.date(), now.time())
+        by_meeting: dict[str, list[tuple[str, str | None]]] = {}
+        for row in rows:
+            by_meeting.setdefault(row["meeting_id"], []).append((row["email"], row["name"]))
+        for meeting_id, recipients in by_meeting.items():
+            queued += await notify.meeting_reminders(connection, meeting_id, recipients)
+    return {"queued": queued}
+
+
+async def queue_weekly_digest(pool, today=None) -> dict:
+    """The weekly job n8n starts on Sunday morning (n8n/README.md): one summary email to each active manager. A manager who
+    already had it today, or whose copy is still waiting to go, is left alone."""
+    today = today or today_in_dhaka()
+    queued = 0
+    async with pool.acquire() as connection, connection.transaction():
+        repo = NotificationsRepository(connection)
+        team = TeamRepository(connection)
+        for member_id in await repo.active_managers():
+            member = await team.by_id(member_id)
+            if member is None or await repo.queued("weekly_digest", to_member_id=str(member_id)):
+                continue
+            if await repo.sent_today("weekly_digest", member.email, today):
+                continue
+            await notify.enqueue(connection, "weekly_digest", member_id=member_id)
+            queued += 1
     return {"queued": queued}

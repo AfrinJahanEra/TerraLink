@@ -15,10 +15,12 @@ from app.integrations.dynamic_world import GeeDynamicWorldEstimator
 from app.integrations.email import Mailer, SmtpMailer
 from app.integrations.embeddings import GeminiEmbedder
 from app.integrations.gemini_graph import GeminiGraphExtractor
+from app.integrations.n8n import N8nWhatsApp
 from app.integrations.storage import DiskStorage
 from app.ml.satellite_waste import OnnxSatelliteWasteSegmenter
 from app.repositories.jobs import Job, JobsRepository
-from app.services.delivery import deliver, remind_due_tasks
+from app.services import whatsapp
+from app.services.delivery import deliver, queue_weekly_digest, remind_due_tasks, remind_meetings
 from app.services.documents import DocumentsService
 from app.services.media_cleanup import purge_unattached
 from app.services.satellite import SatelliteService
@@ -40,11 +42,19 @@ async def ping(job: Job) -> dict:
 HANDLERS: dict[str, Handler] = {"ping": ping}
 
 
-def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Mailer | None = None) -> dict[str, Handler]:
-    """Handlers that need the database. The host's cron (or pg_cron) inserts these jobs; see docs/PHASE_2.md."""
+def pool_handlers(
+    pool,
+    storage,
+    settings: Settings | None = None,
+    mailer: Mailer | None = None,
+    whatsapp_sender: N8nWhatsApp | None = None,
+) -> dict[str, Handler]:
+    """Handlers that need the database. The timed ones (reminders, the weekly summary, the clean-up, the monthly check)
+    are started by n8n through scheduler.start_job() (n8n/README.md), or by the host's cron; see docs/PHASE_2.md."""
 
     settings = settings or get_settings()
     mailer = mailer or SmtpMailer.from_settings(settings)
+    whatsapp_sender = whatsapp_sender or N8nWhatsApp.from_settings(settings)
 
     async def purge_unattached_media(job: Job) -> dict:
         return await purge_unattached(pool, storage.remove)
@@ -54,6 +64,15 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
 
     async def remind(job: Job) -> dict:
         return await remind_due_tasks(pool)
+
+    async def meetings_today(job: Job) -> dict:
+        return await remind_meetings(pool)
+
+    async def weekly_digest(job: Job) -> dict:
+        return await queue_weekly_digest(pool)
+
+    async def send_whatsapp(job: Job) -> dict:
+        return await whatsapp.deliver(pool, whatsapp_sender, job)
 
     docs = DocumentsService(
         pool, storage, GeminiEmbedder.from_settings(settings), None, min_similarity=settings.docs_min_similarity,
@@ -87,6 +106,9 @@ def pool_handlers(pool, storage, settings: Settings | None = None, mailer: Maile
         "purge_unattached_media": purge_unattached_media,
         "send_email": send_email,
         "remind_due_tasks": remind,
+        "remind_meetings": meetings_today,
+        "weekly_digest": weekly_digest,
+        "send_whatsapp": send_whatsapp,
         "satellite_observe": satellite_observe,
         "satellite_composite": satellite_observe,
         "monthly_monitoring": monthly_monitoring,

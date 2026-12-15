@@ -7,13 +7,14 @@ it orders can at worst make one answer wrong, and the server refuses any answer 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings
+from app.integrations.gemini_keys import GeminiKeys
 
 
 @dataclass(frozen=True)
@@ -60,31 +61,34 @@ def build_prompt(question: str, passages: Sequence[Passage]) -> str:
 
 
 class GeminiDocumentAnswerer:
-    def __init__(self, *, api_key: str, model: str = "gemini-3.5-flash-lite", client: Any = None):
-        self.api_key = api_key
+    def __init__(
+        self,
+        *,
+        api_key: str | Sequence[str],
+        model: str = "gemini-3.5-flash-lite",
+        client: Any = None,
+        make_client: Callable[[str], Any] | None = None,
+    ):
         self.model = model
-        self._client = client
+        self._keys = GeminiKeys(api_key, model=model, client=client, make_client=make_client)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> GeminiDocumentAnswerer | None:
-        key = (settings.gemini_api_key or "").strip()
-        return cls(api_key=key, model=settings.gemini_model) if key else None
+        keys = settings.gemini_api_key_chain
+        return cls(api_key=keys, model=settings.gemini_model) if keys else None
 
     def answer(self, *, question: str, passages: Sequence[Passage]) -> DocAnswer:
-        from google import genai
         from google.genai import types
 
-        if self._client is None:
-            self._client = genai.Client(api_key=self.api_key)
-        response = self._client.models.generate_content(
-            model=self.model,
-            contents=build_prompt(question, passages),
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=DocAnswer,
-                temperature=0.1,
-            ),
+        prompt = build_prompt(question, passages)
+        config = types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=DocAnswer,
+            temperature=0.1,
+        )
+        response = self._keys.call(
+            lambda client: client.models.generate_content(model=self.model, contents=prompt, config=config)
         )
         if getattr(response, "parsed", None) is not None and isinstance(response.parsed, DocAnswer):
             return response.parsed

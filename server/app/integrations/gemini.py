@@ -9,11 +9,13 @@ Privacy contract:
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Sequence
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings
+from app.integrations.gemini_keys import GeminiKeys
 from app.services.assistant_guard import schema_prompt_for_role
 
 log = logging.getLogger("terralink.gemini")
@@ -30,7 +32,9 @@ class AssistantPlan(BaseModel):
         default="No matching records were found.",
         description="Sentence in the user's language when the query returns zero rows.",
     )
-    display: Literal["number", "list", "table"] = "table"
+    display: Literal["number", "list", "table"] = Field(
+        default="table", description="How to show the rows: number (one value), list (one column) or table."
+    )
     columns: list[str] = Field(
         default_factory=list,
         description="Human-readable column headers matching the SELECT list.",
@@ -112,26 +116,23 @@ def build_user_prompt(
 
 
 class GeminiAssistantClient:
-    """Calls Gemini via `google-genai` with structured JSON output (`AssistantPlan`)."""
+    """Calls Gemini via `google-genai` with structured JSON output (`AssistantPlan`), trying each key in turn."""
 
-    def __init__(self, *, api_key: str, model: str = "gemini-3.5-flash-lite", client: Any = None):
-        self.api_key = api_key
+    def __init__(
+        self,
+        *,
+        api_key: str | Sequence[str],
+        model: str = "gemini-3.5-flash-lite",
+        client: Any = None,
+        make_client: Callable[[str], Any] | None = None,
+    ):
         self.model = model
-        self._client = client
+        self._keys = GeminiKeys(api_key, model=model, client=client, make_client=make_client)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> GeminiAssistantClient | None:
-        key = (settings.gemini_api_key or "").strip()
-        if not key:
-            return None
-        return cls(api_key=key, model=settings.gemini_model)
-
-    def _get_client(self) -> Any:
-        if self._client is None:
-            from google import genai
-
-            self._client = genai.Client(api_key=self.api_key)
-        return self._client
+        keys = settings.gemini_api_key_chain
+        return cls(api_key=keys, model=settings.gemini_model) if keys else None
 
     def plan(
         self,
@@ -145,7 +146,6 @@ class GeminiAssistantClient:
     ) -> AssistantPlan:
         from google.genai import types
 
-        client = self._get_client()
         prompt = build_user_prompt(
             redacted_question=redacted_question,
             param_names=param_names,
@@ -153,15 +153,14 @@ class GeminiAssistantClient:
             repair_error_type=repair_error_type,
             previous_sql=previous_sql,
         )
-        response = client.models.generate_content(
-            model=self.model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=build_system_prompt(role),
-                response_mime_type="application/json",
-                response_schema=AssistantPlan,
-                temperature=0.0,
-            ),
+        config = types.GenerateContentConfig(
+            system_instruction=build_system_prompt(role),
+            response_mime_type="application/json",
+            response_schema=AssistantPlan,
+            temperature=0.0,
+        )
+        response = self._keys.call(
+            lambda client: client.models.generate_content(model=self.model, contents=prompt, config=config)
         )
         if getattr(response, "parsed", None) is not None and isinstance(response.parsed, AssistantPlan):
             return response.parsed
@@ -178,27 +177,27 @@ class GeminiMessageWriter:
     Same privacy contract as the assistant: callers pass report facts only, never names, phone numbers or emails.
     """
 
-    def __init__(self, *, api_key: str, model: str = "gemini-3.5-flash-lite", client: Any = None):
-        self.api_key = api_key
+    def __init__(
+        self,
+        *,
+        api_key: str | Sequence[str],
+        model: str = "gemini-3.5-flash-lite",
+        client: Any = None,
+        make_client: Callable[[str], Any] | None = None,
+    ):
         self.model = model
-        self._client = client
+        self._keys = GeminiKeys(api_key, model=model, client=client, make_client=make_client)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> GeminiMessageWriter | None:
-        key = (settings.gemini_api_key or "").strip()
-        if not key:
-            return None
-        return cls(api_key=key, model=settings.gemini_model)
+        keys = settings.gemini_api_key_chain
+        return cls(api_key=keys, model=settings.gemini_model) if keys else None
 
     def write(self, *, system: str, prompt: str) -> str:
-        from google import genai
         from google.genai import types
 
-        if self._client is None:
-            self._client = genai.Client(api_key=self.api_key)
-        response = self._client.models.generate_content(
-            model=self.model,
-            contents=prompt,
-            config=types.GenerateContentConfig(system_instruction=system, temperature=0.4, max_output_tokens=400),
+        config = types.GenerateContentConfig(system_instruction=system, temperature=0.4, max_output_tokens=400)
+        response = self._keys.call(
+            lambda client: client.models.generate_content(model=self.model, contents=prompt, config=config)
         )
         return (response.text or "").strip()

@@ -66,7 +66,16 @@ class Settings(BaseSettings):
     gee_service_account_json: str = ""
     # The assistant (BACKEND_PLAN.md §4d). Free key from Google AI Studio.
     gemini_api_key: str = ""
+    # More keys, comma separated, tried in turn when a key runs out of quota or is refused (app/integrations/
+    # gemini_keys.py). Quotas belong to a Google Cloud project: a key adds quota only if it comes from another project.
+    gemini_fallback_api_keys: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    # The assistant's last resort when every Gemini key fails: a small model served by Ollama (ml/raw_model/README.md).
+    # Empty means off. From inside Docker, Ollama on this machine is http://host.docker.internal:11434.
+    ollama_url: str = ""
+    ollama_model: str = "terralink-qwen"
+    # A small model on a laptop processor takes tens of seconds, more for the first question after it was unloaded.
+    ollama_timeout_seconds: float = Field(default=180.0, gt=0.0, le=900.0)
     # Document search (docs/DOCUMENT_SEARCH.md): the model that turns passages and questions into vectors, and how close
     # (cosine similarity, 0 to 1) a passage must be to count as a match. 0.45 is a starting point: tune it with
     # `python -m scripts.docs_eval` on your own questions.
@@ -80,6 +89,12 @@ class Settings(BaseSettings):
     docs_graph_extra: int = Field(default=3, ge=0, le=6)
     # Password of the read-only database login its queries will run as (app/db/assistant_login.py).
     assistant_db_password: str = ""
+    # n8n (n8n/README.md). The password of the database login n8n uses to start the scheduled jobs
+    # (app/db/scheduler_login.py), and the n8n webhook that sends a resident's WhatsApp update with the secret it
+    # checks. Without the webhook the manager sends updates from their own WhatsApp, as before.
+    scheduler_db_password: str = ""
+    n8n_whatsapp_webhook_url: str = ""
+    n8n_webhook_secret: str = ""
     turnstile_secret: str = ""
     workspace_service_token: str = ""
 
@@ -100,6 +115,12 @@ class Settings(BaseSettings):
         """Primary OpenRouter vision model followed by deduplicated fallback models."""
         candidates = [self.openrouter_waste_model, *self.openrouter_waste_fallback_models.split(",")]
         return list(dict.fromkeys(model.strip() for model in candidates if model.strip()))
+
+    @property
+    def gemini_api_key_chain(self) -> list[str]:
+        """GEMINI_API_KEY followed by the fallback keys, without blanks or repeats."""
+        candidates = [self.gemini_api_key, *self.gemini_fallback_api_keys.split(",")]
+        return list(dict.fromkeys(key.strip() for key in candidates if key.strip()))
 
     @property
     def is_production(self) -> bool:

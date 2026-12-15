@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "sections": [
+    {
+      "id": "problem",
+      "title": "The problem",
+      "group": "pitch",
+      "body": "Dhaka is losing its lakes, ponds and canals. Satellite records show central Dhaka had about **192 km² of water in 1999 and only 66 km² in 2021**, two-thirds less. Across Bangladesh the 64 districts lost **11,316 km²** of water between 1984 and 2021 *(JRC Global Surface Water, from Landsat, as shown in the TerraLink water atlas)*.\n\nWater bodies are the city's natural drainage and cooling. Every lake lost means more monsoon waterlogging, more heat, more disease and less room for fish and birds, for more than 20 million people in greater Dhaka.\n\nThe gap is not concern. It is the chain between *seeing* a change and *acting* on it:\n\n| Where it breaks | What happens today |\n|---|---|\n| Residents have nowhere to report | They see dumping and filling every day, but never hear back |\n| Evidence is scattered | Findings, photos, tasks and costs sit in spreadsheets, phones and WhatsApp groups |\n| Reports are duplicated and lost | The same spot is reported many times, with no shared case |\n| Nobody can prove a fix worked | Donors pay for clean-ups without evidence of results |\n| Satellite checks need experts | Clouds and seasonal drying can make a pond look smaller than it is |\n\n> A possible wetland loss is noticed but not verified, verified but not documented, or acted on with no record of who did it or what it cost.\n"
+    },
+    {
+      "id": "solution",
+      "title": "The solution",
+      "group": "pitch",
+      "body": "TerraLink is one web app that follows a lake problem from the first report to proof that it was fixed. Every step below works in the live demo.\n\n```diagram\nReport (resident, photo + map pin) -> AI photo check (marks the waste) -> Review (manager verifies)\n|\nDecide (documented reason) -> Assign (task, deadline, budget) -> Field work (photos, costs)\n|\nVerify (AI-assisted) -> Satellite proof (water before and after) -> Report (PDF, email)\n```\n\n- **A change is a reason to look, not proof.** Every satellite finding and photo report goes to a human review, and the decision is recorded with a reason.\n- **Every decision becomes accountable work:** a task with an owner, a deadline, a budget in taka and a history.\n- **Anyone can report, with no account.** Reports of the same spot join one case, and the resident can follow it.\n- **Measured, not invented.** Real Sentinel-2 scenes give the water area on each date with its uncertainty, or an honest \"insufficient data\".\n- **Ask the Copilot** in English, Bangla or Banglish. It answers from live records, shows its sources, and shows each role only what that role may see.\n"
+    },
+    {
+      "id": "why-now",
+      "title": "Why now",
+      "group": "pitch",
+      "body": "Three things that were out of reach for a small team a few years ago are now free or cheap:\n\n- **Free satellite data.** Sentinel-2 gives a 10 m picture of every lake every few days, through an open catalogue. Measuring a lake costs no licence fee.\n- **Small open models that run on a CPU.** An RF-DETR Nano detector finds waste in a phone photo in about **182 ms**, and a SegFormer-B0 model labels a satellite tile in about **28 ms**. No GPU bill.\n- **Free hosting.** A free Supabase project, an always-free cloud VM and Vercel are enough to run the whole product. The repository ships the guide.\n\nAnd the people already have the sensor and the channel: a phone with a camera, and WhatsApp.\n\nThe pressure is also rising where the water is: Dhaka, Gazipur, Savar and Narayanganj are growing fastest, and the wetlands around them are the first to be filled.\n"
+    },
+    {
+      "id": "product-demo",
+      "title": "Product demo",
+      "group": "pitch",
+      "body": "The live demo is at **[terralink-probah.vercel.app](https://terralink-probah.vercel.app)**. No sign-in is needed for the first three steps.\n\n1. **[Report a problem](/report).** Pick a Dhaka lake, add a photo and a map pin. The AI waste check marks the photo before the report can be sent.\n2. **[Explore](/explore).** Follow every report and where it stands. Your own are marked *Yours*.\n3. **[Water atlas](/atlas).** Water in all 64 districts from 1985 to 2025.\n4. **Sign in as a project manager.** Verify the report, compare two satellite dates on a lake, and turn the finding into a task with a coordinator, deadline and budget.\n5. **Sign in as a field coordinator.** Start the work, record a cost, and submit completion photos.\n6. **Back as the manager.** Approve the cost, send the work back once, then close it as resolved with before and after photos.\n7. **Ask the Copilot** \"কোন কাজ বাকি?\" or \"which task is overdue?\", then **download the PDF report**.\n\nWhat the page you are reading shows is read live from the running system: see the counts under [Traction](#traction) and the endpoints under [API documentation](#api).\n"
+    },
+    {
+      "id": "market",
+      "title": "Market",
+      "group": "pitch",
+      "body": "Our market is everyone in Bangladesh who is responsible for a water body. These are **our own estimates, for Bangladesh only**, at the prices in the next section (৳122 = $1). Organisation counts come from the NGO Affairs Bureau and public government lists.\n\n| | Who | Per year |\n|---|---|---|\n| **TAM**, everyone who could buy | All 2,800 organisations, 13 city corporations, 330 pourashavas (towns) and 503 upazila offices | **৳698M** (about $5.7M) |\n| **SAM**, who we can reach | About 420 water and nature organisations, 13 city corporations, 60 towns near big lakes | **৳113M** (about $0.9M) |\n| **SOM**, what we aim to win by year 3 | 40 organisations, 2 city corporations, 6 towns | **৳12M** |\n\n**Customers who pay:** organisations that run water projects and must show results to donors, and the city corporations and towns that must keep lakes and drains clear.\n\n**Users who do not pay:** residents and volunteers use TerraLink free and send the reports. That keeps the reports coming, and the reports are what the paying side acts on.\n"
+    },
+    {
+      "id": "business-model",
+      "title": "Business model",
+      "group": "pitch",
+      "body": "**Free for residents. The teams that must act pay a subscription.** The prices below are a starting idea for pilots and are **not yet tested with buyers**.\n\n| Customer | Price |\n|---|---|\n| Residents and volunteers | Free: report, follow, get updates |\n| Organisation, per project | ৳15,000 a month (৳180,000 a year): its own workspace, AI checks, tasks, budgets, donor reports |\n| Upazila office | ৳150,000 a year |\n| Pourashava (town) | ৳300,000 a year |\n| City corporation | ৳1,500,000 a year for many lakes and many teams |\n| Donors and companies | ৳5,000 per proof report for one funded fix (add-on) |\n\n**Three-year forecast** (at the proposed prices; a forecast, not results):\n\n| ৳ million | Year 1 | Year 2 | Year 3 |\n|---|---|---|---|\n| Revenue | 1.74 | 6.00 | 12.00 |\n| Cost | 5.50 | 8.40 | 10.20 |\n| **Profit or loss** | **−3.76** | **−2.40** | **+1.80** |\n\nYear 3 revenue is organisations ৳7.2M, city corporations ৳3.0M and towns ৳1.8M, from 48 paying customers at an average of about ৳250k a year. Historical revenue is ৳0: TerraLink was built between October and December 2026 and has not sold yet.\n\n**A licence note.** The SegFormer-B0 satellite model starts from an encoder under NVIDIA's non-commercial licence. TerraLink is used non-commercially today. A paid product would switch to the U-Net R34 model (MIT) and the Apache-2.0 RF-DETR detector, both already in the repository.\n"
+    },
+    {
+      "id": "traction",
+      "title": "Traction",
+      "group": "pitch",
+      "body": "The numbers below are **read from the running database each time this page opens**. They include the sample records the demo is seeded with, so read them as a measure of what the product holds, not of customers.\n\n```live:stats\n```\n\nWhat we can honestly say today:\n\n- **TerraLink is built and working as a live demo, tested with sample data. We have no signed or paying customers yet.**\n- **5 Dhaka lakes** are in the pilot set: Hatirjheel, Gulshan–Baridhara, Dhanmondi, Ramna and Gol Talab. Two of them (Hatirjheel 94%, Gulshan–Baridhara 87%) pass our check for reliable tracking from space. The other three are marked for field checks instead of guessed.\n- **64 districts** are in the public water atlas, 1985 to 2025.\n- The [changelog](#changelog) lists every change merged since October 2026.\n\n**Next step:** a pilot proposal to the Dhaka North and South City Corporations, and a first pilot with an organisation that works on Dhaka lakes.\n"
+    },
+    {
+      "id": "competition",
+      "title": "Competition",
+      "group": "pitch",
+      "body": "Other tools do one part of the job. TerraLink does the whole loop.\n\n| What it can do | TerraLink | Spreadsheets + WhatsApp | Map dashboards | Task tools | Citizen-report apps |\n|---|---|---|---|---|---|\n| Residents report with a photo | Yes | Partly | No | No | Yes |\n| AI checks the photos | Yes | No | No | No | No |\n| Satellite measures the water | Yes | No | Yes | No | No |\n| Tasks, budgets and approvals | Yes | Partly | No | Yes | Partly |\n| Proof that the fix worked | Yes | No | No | No | No |\n| Bangla and WhatsApp updates | Yes | Yes | No | No | Partly |\n\nWe compare types of tools, not named products:\n\n- **Spreadsheets and WhatsApp groups** are free and familiar, but there is no shared record, reports get lost, and there is no proof of results.\n- **Citizen-report and survey apps** (such as Ushahidi and KoboToolbox) collect complaints and photos, then stop: little task or budget tracking and no satellite check.\n- **Satellite map dashboards** (such as Global Surface Water Explorer and Google Earth Engine) measure water over time, but need experts and do not run field work or talk to residents.\n- **Task tools** (such as Trello and Asana) track work, but know nothing about water, places or residents.\n"
+    },
+    {
+      "id": "unique-advantage",
+      "title": "Unique advantage",
+      "group": "pitch",
+      "body": "- **Satellite proves the fix.** Water area is measured before and after the work, with its uncertainty stated. Other tools stop at \"case closed\".\n- **Every voice, one case.** Reports of the same spot are joined, every resident's words and photos are kept, and each reporter can be updated.\n- **40 years of water data.** A public atlas of every district from 1985 to 2025, from Landsat and Sentinel-2.\n- **Made for Bangladesh, at low cost.** Bangla and English, WhatsApp, costs in taka, free satellite data and low-cost AI, so councils and small organisations can afford it.\n- **Honest about its limits.** A lake too small or too cloudy to measure is reported as *insufficient data*, and a drop in water is treated as a reason to check, never as proof.\n\n**Our moat:** a growing record of proven fixes for each water body. It gets bigger with every lake and is hard to copy.\n"
+    },
+    {
+      "id": "go-to-market",
+      "title": "Go-to-market",
+      "group": "pitch",
+      "body": "We start with the customers who decide fast and need proof for donors, prove the model with one city corporation, then grow district by district.\n\n```diagram\nNow (Dhaka pilot: 5 lakes, water atlas, AI checks) -> Year 1 (Dhaka North and South: first paid pilots, road waste detection)\n|\nYear 2 (Greater Dhaka: Gazipur, Narayanganj, Savar) -> Year 3 (Haor districts: Sunamganj, Sylhet, Habiganj)\n|\nYear 4 and after (River cities in South Asia)\n```\n\n| | Customers | Revenue |\n|---|---|---|\n| Year 1 | 8 organisations, 1 town | ৳1.74M |\n| Year 2 | 20 organisations, 1 city corporation, 3 towns | ৳6.0M |\n| Year 3 | 40 organisations, 2 city corporations, 6 towns | ৳12.0M, with no loss |\n\n**How we reach them**\n\n1. **Organisations first.** They decide fast and need donor proof. A free pilot on one project, then a monthly plan.\n2. **One city corporation next**, to prove the model at scale.\n3. **Residents through partners and schools.** Free reporting keeps the reports coming.\n4. **Open data as the door.** The public water atlas is free, and shows what a lake looks like before anyone signs up.\n\n**The ask.** We are raising **৳15M (about $123k) for 15%** to run the first paid pilots, for 24 months: product and AI 40%, paid pilots 25%, partners and volunteers 15%, servers and security 10%, running costs and legal 10%.\n"
+    },
+    {
+      "id": "team",
+      "title": "Team",
+      "group": "pitch",
+      "body": "**Team MagoByte**: three BSc Software Engineering students at the Islamic University of Technology (IUT), Gazipur, Bangladesh.\n\n```live:team\n```\n"
+    },
+    {
+      "id": "vision",
+      "title": "Vision",
+      "group": "pitch",
+      "body": "**Every water body in Bangladesh has a public, up-to-date record:** what the satellite shows, what residents reported, what was done about it, what it cost, and whether it worked.\n\n| Impact measure | Today | Year 3 target |\n|---|---|---|\n| Water bodies monitored every month | 5 | 150 |\n| Resident reports handled a year, reporter updated | Not yet | 5,000 |\n| Fixes proven by satellite or field evidence | Not yet | 1,000 |\n\nNext to build: **road waste detection** (garbage on Dhaka roads washes into lakes), canals and rivers, early warning when a lake loses water fast, an offline mobile app, and voice reports in Bangla.\n\n**The goals this serves:** SDG 6 clean water (targets 6.3, 6.6), SDG 11 sustainable cities (11.5, 11.6), SDG 13 climate action (13.1), SDG 15 life on land (15.1) and SDG 16 strong institutions (16.6, 16.7).\n"
+    },
+    {
+      "id": "overview",
+      "title": "Overview",
+      "group": "technical",
+      "body": "TerraLink is a wetland monitoring and response workspace. A **React single-page app** talks to a **FastAPI service** that owns the data, the permission rules and the side effects. Data lives in **Postgres with PostGIS**. Two **ONNX models** read photos and satellite tiles. A small **worker** sends email and runs background jobs.\n\n| | |\n|---|---|\n| Live demo | [terralink-probah.vercel.app](https://terralink-probah.vercel.app) |\n| Source code | [github.com/AfrinJahanEra/TerraLink](https://github.com/AfrinJahanEra/TerraLink) |\n| Status | Working prototype with sample data; no paying customers yet |\n| Roles | Project manager, field coordinator, admin; residents and volunteers use it without a staff account |\n\n**What on this page is live.** Sections marked *live* (the counts, the feature status, the models on disk and the list of endpoints) are read from the running server each time the page opens, so they cannot drift from the product. Everything else is written text that an admin edits from the protected editor.\n"
+    },
+    {
+      "id": "feature-matrix",
+      "title": "Feature matrix",
+      "group": "technical",
+      "body": "Which parts of the product are running on this server right now. A feature shows **not set up** when its key, model file or service is missing here; the product keeps working and says so honestly.\n\n```live:features\n```\n\n| Module | Who uses it | What it does |\n|---|---|---|\n| Community reports | Residents, managers | Photo report with a pin, AI waste check, duplicate join, review with a reason |\n| Satellite comparison | Managers | Pick a lake and two dates, measure water area with uncertainty, save to the site record |\n| Site review and queue | Managers | A documented decision (confirmed, inconclusive, no change) for each finding |\n| Tasks | Managers, coordinators | Assign, start, block, submit photos, review, close with an outcome |\n| Budgets and expenses | Managers, coordinators | Budget per lake, requests, approval, over-budget warning |\n| Team and meetings | Managers | Workload, Google Meet links, invitations |\n| Reports | Managers | A4 PDF from live state, downloaded or emailed |\n| Copilot | All staff | Questions in English, Bangla or Banglish, answered from the records the role may see |\n| Document search | Staff | Cited answers from public PDFs |\n| Volunteers | Volunteers, admin | Sign-up, approval, assignments, certificates |\n| Water atlas | Everyone | Water in 64 districts, 1985 to 2025 |\n"
+    },
+    {
+      "id": "architecture",
+      "title": "Architecture",
+      "group": "technical",
+      "body": "One FastAPI service is the only writer. The browser signs in with Supabase and calls the API with the token.\n\n```diagram\nBrowser (React 19 SPA, Vercel) -> API (FastAPI: routes, services, repositories)\n|\nAPI (FastAPI) -> Database (Postgres + PostGIS, row level security) -> Auth (Supabase, signed tokens)\n|\nAPI (FastAPI) -> Photo model (RF-DETR Nano, ONNX) -> Satellite model (SegFormer-B0, ONNX)\n|\nAPI (FastAPI) -> Satellite data (Earth Search STAC, Sentinel-2) -> Second opinion (Dynamic World, Earth Engine)\n|\nAPI (FastAPI) -> Copilot (Gemini, read-only SQL) -> Fallback (Ollama, local model)\n|\nWorker (python -m app.worker) -> Email (SMTP) -> Updates (Discord, n8n webhook)\n```\n\n**Layers inside the API.** A *route* validates input and checks the permission. A *service* holds the business rules and raises plain errors. A *repository* holds the SQL and nothing else. Integrations (email, Gemini, Earth Search, storage) sit behind small adapters, so a model or a provider can be swapped without touching the rules.\n\n**Where the rules live.** The permission table is one file on the server (`core/permissions.py`) and one on the app (`domain/access.js`). A test loads both and fails if they disagree.\n"
+    },
+    {
+      "id": "data-flow",
+      "title": "Data flow",
+      "group": "technical",
+      "body": "**A resident's photo report, from phone to closed task**\n\n```diagram\nPhoto + pin (public form) -> Upload checks (real image, size, metadata stripped) -> Waste detector (RF-DETR, 384 px)\n|\nReport saved (Pending, reporter details kept private) -> Duplicate check (same spot joins one case) -> Manager review (verify or reject, with a reason)\n|\nTask (coordinator, deadline, budget) -> Email + calendar invite -> Field work (photos, costs)\n|\nCompletion check (AI-assisted, manager decides) -> Closed (outcome recorded, resident can follow it)\n```\n\n**A satellite comparison**\n\n```diagram\nLake + two dates (outline from OpenStreetMap) -> Scene search (Earth Search STAC, clearest Sentinel-2 scene) -> Windowed reads (B03, B08 and the scene classification)\n|\nWater mask (NDWI, cloud and shadow left out) -> Area on each date (with uncertainty) -> Verdict (change, or insufficient data)\n|\nSaved comparison (on the site record) -> Manager decision (documented reason)\n```\n"
+    },
+    {
+      "id": "tech-stack",
+      "title": "Tech stack",
+      "group": "technical",
+      "body": "| Layer | Technology |\n|---|---|\n| Frontend | React 19, Vite, Tailwind CSS 4, React Router 7, Leaflet |\n| API | Python, FastAPI, pydantic, uvicorn |\n| Database | PostgreSQL with PostGIS (Supabase), asyncpg, versioned SQL migrations |\n| Auth | Supabase Auth; the API verifies the signed token |\n| Photo AI | RF-DETR Nano exported to ONNX, run with ONNX Runtime and Pillow |\n| Satellite AI | SegFormer-B0 and U-Net R34 (ONNX), pystac-client, rasterio, pyproj, shapely, Earth Engine |\n| Copilot | Gemini text-to-SQL behind a read-only guard; Qwen2.5-Coder 3B on Ollama as a fallback |\n| Email and updates | SMTP (aiosmtplib), Discord bot, n8n workflow |\n| Tests | pytest against a throwaway PostGIS database, plus unit tests on the app |\n| Hosting | Vercel for the app; one Docker image for the API behind Caddy on a free VM; a hosted Supabase project for the data |\n"
+    },
+    {
+      "id": "api",
+      "title": "API documentation",
+      "group": "technical",
+      "body": "The API is versioned under `/api/v1`. Anyone may call the **public** endpoints (reading sites and reports without reporter details, sending a report, reading this page). Everything else needs a signed-in staff account, and the admin endpoints need the admin role. Errors always come back as `{\"error\": {\"code\", \"message\"}}`. The API describes itself in OpenAPI at `/openapi.json`.\n\nThe list below is **generated from the running server**, so it is always the real set of endpoints.\n\n```live:api\n```\n"
+    },
+    {
+      "id": "data-layer",
+      "title": "Data layer",
+      "group": "technical",
+      "body": "Postgres with PostGIS holds every record. Row level security is on for every table, and the browser has no direct access: the API is the only writer.\n\n| Area | What it stores |\n|---|---|\n| Sites | Lake outlines (PostGIS polygons), budgets, an append-only history of decisions |\n| Reports | Community reports, photos, AI waste analyses, review history, duplicate joins |\n| Tasks | Tasks, activity trail, submissions, cleanup checks, resolutions |\n| Money | Expenses with approval state, budget changes, top-ups |\n| Satellite | Scenes, observations (water area, quality), saved comparisons, satellite waste detections |\n| People | Team members and roles, volunteers, assignments, certificates |\n| Documents | Public PDFs, their passages and embeddings (pgvector), tags and an optional graph |\n| System | Background jobs, notification log, this documentation page's settings, sections and team |\n\nDerived state (a task's actual cost, whether a report is resolved, a site's status) is computed in SQL views, so the API, the reports and the Copilot all agree. Readable IDs (`RPT-###`, `TL-###`, `EXP-###`) come from a counter table.\n\nThe current size of the data is in the [Traction](#traction) section, read live.\n"
+    },
+    {
+      "id": "ai-layer",
+      "title": "AI layer",
+      "group": "technical",
+      "body": "Three models run on the server's CPU, and each one stays behind a small interface so it can be replaced.\n\n| Model | Job | Measured on its test set | Licence |\n|---|---|---|---|\n| **RF-DETR Nano** | Finds waste in phone photos (plastic, metal and glass, paper, other waste; *natural* is not waste) | mAP50 0.699, image-level F1 0.960, 1.5% false alarms on clean scenes, 182 ms per photo | Apache-2.0 |\n| **SegFormer-B0** | Labels 224 px Sentinel-2 tiles: debris, floating vegetation, oil, water, other | Macro F1 0.893, debris F1 0.712, 28 ms per tile | NVIDIA non-commercial encoder |\n| **U-Net R34** | The same job, as a fallback | Macro F1 0.863, debris F1 0.623, 57 ms per tile | MIT |\n\n**The ONNX files installed on this server right now:**\n\n```live:models\n```\n\n**The Copilot** turns a question into SQL with Gemini, then a guard checks the SQL before it runs: exactly one `SELECT`, only allow-listed functions, at most 200 rows, and only the views the signed-in role is allowed to read. No database rows are sent to Gemini. If every Gemini key fails, a small local model answers, then a rule-based engine in the browser. Each answer says which records it used and declines what the role may not see.\n\n**Document search** answers from public PDFs only, with the page cited.\n\n**How we keep the AI honest.** A photo check *suggests* and a human decides. A satellite change is *a reason to look*. A lake under one hectare, or a pair of dates far apart in the seasonal cycle, is reported as *insufficient data*, not guessed.\n"
+    },
+    {
+      "id": "roadmap",
+      "title": "Roadmap",
+      "group": "technical",
+      "body": "| When | What |\n|---|---|\n| **Now** | Working prototype on sample data: the full loop from report to proof, the water atlas, the Copilot, document search and volunteers |\n| **Next** | A first pilot in Dhaka with real reports; road waste detection; validate the NDWI measurement against surveyed boundaries |\n| **Then** | Offline mobile capture, voice reports in Bangla, duplicate detection from photo location, scheduled monthly monitoring |\n| **Later** | Canals and rivers, early warning when a lake loses water fast, a validated Bangla assistant grounded on records, donor report templates, several organisations on one platform |\n\nHonest gaps today: no real field data yet; lake outlines are community-mapped (OpenStreetMap), not an official survey; and the AI checks are tools for a reviewer, not verdicts.\n"
+    },
+    {
+      "id": "performance",
+      "title": "Performance",
+      "group": "technical",
+      "body": "Measured numbers, and the limits we put on the public side:\n\n| What | Figure |\n|---|---|\n| Waste detection on a phone photo | About 182 ms on CPU (RF-DETR Nano, 384 px input) |\n| Satellite tile segmentation | About 28 ms per tile (SegFormer-B0), 57 ms (U-Net R34) |\n| Largest upload | 10 MB; photos are checked, turned upright and cut to 1600 px on the long side |\n| Public reads | 120 requests a minute per address |\n| Photo uploads | 15 a minute per address; report submissions 10 a minute |\n| Database pool | 1 to 10 connections, 30 s command timeout |\n\nThe models run on CPU on purpose: a free VM is enough, and the detector is fast enough that a photo is checked while the resident waits.\n"
+    },
+    {
+      "id": "security",
+      "title": "Security",
+      "group": "technical",
+      "body": "- **Row level security on every table**, and the browser has no direct database access.\n- **One permission table**, mirrored on the server and the app, with a test that fails if they differ. A coordinator only ever sees their own tasks and costs.\n- **Signed tokens.** The API verifies the Supabase token. Staff accounts are created by an admin, never by self-registration, and a staff member's role comes from their email on the team list.\n- **Public endpoints are rate-limited per address** and never return a reporter's name or contact details.\n- **Uploads are checked**: real image type by its first bytes, size, pixel count, and EXIF metadata (including GPS) is stripped from the stored copy.\n- **The Copilot can only read.** Generated SQL must be a single `SELECT` over the views the role may see, with allow-listed functions and a row limit, and no rows are sent to the model.\n- **Secrets stay in the server's environment file**, never in the repository, and the documentation page exposes only counts and file names.\n- **This page's admin** needs the admin permission, and the page can be switched off or scheduled without a deploy.\n"
+    },
+    {
+      "id": "analytics",
+      "title": "Analytics",
+      "group": "technical",
+      "body": "What TerraLink measures, and what it deliberately does not.\n\n**Measured about the environment**\n\n- Water area per lake and date, its uncertainty and its quality (valid pixels, cloud cover), saved as comparisons.\n- Waste found in report photos: type, share of the photo, severity.\n- The public water atlas: water gained and lost per district, 1985 to 2025.\n\n**Measured about the work**\n\n- Tasks by status, overdue work, completion outcomes (resolved, partly, not resolved).\n- Spend against budget per lake and per task, and over-budget warnings.\n\n**Not measured:** this page sets no cookies and loads no third-party analytics or trackers. Visits to it are not recorded. The only visitor-related data is a short-lived request counter used to rate-limit the API.\n\nThe current totals are in the [Traction](#traction) section, read live.\n"
+    },
+    {
+      "id": "changelog",
+      "title": "Changelog",
+      "group": "technical",
+      "body": "What was merged, newest first. Each line is a pull request on GitHub.\n\n| Date | Change |\n|---|---|\n| 2026-12-15 | Reusable calendar and safe-SQL packages used by the Copilot and invitations; a free hosted deployment guide (Supabase, one always-on VM, Caddy) |\n| 2026-12-14 | MCP servers; document search with cited answers; the sign-in page no longer asks for a role; Figma screens in the docs |\n| 2026-12-13 | Volunteers: sign-up, admin approval, assignments and certificates; new features and WhatsApp updates |\n| 2026-12-12 | Public water atlas for 64 districts; OpenRouter free-tier vision fallback for waste detection |\n| 2026-12-11 | Backend phases 5 to 8: satellite NDWI and Dynamic World, satellite waste segmentation, Gemini assistant, hardening |\n| 2026-12-10 | Backend phases 0 to 4: database, accounts, emails and the Discord bot run from the server |\n| 2026-12-09 | Trained waste detector (RF-DETR Nano) |\n| 2026-12-08 | Code split into frontend and backend; backend plan |\n| 2026-12-07 | Field Ledger redesign: queue-first Today, calmer rail, simpler flows |\n| 2026-10-09 | First prototype: map and change analysis |\n"
+    }
+  ],
+  "team": [
+    {
+      "name": "Md. Mahbub Ur Rahman",
+      "role": "BSc in Software Engineering, IUT"
+    },
+    {
+      "name": "Naybur Rahman Sinha",
+      "role": "BSc in Software Engineering, IUT"
+    },
+    {
+      "name": "Afrin Jahan Era",
+      "role": "BSc in Software Engineering, IUT"
+    }
+  ]
+}

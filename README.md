@@ -144,6 +144,10 @@ People who want to work for the lakes sign up at `/volunteer/signup` (and come b
 
 Open to everyone, without an account: from the landing page, the public tabs, or the **Atlas** tab of any role (`/atlas`). **Bangladesh** colours the 64 districts by water share, permanent water, change, or water lost since 1984, with a timeline of years or months that plays like a film; picking a district shows its history. Landsat (1985–2021) and Sentinel-2 (2016–2025) are kept apart, and a district too clouded to see is greyed out rather than guessed. **Dhaka** lays the city's water for each year over satellite imagery, with the 1984–2021 change and residents' reports, and follows each pilot lake month by month: open water with its uncertainty, floating plants and debris from the satellite waste model, and the patches found. The data and how to refresh it: [server/docs/ATLAS.md](server/docs/ATLAS.md).
 
+### Pitch and documentation page (`/docs`)
+
+Open to everyone while the admin has it switched on. One page holds the pitch deck (problem, solution, why now, demo, market, business model, traction, competition, unique advantage, go-to-market, team, vision) and the technical documentation (architecture and data-flow diagrams, tech stack, API, data layer, AI layer, security and more). The counts, the feature list ("4 of 9 running"), the installed models and the endpoint list are read from the running server each time the page opens, so they follow the app. It has search, a link for every section, a Markdown download and a print-to-PDF layout, and it works on a phone. The admin opens **Docs page** (`/docs/edit`) to switch it on or off, set a visible-from and visible-until time, edit and reorder sections (drafts stay private until published), and add team members with photos that are cropped to the same size. Without the server (the Vercel demo) the page shows the copy that ships with the app. Details, endpoints and limits: [server/docs/DOCS_MODULE.md](server/docs/DOCS_MODULE.md).
+
 ### Community pages (open to everyone, no account needed)
 
 Residents do two things: report a problem and explore every report. The public header has two square tabs, **Report a problem** and **Explore**, and **Staff log in**; on phones the two tabs move to a bar along the bottom, as on the staff side. There is no public map page any more: `/explore/:id` opens the report form with that lake already chosen, and the report form keeps its own location map. Old `/my-reports` links open Explore on the reports sent from this device.
@@ -357,7 +361,7 @@ TerraLink is open about what is real and what is illustrative.
 | Site classifications (for example "No change") | Sample data (until comparisons or manager decisions are recorded) |
 | Three seeded community reports | Sample data, without photos |
 | Team members, tasks, budgets and expenses | Sample data (seeded for local demos; real Postgres persistence when running the FastAPI backend) |
-| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set; rule-based browser engine as offline fallback |
+| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set. Extra keys in `GEMINI_FALLBACK_API_KEYS` take over when one runs out; then Qwen2.5-Coder 3B on local Ollama ([`ml/raw_model`](ml/raw_model/README.md)); rule-based browser engine as the last fallback |
 | Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; heuristic fallback in browser-only demo mode |
 | Before and after cleanup check (section 8.2) | Real pre-trained model (CLIP ViT-B/32) run in the browser, used zero-shot and not trained on TerraLink data |
 | Sharpened satellite images (section 9.2) | Real image processing for display only; adds no detail |
@@ -473,6 +477,7 @@ Terralink/
 │           ├── hooks/          useNotice, useClickOutside, useLocalStorage, usePhoto
 │           ├── services/       Email, calendar, aerial imagery, photo storage, local server client, CSV and downloads
 │           └── utils/          Dates, currency, maps and directions, links
+├── n8n/                        n8n workflows: the timed jobs and the WhatsApp update (n8n/README.md)
 └── server/                     Backend
     ├── node/                   Runs today with `npm run dev`: workspace and photo API, SMTP email, Discord bot
     │   ├── index.js            Entry point used by app/vite.config.js

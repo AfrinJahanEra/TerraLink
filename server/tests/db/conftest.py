@@ -255,4 +255,10 @@ async def purge_test_data(connection) -> None:
     conversations = f"select id from assistant_conversations where member_id in ({members})"
     await connection.execute(f"delete from assistant_messages where conversation_id in ({conversations})", like)
     await connection.execute(f"delete from assistant_conversations where member_id in ({members})", like)
+    # The /docs page's sections, team and settings: the API commits them, so put the page back as a first run finds it.
+    await connection.execute("delete from docs_sections")
+    await connection.execute("delete from docs_team")
+    await connection.execute(
+        "update docs_settings set enabled = true, visible_from = null, visible_until = null, updated_by = null"
+    )
     await connection.execute("delete from team_members where email like $1", like)

@@ -15,6 +15,7 @@ import asyncpg
 from app.core.config import Settings
 from app.core.errors import AppError, NotFound
 from app.integrations.gemini import AssistantPlan, AssistantPlanner, GeminiAssistantClient
+from app.integrations.ollama import OllamaAssistantClient
 from app.repositories.assistant import AssistantRepository, execute_as_assistant
 from app.schemas.assistant import AskIn, AskOut, ConversationOut, TableData
 from app.schemas.documents import DocumentAnswer
@@ -72,6 +73,7 @@ class AssistantService:
         settings: Settings,
         *,
         planner: AssistantPlanner | None = None,
+        local_planner: AssistantPlanner | None = None,
         executor: QueryExecutor | None = None,
         rate_limiter: _MemberRateLimiter | None = None,
         documents: DocumentsService | None = None,
@@ -79,7 +81,12 @@ class AssistantService:
         self.pool = pool
         self.documents = documents
         self.settings = settings
+        # Gemini, with every key in turn. When it fails, the local model on Ollama (OLLAMA_URL), and when that fails
+        # too, the rule-based helper in the browser.
         self.planner = planner if planner is not None else GeminiAssistantClient.from_settings(settings)
+        self.local_planner = (
+            local_planner if local_planner is not None else OllamaAssistantClient.from_settings(settings)
+        )
         self._executor = executor
         self._limiter = rate_limiter or _DEFAULT_LIMITER
 
@@ -114,7 +121,8 @@ class AssistantService:
     async def ask(self, member: Member, data: AskIn) -> AskOut:
         self._limiter.check(member.id)
 
-        if self.planner is None or (self._executor is None and not (self.settings.assistant_db_password or "").strip()):
+        no_planner = self.planner is None and self.local_planner is None
+        if no_planner or (self._executor is None and not (self.settings.assistant_db_password or "").strip()):
             return self._fallback_response("The cloud assistant is not configured on this server.")
 
         repo = AssistantRepository(self.pool)
@@ -137,18 +145,20 @@ class AssistantService:
             {"question": redact_question(h["question"], known_people).text, "sql": h.get("sql", "")} for h in history
         ]
 
-        plan = await self._plan_safely(
+        planned = await self._plan_safely(
             role=member.app_role or "coordinator",
             redacted_question=redacted.text,
             param_names=param_names,
             history=safe_history,
         )
-        if plan is None:
+        if planned is None:
             return self._fallback_response("The AI service is temporarily unavailable.")
+        plan, by_google = planned
 
         doc_query = plan.doc_query.strip() if self.documents is not None else ""
         if not plan.sql.strip() and doc_query:
             # A question for the documents alone. If the model also declined a records part, say so beside the answer.
+            # The document search itself runs on Gemini, so Google processes the question whoever planned it.
             document = await self._answer_from_documents(redacted.text, doc_query)
             declined = plan.refusal.strip()
             await repo.add_message(conv_id, role="user", content=redacted.text)
@@ -173,16 +183,17 @@ class AssistantService:
                 access="denied",
                 display="refusal",
                 row_count=0,
-                processed_by_google=True,
+                processed_by_google=by_google,
             )
 
-        rows, executed_sql = await self._execute_with_single_repair(
+        rows, executed_sql, repaired_by_google = await self._execute_with_single_repair(
             member=member,
             plan=plan,
             redacted_question=redacted.text,
             params=redacted.params,
             history=safe_history,
         )
+        by_google = by_google or repaired_by_google
         if rows is None or executed_sql is None:
             return self._fallback_response("Could not build a valid query for that question.")
 
@@ -213,7 +224,7 @@ class AssistantService:
             access=ACCESS_BY_ROLE.get(member.app_role or "", "public"),
             display=formatted["display"],
             row_count=len(rows),
-            processed_by_google=True,
+            processed_by_google=by_google or document is not None,
             document=document,
         )
 
@@ -236,21 +247,28 @@ class AssistantService:
         history: list[dict[str, str]],
         repair_error_type: str | None = None,
         previous_sql: str | None = None,
-    ) -> AssistantPlan | None:
-        assert self.planner is not None
-        try:
-            return await asyncio.to_thread(
-                self.planner.plan,
-                role=role,
-                redacted_question=redacted_question,
-                param_names=param_names,
-                history=history,
-                repair_error_type=repair_error_type,
-                previous_sql=previous_sql,
-            )
-        except Exception as exc:
-            log.warning("Gemini assistant call failed (%s): %s", type(exc).__name__, exc)
-            return None
+    ) -> tuple[AssistantPlan, bool] | None:
+        """The plan and whether Gemini (Google) made it. Gemini first; when it fails, the local model. None: neither."""
+        for planner, by_google, name in ((self.planner, True, "Gemini"), (self.local_planner, False, "Local model")):
+            if planner is None:
+                continue
+            try:
+                plan = await asyncio.to_thread(
+                    planner.plan,
+                    role=role,
+                    redacted_question=redacted_question,
+                    param_names=param_names,
+                    history=history,
+                    repair_error_type=repair_error_type,
+                    previous_sql=previous_sql,
+                )
+            except Exception as exc:
+                log.warning("%s assistant call failed (%s): %s", name, type(exc).__name__, exc)
+                continue
+            if not by_google:
+                log.info("The local model (%s) answered the assistant question", self.settings.ollama_model)
+            return plan, by_google
+        return None
 
     async def _execute_with_single_repair(
         self,
@@ -260,15 +278,17 @@ class AssistantService:
         redacted_question: str,
         params: dict[str, str],
         history: list[dict[str, str]],
-    ) -> tuple[list[dict[str, Any]] | None, str | None]:
+    ) -> tuple[list[dict[str, Any]] | None, str | None, bool]:
+        """The rows and the SQL that ran (None, None when no attempt worked), and whether Gemini wrote the repair."""
         role = member.app_role or "coordinator"
         current_sql = plan.sql
+        repaired_by_google = False
 
         for attempt in range(2):
             try:
                 safe_sql = validate_and_rewrite_sql(current_sql, role)
                 rows = await self._run_query(member, safe_sql, params)
-                return rows, safe_sql
+                return rows, safe_sql, repaired_by_google
             except SqlGuardError as exc:
                 error_category = exc.category
                 log.warning("Assistant SQL guard rejected attempt %s (%s)", attempt + 1, error_category)
@@ -278,9 +298,9 @@ class AssistantService:
                 log.warning("Assistant SQL execution failed on attempt %s (%s): %s", attempt + 1, error_category, exc)
 
             if attempt == 1:
-                return None, None
+                return None, None, repaired_by_google
 
-            repaired = await self._plan_safely(
+            planned = await self._plan_safely(
                 role=role,
                 redacted_question=redacted_question,
                 param_names=list(params.keys()),
@@ -288,8 +308,11 @@ class AssistantService:
                 repair_error_type=error_category,
                 previous_sql=current_sql,
             )
-            if repaired is None or not repaired.sql.strip() or repaired.refusal.strip():
-                return None, None
+            if planned is None:
+                return None, None, repaired_by_google
+            repaired, repaired_by_google = planned
+            if not repaired.sql.strip() or repaired.refusal.strip():
+                return None, None, repaired_by_google
             current_sql = repaired.sql
 
-        return None, None
+        return None, None, repaired_by_google
