@@ -1,0 +1,47 @@
+# Hosted deployment: the same API and worker image, pointed at a hosted Supabase project and served over HTTPS by Caddy.
+# Use it on top of docker-compose.yml (docs/DEPLOY.md has the whole walk-through):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# The base file points the API at the Supabase stack on the same machine (host.docker.internal). Here those two addresses
+# come from server/.env instead, so a hosted project is reached. Compose reads server/.env for the ${...} values below and
+# stops with the message if one is missing. A password containing "$" must be written "$$" in that file.
+
+x-hosted: &hosted
+  SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in server/.env (the hosted project URL)}
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in server/.env (the session-mode pooler string)}
+  # Refuses to start with demo mode on, a wildcard CORS list or missing keys (app/core/config.py).
+  APP_ENV: production
+  DEMO_MODE: "false"
+
+services:
+  api:
+    environment:
+      <<: *hosted
+      # Caddy is the only thing that reaches the API, so its X-Forwarded-For header can be trusted. Without this the logs
+      # and rate limits would see Caddy's address for every visitor.
+      FORWARDED_ALLOW_IPS: "*"
+
+  worker:
+    environment:
+      <<: *hosted
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in server/.env (for example terralink.duckdns.org)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # the certificate: keep it, or Let's Encrypt rate limits bite after a few rebuilds
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
