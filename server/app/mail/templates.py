@@ -244,6 +244,25 @@ def expense_decided(
     return Rendered(f"Money request {verdict}: {expense_id}", html, text)
 
 
+def _meet_button(meet_url: str) -> dict:
+    return {"label": "Join with Google Meet", "url": meet_url, "color": "#1a73e8", "caption": meet_url}
+
+
+def _meeting_rows(
+    *, day, start, minutes, organizer_name, task_id, task_title, site_name, site_location, meet_url
+) -> list[tuple[str, str]]:
+    """The meeting's details, the same in the invitation and in the reminder on the day."""
+    return [
+        ("Date", long_date(day)),
+        ("Time", time_range(day, start, minutes)),
+        ("Duration", f"{minutes} minutes"),
+        ("Organiser", organizer_name),
+        ("Task", f"{task_id} · {task_title}" if task_id else ""),
+        ("Water body", _place(site_name, site_location) if site_name else ""),
+        ("Meeting link", meet_url),
+    ]
+
+
 def meeting_invite(
     *,
     title: str,
@@ -262,6 +281,10 @@ def meeting_invite(
     task_url: str,
 ) -> Rendered:
     about = f"task {task_id} at {site_name}" if task_id else "TerraLink work"
+    rows = _meeting_rows(
+        day=day, start=start, minutes=minutes, organizer_name=organizer_name, task_id=task_id,
+        task_title=task_title, site_name=site_name, site_location=site_location, meet_url=meet_url,
+    )  # fmt: skip
     links = []
     if calendar_url:
         links.append({"label": "View in Google Calendar", "url": calendar_url})
@@ -273,22 +296,103 @@ def meeting_invite(
         title=title,
         greeting=f"Dear {recipient_name}," if recipient_name else "Hello,",
         intro=f"{organizer_name} has invited you to an online meeting about {about}. The meeting has been added to your Google Calendar. Please join on time using the link below.",
-        rows=[
-            ("Date", long_date(day)),
-            ("Time", time_range(day, start, minutes)),
-            ("Duration", f"{minutes} minutes"),
-            ("Organiser", organizer_name),
-            ("Task", f"{task_id} · {task_title}" if task_id else ""),
-            ("Water body", _place(site_name, site_location) if site_name else ""),
-            ("Meeting link", meet_url),
-        ],
+        rows=rows,
         note_title="Agenda",
         note=agenda,
-        button={"label": "Join with Google Meet", "url": meet_url, "color": "#1a73e8", "caption": meet_url},
+        button=_meet_button(meet_url),
         links=links,
         footer="Please be ready with your updates and questions. If you cannot attend, reply to this email.",
     )
     return Rendered(f"Invitation: {title} · {long_date(day)}, {clock(day, start)}", html, text)
+
+
+def meeting_reminder(
+    *,
+    title: str,
+    day: date,
+    start: time,
+    minutes: int,
+    agenda: str,
+    recipient_name: str,
+    organizer_name: str,
+    meet_url: str,
+    task_id: str,
+    task_title: str,
+    site_name: str,
+    site_location: str,
+    task_url: str,
+) -> Rendered:
+    """Sent on the morning of the meeting by the daily `remind_meetings` job that n8n starts (n8n/README.md)."""
+    if meet_url:
+        button = _meet_button(meet_url)
+    elif task_url:
+        button = {"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON}
+    else:
+        button = None
+    rows = _meeting_rows(
+        day=day, start=start, minutes=minutes, organizer_name=organizer_name, task_id=task_id,
+        task_title=task_title, site_name=site_name, site_location=site_location, meet_url=meet_url,
+    )  # fmt: skip
+    html, text = render_email(
+        preheader=f"Today, {time_range(day, start, minutes)}.",
+        eyebrow="Meeting today",
+        title=title,
+        greeting=f"Dear {recipient_name}," if recipient_name else "Hello,",
+        intro=f"A reminder that you have a meeting today at {clock(day, start)}, organised by {organizer_name}.",
+        rows=rows,
+        note_title="Agenda",
+        note=agenda,
+        button=button,
+        footer="If you cannot attend, please tell the organiser.",
+    )
+    return Rendered(f"Today at {clock(day, start)}: {title}", html, text)
+
+
+def weekly_digest(
+    *,
+    manager_name: str,
+    as_of: date,
+    overdue: int,
+    overdue_tasks: list[dict],
+    to_verify: int,
+    completed: int,
+    open_reports: int,
+    new_reports: int,
+    pending_expenses: int,
+    pending_amount: float,
+    over_budget: list[str],
+    tasks_url: str,
+    budget_url: str,
+) -> Rendered:
+    """The Sunday summary for each manager, from the weekly `weekly_digest` job that n8n starts (n8n/README.md)."""
+    late = "\n".join(
+        f"{t['id']} · {t['title']} · {t['site_name']} · due {long_date(t['due_date'])}"
+        + (f" · {t['assignee']}" if t.get("assignee") else "")
+        for t in overdue_tasks
+    )
+    if late and overdue > len(overdue_tasks):
+        late += f"\n…and {overdue - len(overdue_tasks)} more."
+    html, text = render_email(
+        preheader=f"{overdue} overdue, {to_verify} to check, {open_reports} open reports.",
+        eyebrow="Weekly summary",
+        title=f"Your week at TerraLink · {long_date(as_of)}",
+        greeting=f"Dear {manager_name},",
+        intro="Here is where the work stands this week.",
+        rows=[
+            ("Overdue tasks", str(overdue)),
+            ("Waiting for your check", str(to_verify)),
+            ("Completed this week", str(completed)),
+            ("Open reports", str(open_reports)),
+            ("New reports this week", str(new_reports)),
+            ("Money waiting for approval", f"{pending_expenses} · {bdt(pending_amount)}" if pending_expenses else "0"),
+            ("Lakes over budget", ", ".join(over_budget) if over_budget else "None"),
+        ],
+        note_title="Overdue tasks" if late else "",
+        note=late,
+        button={"label": "Open the tasks", "url": tasks_url, "color": BRAND_BUTTON},
+        links=[{"label": "Open the budget", "url": budget_url}],
+    )
+    return Rendered(f"Weekly summary · {long_date(as_of)}", html, text)
 
 
 # --- volunteers ----------------------------------------------------------------------------------------------------

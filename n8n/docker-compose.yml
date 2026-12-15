@@ -1,0 +1,37 @@
+# n8n, TerraLink's scheduler and WhatsApp sender (README.md in this folder). It runs next to the API and the worker:
+# add this file to the server's compose files, from the server folder.
+#
+#   docker compose -f docker-compose.yml -f ../n8n/docker-compose.yml up --build -d                               this PC
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f ../n8n/docker-compose.yml up --build -d    the VM
+#
+# Compose reads server/.env for the ${...} values, as it does for the other files.
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.5.8 # the version the workflows were tested with
+    restart: unless-stopped
+    ports:
+      # The n8n editor, for this machine only. On the VM, open it through an SSH tunnel (README.md). Never publish it.
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: Asia/Dhaka # the schedules are Dhaka times
+      TZ: Asia/Dhaka
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n # the workflows, the saved logins (encrypted) and the run history: keep it
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # the local Supabase database, on this PC; already defined on Docker Desktop
+
+  # The API shows the manager a Send button when this address is set; the worker posts each update to it. Both reach n8n
+  # by its service name. N8N_WEBHOOK_SECRET comes from server/.env.
+  api:
+    environment:
+      N8N_WHATSAPP_WEBHOOK_URL: http://n8n:5678/webhook/terralink-whatsapp
+
+  worker:
+    environment:
+      N8N_WHATSAPP_WEBHOOK_URL: http://n8n:5678/webhook/terralink-whatsapp
+
+volumes:
+  n8n_data:

@@ -74,12 +74,21 @@ async def expense_decided(db, expense_id: str, reviewer_id: UUID) -> None:
 
 async def meeting_invites(db, meeting_id: str, recipients: list[tuple[str, str | None]]) -> int:
     """One link email per (email, name). People whose invitation is already waiting to go are left alone."""
+    return await _to_each_guest(db, "meeting_invite", meeting_id, recipients)
+
+
+async def meeting_reminders(db, meeting_id: str, recipients: list[tuple[str, str | None]]) -> int:
+    """On the meeting day: one reminder per (email, name), unless one is already waiting to go."""
+    return await _to_each_guest(db, "meeting_reminder", meeting_id, recipients)
+
+
+async def _to_each_guest(db, kind: str, meeting_id: str, recipients: list[tuple[str, str | None]]) -> int:
     repo = NotificationsRepository(db)
     queued = 0
     for email, name in recipients:
-        if await repo.queued("meeting_invite", meeting_id=meeting_id, to_email=email):
+        if await repo.queued(kind, meeting_id=meeting_id, to_email=email):
             continue
-        await enqueue(db, "meeting_invite", email=email, name=name, meeting_id=meeting_id)
+        await enqueue(db, kind, email=email, name=name, meeting_id=meeting_id)
         queued += 1
     return queued
 

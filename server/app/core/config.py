@@ -80,6 +80,12 @@ class Settings(BaseSettings):
     docs_graph_extra: int = Field(default=3, ge=0, le=6)
     # Password of the read-only database login its queries will run as (app/db/assistant_login.py).
     assistant_db_password: str = ""
+    # n8n (n8n/README.md). The password of the database login n8n uses to start the scheduled jobs
+    # (app/db/scheduler_login.py), and the n8n webhook that sends a resident's WhatsApp update with the secret it
+    # checks. Without the webhook the manager sends updates from their own WhatsApp, as before.
+    scheduler_db_password: str = ""
+    n8n_whatsapp_webhook_url: str = ""
+    n8n_webhook_secret: str = ""
     turnstile_secret: str = ""
     workspace_service_token: str = ""
 

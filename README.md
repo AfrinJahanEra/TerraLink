@@ -473,6 +473,7 @@ Terralink/
 │           ├── hooks/          useNotice, useClickOutside, useLocalStorage, usePhoto
 │           ├── services/       Email, calendar, aerial imagery, photo storage, local server client, CSV and downloads
 │           └── utils/          Dates, currency, maps and directions, links
+├── n8n/                        n8n workflows: the timed jobs and the WhatsApp update (n8n/README.md)
 └── server/                     Backend
     ├── node/                   Runs today with `npm run dev`: workspace and photo API, SMTP email, Discord bot
     │   ├── index.js            Entry point used by app/vite.config.js
