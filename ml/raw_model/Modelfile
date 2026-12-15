@@ -1,0 +1,23 @@
+# The assistant's local model: Qwen2.5-Coder 3B Instruct, 4-bit (Q4_K_M). setup_ollama.py downloads the file and runs
+#   ollama create terralink-qwen -f Modelfile
+# The server asks for it by that name (OLLAMA_MODEL in server/.env).
+FROM ./qwen2.5-coder-3b-instruct-q4_k_m.gguf
+
+# Qwen's chat format (ChatML). Ollama gives every system message as .System, so they are skipped in the loop.
+TEMPLATE """{{- if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}
+{{- range .Messages }}
+{{- if ne .Role "system" }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}
+{{- end }}<|im_start|>assistant
+"""
+
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|endoftext|>"
+# Query planning wants the same answer every time.
+PARAMETER temperature 0
+# The longest prompt (a manager's view list and the reply rules) is about 1,300 tokens, plus five earlier questions.
+PARAMETER num_ctx 4096
