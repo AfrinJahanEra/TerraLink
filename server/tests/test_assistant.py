@@ -107,6 +107,24 @@ def test_role_schema_prompt_never_mentions_forbidden_views():
     assert "assistant.site_budgets" not in admin_schema
 
 
+def test_the_guard_checks_sql_with_our_safe_sql_package_and_a_policy_per_role():
+    """The general checks come from safe-sql-mcp (our reusable MCP server's package); the policy is TerraLink's."""
+    from safe_sql_mcp.guard import check_sql
+
+    from app.services.assistant_guard import ALLOWED_FUNCTIONS, ROLE_VIEWS, _policy
+
+    for role, views in ROLE_VIEWS.items():
+        policy = _policy(role, MAX_LIMIT)
+        assert set(policy.tables) == {f"assistant.{view}" for view in views}
+        assert policy.functions == ALLOWED_FUNCTIONS and policy.max_rows == MAX_LIMIT
+    sql = "SELECT id FROM assistant.tasks"
+    assert validate_and_rewrite_sql(sql, "manager") == check_sql(sql, _policy("manager", MAX_LIMIT)).sql
+    # A rule that only safe-sql has: an overlong query is refused before it is even parsed.
+    with pytest.raises(SqlGuardError) as exc:
+        validate_and_rewrite_sql("SELECT id FROM assistant.tasks WHERE " + " OR ".join(["id = 1"] * 4000), "manager")
+    assert exc.value.category == "too_long"
+
+
 # ---------------------------------------------------------------------------
 # 2. PII redaction & parameter binding tests
 # ---------------------------------------------------------------------------

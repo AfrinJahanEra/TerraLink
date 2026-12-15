@@ -1,19 +1,28 @@
 """AST SQL guard for the AI assistant (BACKEND_PLAN.md §4d, layer 4).
 
-Enforces:
+The general checks are done by `safe-sql-mcp`, the package behind our reusable safe-sql MCP server
+(github.com/AfrinJahanEra/mcp-servers, servers/safe-sql), with a policy made here for the caller's role:
 - exactly one SELECT statement (no DDL/DML/COPY/SET/CALL/DO/UNION-escape);
-- only views in the `assistant` schema that the caller's role is allowed to see;
 - only allow-listed SQL functions (no set_config, query_to_xml, pg_*, dblink, lo_*);
-- no system schemas (pg_catalog, information_schema, public, auth, storage, assistant_internal);
 - LIMIT <= 200 (appended if missing, clamped if larger).
+
+TerraLink's own table rule stays here, with its own error categories (the assistant sends the category, never the
+message, back to Gemini for one repair):
+- only views in the `assistant` schema that the caller's role is allowed to see, always written as assistant.<view>;
+- no system schemas (pg_catalog, information_schema, public, auth, storage, assistant_internal).
 """
 
 from __future__ import annotations
 
+from functools import cache
+
 import sqlglot
+from safe_sql_mcp.guard import SqlRefused, check_sql
+from safe_sql_mcp.policy import Policy, TablePolicy
 from sqlglot import exp
 
 MAX_LIMIT = 200
+SCHEMA = "assistant"
 
 ROLE_VIEWS: dict[str, frozenset[str]] = {
     "admin": frozenset({"members", "account_events"}),
@@ -95,49 +104,6 @@ ALLOWED_FUNCTIONS: frozenset[str] = frozenset(
     }
 )
 
-# SQL expressions that are syntax constructs rather than callable functions in Postgres.
-_SYNTAX_FUNC_NODES = (
-    exp.And,
-    exp.Or,
-    exp.Not,
-    exp.EQ,
-    exp.NEQ,
-    exp.GT,
-    exp.GTE,
-    exp.LT,
-    exp.LTE,
-    exp.In,
-    exp.Is,
-    exp.Between,
-    exp.Like,
-    exp.ILike,
-    exp.Add,
-    exp.Sub,
-    exp.Mul,
-    exp.Div,
-    exp.Mod,
-    exp.Neg,
-    exp.Case,
-    exp.If,
-    exp.Cast,
-    exp.TryCast,
-    exp.Paren,
-    exp.Bracket,
-    exp.DPipe,
-    exp.AtTimeZone,
-    exp.Interval,
-    exp.Exists,
-    exp.Any,
-    exp.All,
-    exp.Distinct,
-    exp.Filter,
-    exp.WithinGroup,
-    exp.Window,
-    exp.Order,
-    exp.Ordered,
-    exp.Anonymous,
-)
-
 
 class SqlGuardError(ValueError):
     """Raised when generated SQL violates any assistant safety rule."""
@@ -153,6 +119,34 @@ def schema_prompt_for_role(role: str) -> str:
     return "\n".join(f"- {VIEW_SCHEMAS[v]}" for v in views)
 
 
+# safe-sql's names for what it refuses, where TerraLink's names differ.
+_CATEGORIES = {"empty": "empty_sql", "forbidden_table": "forbidden_schema"}
+
+
+@cache
+def _policy(role: str, max_limit: int) -> Policy:
+    """safe-sql's policy for one role: the assistant views it may read, the functions above and the row limit."""
+    tables = {f"{SCHEMA}.{view}": TablePolicy(name=f"{SCHEMA}.{view}") for view in sorted(ROLE_VIEWS[role])}
+    return Policy(dialect="postgres", tables=tables, functions=ALLOWED_FUNCTIONS, max_rows=max_limit)
+
+
+def _check_tables(sql: str, role: str, allowed_views: frozenset[str]) -> None:
+    """TerraLink's table rule: every table is assistant.<a view this role may see>, or a CTE of the query."""
+    tree = sqlglot.parse_one(sql, read="postgres")
+    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE) if cte.alias_or_name}
+    for table in tree.find_all(exp.Table):
+        schema = (table.db or "").lower()
+        name = (table.name or "").lower()
+        if table.catalog:
+            raise SqlGuardError("forbidden_schema", "Cross-database references are not allowed.")
+        if not schema and name in cte_names:
+            continue
+        if schema != SCHEMA:
+            raise SqlGuardError("forbidden_schema", f"Schema '{schema or 'public'}' is not allowed; use 'assistant'.")
+        if name not in allowed_views:
+            raise SqlGuardError("forbidden_view", f"View 'assistant.{name}' is not accessible to role '{role}'.")
+
+
 def validate_and_rewrite_sql(sql: str, role: str, *, max_limit: int = MAX_LIMIT) -> str:
     """Parse, validate and enforce LIMIT <= max_limit on a single read-only PostgreSQL SELECT."""
     cleaned = (sql or "").strip().rstrip(";").strip()
@@ -164,77 +158,13 @@ def validate_and_rewrite_sql(sql: str, role: str, *, max_limit: int = MAX_LIMIT)
         raise SqlGuardError("forbidden_role", f"Unknown role: {role}")
 
     try:
-        statements = sqlglot.parse(cleaned, read="postgres")
-    except Exception as exc:
-        raise SqlGuardError("parse_error", f"Could not parse SQL: {exc}") from exc
+        checked = check_sql(cleaned, _policy(role, max_limit))
+    except SqlRefused as refused:
+        if refused.category in ("forbidden_table", "forbidden_function"):
+            # Tables are judged before functions, so a query with both problems is refused for its table.
+            _check_tables(cleaned, role, allowed_views)
+        raise SqlGuardError(_CATEGORIES.get(refused.category, refused.category), refused.message) from refused
 
-    statements = [s for s in statements if s is not None]
-    if len(statements) != 1:
-        raise SqlGuardError("multiple_statements", "Only a single SELECT statement is allowed.")
-
-    tree = statements[0]
-    if not isinstance(tree, (exp.Select, exp.Union)):
-        raise SqlGuardError("not_select", "Only SELECT queries are allowed.")
-
-    # Refuse SELECT INTO, FOR UPDATE / locking clauses, or any DML/DDL embedded anywhere in the AST.
-    for forbidden in (
-        exp.Insert,
-        exp.Update,
-        exp.Delete,
-        exp.Drop,
-        exp.Alter,
-        exp.Create,
-        exp.Command,
-        exp.Into,
-        exp.Lock,
-    ):
-        if next(tree.find_all(forbidden), None) is not None:
-            raise SqlGuardError("forbidden_clause", f"Clause {forbidden.__name__} is not allowed.")
-
-    # Collect CTE names so references to CTEs are allowed alongside assistant.<view>.
-    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE) if cte.alias_or_name}
-
-    # Check every table reference.
-    tables = list(tree.find_all(exp.Table))
-    if not tables:
-        raise SqlGuardError("no_table", "Query must read from an assistant view.")
-
-    for table in tables:
-        schema = (table.db or "").lower()
-        name = (table.name or "").lower()
-        catalog = (table.catalog or "").lower()
-
-        if catalog:
-            raise SqlGuardError("forbidden_schema", "Cross-database references are not allowed.")
-        if not schema and name in cte_names:
-            continue
-        if schema != "assistant":
-            raise SqlGuardError("forbidden_schema", f"Schema '{schema or 'public'}' is not allowed; use 'assistant'.")
-        if name not in allowed_views:
-            raise SqlGuardError("forbidden_view", f"View 'assistant.{name}' is not accessible to role '{role}'.")
-
-    # Check every function call (both named sqlglot Func nodes and Anonymous functions).
-    for node in tree.walk():
-        if isinstance(node, exp.Anonymous):
-            fn_name = (node.name or "").lower()
-            if fn_name.startswith("pg_") or fn_name not in ALLOWED_FUNCTIONS:
-                raise SqlGuardError("forbidden_function", f"Function '{fn_name}' is not allowed.")
-        elif isinstance(node, exp.Func) and not isinstance(node, _SYNTAX_FUNC_NODES):
-            fn_name = (node.sql_name() or "").lower()
-            if fn_name.startswith("pg_") or fn_name not in ALLOWED_FUNCTIONS:
-                raise SqlGuardError("forbidden_function", f"Function '{fn_name}' is not allowed.")
-
-    # Enforce LIMIT <= max_limit on the outermost query.
-    limit_expr = tree.args.get("limit")
-    if limit_expr is None:
-        tree = tree.limit(max_limit)
-    else:
-        val_node = limit_expr.expression
-        if isinstance(val_node, exp.Literal) and val_node.is_int:
-            if int(val_node.this) > max_limit or int(val_node.this) < 0:
-                tree = tree.limit(max_limit)
-        else:
-            # Non-literal limit (e.g. LIMIT ALL) -> force max_limit.
-            tree = tree.limit(max_limit)
-
-    return tree.sql(dialect="postgres")
+    # safe-sql would read a bare `tasks` as assistant.tasks; TerraLink asks for the schema to be written out.
+    _check_tables(cleaned, role, allowed_views)
+    return checked.sql
