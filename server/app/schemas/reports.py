@@ -117,6 +117,19 @@ class ReporterMessageOut(BaseModel):
 
     message: str
     source: Literal["ai", "template"]
+    # True when this server can send it through n8n (n8n/README.md); otherwise the manager opens WhatsApp themselves.
+    can_send: bool = False
+
+
+class WhatsAppIn(BaseModel):
+    """The update the manager read and approved, for n8n to send on WhatsApp."""
+
+    message: str = Field(min_length=1, max_length=1000)
+
+
+class WhatsAppQueuedOut(BaseModel):
+    queued: bool
+    job_id: int
 
 
 class PublicReportOut(BaseModel):

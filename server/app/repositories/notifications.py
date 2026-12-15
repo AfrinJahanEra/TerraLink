@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from uuid import UUID
 
 
@@ -91,6 +91,78 @@ class NotificationsRepository:
             meeting_id,
         )
         return [(row["email"], row["name"]) for row in rows]
+
+    async def meetings_to_remind(self, today: date, after: time) -> list:
+        """Today's meetings that are still to start, with each person to remind (the organiser and every guest), leaving
+        out anyone already reminded today (Dhaka) or whose reminder is still waiting to go."""
+        return await self.db.fetch(
+            """select g.id as meeting_id, r.email, r.name
+               from meetings g
+               cross join lateral (
+                 select lower(o.email) as email, o.name from team_members o
+                 where o.id = g.organizer_id and o.deactivated_at is null
+                 union
+                 select x.email, m.name from meeting_guests x
+                 left join team_members m on lower(m.email) = x.email and m.deactivated_at is null
+                 where x.meeting_id = g.id
+               ) r
+               where g.date = $1 and g.start_time > $2 and g.status = 'scheduled'
+                 and not exists (select 1 from notification_logs l
+                                 where l.meeting_id = g.id and l.kind = 'meeting_reminder' and l.recipient_email = r.email
+                                   and (l.at at time zone 'Asia/Dhaka')::date = $1)
+               order by g.start_time, g.id, r.email""",
+            today,
+            after,
+        )
+
+    async def sent_today(self, kind: str, email: str, today: date) -> bool:
+        return bool(
+            await self.db.fetchval(
+                """select exists (select 1 from notification_logs
+                                  where kind = $1 and recipient_email = $2 and (at at time zone 'Asia/Dhaka')::date = $3)""",
+                kind,
+                email,
+                today,
+            )
+        )
+
+    async def weekly_summary(self) -> dict:
+        """What the managers' weekly email says. Read when it is written, so it is as fresh as the send."""
+        counts = await self.db.fetchrow(
+            """select
+                 (select count(*) from v_tasks where overdue) as overdue,
+                 (select count(*) from tasks where status = 'awaiting_verification') as to_verify,
+                 (select count(*) from tasks where status = 'completed' and completed_at >= now() - interval '7 days')
+                   as completed,
+                 (select count(*) from community_reports where status in ('pending', 'under_review')
+                    and merged_into is null) as open_reports,
+                 (select count(*) from community_reports where created_at >= now() - interval '7 days'
+                    and merged_into is null) as new_reports,
+                 (select count(*) from expenses where approval_status = 'pending') as pending_expenses,
+                 (select coalesce(sum(amount), 0)::float8 from expenses where approval_status = 'pending')
+                   as pending_amount"""
+        )
+        overdue_tasks = await self.db.fetch(
+            """select t.id, t.title, s.name as site_name, t.due_date, m.name as assignee
+               from v_tasks t
+               join sites s on s.id = t.site_id
+               left join team_members m on m.id = t.assignee_id
+               where t.overdue
+               order by t.due_date, t.id
+               limit 5"""
+        )
+        over_budget = await self.db.fetch(
+            "select name from v_site_budgets where over_budget and planned > 0 order by name"
+        )
+        return {
+            **dict(counts),
+            "overdue_tasks": [dict(row) for row in overdue_tasks],
+            "over_budget": [row["name"] for row in over_budget],
+        }
+
+    async def reporter_contact(self, report_id: str) -> str | None:
+        """The resident's contact as they typed it. Read only when their WhatsApp update is sent, never kept in a job."""
+        return await self.db.fetchval("select reporter_contact from community_reports where id = $1", report_id)
 
     async def due_for_reminder(self, today: date, until: date) -> list:
         """Open or started tasks due by `until`, with nobody reminded about them yet today (Dhaka)."""

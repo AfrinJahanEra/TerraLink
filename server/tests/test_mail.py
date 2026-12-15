@@ -82,6 +82,24 @@ def test_a_bad_address_is_refused_before_anything_is_sent():
         build_message(Email("not-an-address", None, "s", "t", "h"), from_name="T", from_address="a@b.co")
 
 
+def test_invitations_are_written_by_our_calendar_package_and_names_cannot_break_a_line():
+    """The .ics text comes from ics-calendar-mcp (our reusable MCP server's package), which can read it back too."""
+    from ics_calendar_mcp.ics import parse_ics
+
+    event = Event(uid="tl-9-deadline", title="TL-9 due: Fence", day=date(2026, 12, 20), reminder_minutes=1440)
+    ics = invite_ics(
+        event,
+        organizer=("", "mail@terralink.test"),
+        attendees=[('Rahim "R"\r\nUddin', "rahim@t.test"), ("No email", "")],
+        url="https://app.test/tasks?task=TL-9",
+    )
+    assert "PRODID:-//ics-calendar-mcp//EN" in ics.split("\r\n")
+    [read] = parse_ics(ics)
+    assert read.uid == "tl-9-deadline@terralink.app" and read.all_day and read.start == date(2026, 12, 20)
+    assert read.organizer.name == "TerraLink" and read.organizer.email == "mail@terralink.test"
+    assert [(p.name, p.email) for p in read.attendees] == [("Rahim R Uddin", "rahim@t.test")]
+
+
 def test_ics_text_escapes_backslash_newline_comma_and_semicolon():
     from app.mail.calendar import escape_text
 

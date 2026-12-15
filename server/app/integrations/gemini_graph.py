@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings
 from app.integrations.embeddings import RETRY_CODES
+from app.integrations.gemini_keys import GeminiKeys
 
 log = logging.getLogger("terralink.graph")
 
@@ -77,29 +78,27 @@ class GeminiGraphExtractor:
     def __init__(
         self,
         *,
-        api_key: str,
+        api_key: str | Sequence[str],
         model: str = "gemini-3.5-flash-lite",
         client: Any = None,
+        make_client: Callable[[str], Any] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         retries: int = 5,
     ):
-        self.api_key = api_key
         self.model = model
-        self._client = client
+        self._keys = GeminiKeys(api_key, model=model, client=client, make_client=make_client)
         self._sleep = sleep
         self._retries = retries
 
     @classmethod
     def from_settings(cls, settings: Settings) -> GeminiGraphExtractor | None:
-        key = (settings.gemini_api_key or "").strip()
-        return cls(api_key=key, model=settings.gemini_model) if key else None
+        keys = settings.gemini_api_key_chain
+        return cls(api_key=keys, model=settings.gemini_model) if keys else None
 
     def extract(self, passages: Sequence[GraphPassage]) -> list[RawRelation]:
-        from google import genai
         from google.genai import errors, types
 
-        if self._client is None:
-            self._client = genai.Client(api_key=self.api_key)
+        prompt = build_prompt(passages)
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             response_mime_type="application/json",
@@ -108,8 +107,9 @@ class GeminiGraphExtractor:
         )
         for attempt in range(self._retries + 1):
             try:
-                response = self._client.models.generate_content(
-                    model=self.model, contents=build_prompt(passages), config=config
+                # Every key is tried before this counts as one failed attempt (app/integrations/gemini_keys.py).
+                response = self._keys.call(
+                    lambda client: client.models.generate_content(model=self.model, contents=prompt, config=config)
                 )
                 parsed = getattr(response, "parsed", None)
                 graph = parsed if isinstance(parsed, RawGraph) else RawGraph.model_validate_json(response.text)

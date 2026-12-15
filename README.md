@@ -357,7 +357,7 @@ TerraLink is open about what is real and what is illustrative.
 | Site classifications (for example "No change") | Sample data (until comparisons or manager decisions are recorded) |
 | Three seeded community reports | Sample data, without photos |
 | Team members, tasks, budgets and expenses | Sample data (seeded for local demos; real Postgres persistence when running the FastAPI backend) |
-| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set; rule-based browser engine as offline fallback |
+| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set. Extra keys in `GEMINI_FALLBACK_API_KEYS` take over when one runs out; then Qwen2.5-Coder 3B on local Ollama ([`ml/raw_model`](ml/raw_model/README.md)); rule-based browser engine as the last fallback |
 | Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; heuristic fallback in browser-only demo mode |
 | Before and after cleanup check (section 8.2) | Real pre-trained model (CLIP ViT-B/32) run in the browser, used zero-shot and not trained on TerraLink data |
 | Sharpened satellite images (section 9.2) | Real image processing for display only; adds no detail |
@@ -473,6 +473,7 @@ Terralink/
 │           ├── hooks/          useNotice, useClickOutside, useLocalStorage, usePhoto
 │           ├── services/       Email, calendar, aerial imagery, photo storage, local server client, CSV and downloads
 │           └── utils/          Dates, currency, maps and directions, links
+├── n8n/                        n8n workflows: the timed jobs and the WhatsApp update (n8n/README.md)
 └── server/                     Backend
     ├── node/                   Runs today with `npm run dev`: workspace and photo API, SMTP email, Discord bot
     │   ├── index.js            Entry point used by app/vite.config.js
