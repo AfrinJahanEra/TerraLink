@@ -12,7 +12,8 @@ EXPECTED_TABLES = {
     "satellite_observations", "comparisons", "site_decisions", "satellite_waste_detections", "saved_reports",
     "assistant_conversations", "assistant_messages", "jobs", "report_followers", "volunteer_profiles",
     "volunteer_sites", "volunteer_requests", "volunteer_assignments", "certificates", "access_keys", "documents",
-    "document_chunks", "doc_entities", "doc_relations", "document_chunk_tags",
+    "document_chunks", "doc_entities", "doc_relations", "document_chunk_tags", "docs_settings", "docs_sections",
+    "docs_team",
 }  # fmt: skip
 
 

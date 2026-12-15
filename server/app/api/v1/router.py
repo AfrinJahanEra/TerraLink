@@ -6,6 +6,7 @@ from app.api.v1.routes import (
     access_keys,
     accounts,
     assistant,
+    docs,
     documents,
     expenses,
     me,
@@ -33,6 +34,8 @@ api_router.include_router(satellite.site_comparisons_router)
 api_router.include_router(satellite_waste.site_waste_router)
 api_router.include_router(satellite_waste.waste_router)
 api_router.include_router(assistant.router)
+api_router.include_router(docs.admin_router)
+api_router.include_router(docs.public_router)
 api_router.include_router(documents.router)
 api_router.include_router(documents.admin_router)
 api_router.include_router(reports.router)

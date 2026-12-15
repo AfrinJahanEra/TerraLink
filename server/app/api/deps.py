@@ -41,6 +41,13 @@ def get_documents(request: Request):
     )  # fmt: skip
 
 
+def get_docs(request: Request):
+    """The live /docs page (docs/DOCS_MODULE.md): it reads the running app (models, endpoints) as well as the tables."""
+    from app.services.docs import DocsService
+
+    return DocsService(get_pool(request), request.app)
+
+
 def bearer_token(request: Request) -> str:
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")

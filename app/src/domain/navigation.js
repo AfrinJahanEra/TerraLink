@@ -12,6 +12,7 @@ const PAGES = [
   { label: 'Team', path: '/team', permission: 'team.view' },
   { label: 'Volunteers', path: '/volunteers', permission: 'volunteer.view' },
   { label: 'Documents', path: '/documents', permission: 'documents.manage' },
+  { label: 'Docs page', path: '/docs/edit', permission: 'docs.manage' },
   { label: 'Water atlas', path: '/atlas', permission: 'atlas.view' },
 ]
 
@@ -32,6 +33,7 @@ export const TABS = [
   { label: 'Team', path: '/team', match: ['/team'], permission: 'team.view' },
   { label: 'Volunteers', path: '/volunteers', match: ['/volunteers'], permission: 'volunteer.view' },
   { label: 'Documents', path: '/documents', match: ['/documents'], permission: 'documents.manage' },
+  { label: 'Docs page', path: '/docs/edit', match: ['/docs/edit'], permission: 'docs.manage' },
   { label: 'Atlas', path: '/atlas', match: ['/atlas'], permission: 'atlas.view' },
 ]
 
