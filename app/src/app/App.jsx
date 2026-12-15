@@ -29,6 +29,8 @@ const FieldMapPage = page(() => import('@/features/field-map/FieldMapPage'), 'Fi
 const AtlasPage = page(() => import('@/features/atlas/AtlasPage'), 'AtlasPage')
 const VolunteersPage = page(() => import('@/features/volunteers/VolunteersPage'), 'VolunteersPage')
 const DocumentsPage = page(() => import('@/features/documents/DocumentsPage'), 'DocumentsPage')
+const DocsPage = page(() => import('@/features/docs/DocsPage'), 'DocsPage')
+const DocsEditorPage = page(() => import('@/features/docs/DocsEditorPage'), 'DocsEditorPage')
 const VolunteerAuthPage = page(() => import('@/features/volunteer/VolunteerAuthPage'), 'VolunteerAuthPage')
 const VolunteerProfilePage = page(() => import('@/features/volunteer/VolunteerProfilePage'), 'VolunteerProfilePage')
 const VolunteerAssignmentsPage = page(() => import('@/features/volunteer/VolunteerWorkPages'), 'VolunteerAssignmentsPage')
@@ -109,6 +111,8 @@ function AppRoutes() {
         <Route path="/volunteer/login" element={<VolunteerAuthPage mode="login" />} />
         <Route path="/volunteer/signup" element={<VolunteerAuthPage mode="signup" />} />
         <Route path="/verify/:code" element={<CertificateVerifyPage />} />
+        {/* The pitch deck and technical documentation: open to anyone while the admin has it on (its editor is below). */}
+        <Route path="/docs" element={<DocsPage />} />
         <Route element={<VolunteerLayout />}>
           <Route path="/volunteer" element={<VolunteerProfilePage />} />
           <Route path="/volunteer/assignments" element={<VolunteerAssignmentsPage />} />
@@ -140,6 +144,7 @@ function AppRoutes() {
           <Route path="/team" element={<TeamPage />} />
           <Route path="/volunteers" element={<VolunteersPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/docs/edit" element={<DocsEditorPage />} />
           {/* The progress report is a floating page now; old links open it over the Reports tab. */}
           <Route path="/reports" element={<Navigate to="/community?sheet=report" replace />} />
         </Route>

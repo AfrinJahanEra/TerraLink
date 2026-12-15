@@ -28,6 +28,7 @@ export const PERMISSIONS = {
   'volunteer.assign': [MANAGER], // put an approved volunteer on a lake they are available or interested at
   'certificates.issue': [ADMIN],
   // The document library the assistant answers from (server/docs/DOCUMENT_SEARCH.md): public PDFs only.
+  'docs.manage': [ADMIN], // the live /docs page: switch it on or off, schedule it, edit its sections and team
   'documents.manage': [ADMIN], // add, retry and remove documents; anyone who may ask the assistant can read them
 
   // Actions

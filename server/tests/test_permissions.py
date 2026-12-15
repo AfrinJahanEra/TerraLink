@@ -41,6 +41,7 @@ def test_admin_runs_accounts_and_nothing_of_the_programme():
         "assistant.use",
         "atlas.view",
         "certificates.issue",
+        "docs.manage",
         "documents.manage",
         "team.manage",
         "team.view",

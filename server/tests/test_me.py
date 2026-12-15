@@ -69,6 +69,7 @@ async def test_me_for_an_admin_lists_only_account_and_team_permissions(make_clie
         "assistant.use",
         "atlas.view",
         "certificates.issue",
+        "docs.manage",
         "documents.manage",
         "team.manage",
         "team.view",

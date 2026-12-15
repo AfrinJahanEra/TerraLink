@@ -1,0 +1,54 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api, apiMode } from '@/shared/services/api'
+import { useApp } from '@/store/useApp'
+import defaults from './defaultDocs.json'
+import { builtInDocs, closedNotice } from './docsModel'
+
+/** Asks the server for the public page. Never throws: it answers with the state the page should be in. */
+async function fetchPage() {
+  try {
+    return { status: 'api', data: await api.get('/public/docs') }
+  } catch (error) {
+    const closed = closedNotice(error)
+    if (closed) return { status: 'closed', closed }
+    if (error?.code === 'network') return { status: 'built-in', reason: 'offline' }
+    return { status: 'error', message: error instanceof Error ? error.message : 'The page could not be loaded.' }
+  }
+}
+
+/**
+ * Loads the public /docs page. With the server it asks GET /public/docs, which answers 403 while the page is switched off
+ * or outside its window (then nothing of the page is shown). With no server (the demo on a static host) or when the
+ * server cannot be reached, it shows the text that ships with the app and the counts the app can work out itself.
+ *
+ * status: loading | api | built-in | closed | error
+ */
+export function useDocsPage() {
+  const app = useApp()
+  const [remote, setRemote] = useState(apiMode ? { status: 'loading' } : { status: 'built-in', reason: 'demo' })
+
+  useEffect(() => {
+    if (!apiMode) return undefined
+    let live = true
+    fetchPage().then((result) => { if (live) setRemote(result) })
+    return () => { live = false }
+  }, [])
+
+  const reload = useCallback(() => {
+    if (!apiMode) return
+    setRemote({ status: 'loading' })
+    fetchPage().then(setRemote)
+  }, [])
+
+  const sites = app.sites?.length
+  const reports = app.communityReports?.length
+  const tasks = app.tasks?.length
+  const comparisons = app.comparisons?.length
+  const builtIn = useMemo(() => {
+    const counts = Object.fromEntries(Object.entries({ sites, reports, tasks, comparisons }).filter(([, value]) => Number.isFinite(value)))
+    return builtInDocs(defaults, counts)
+  }, [sites, reports, tasks, comparisons])
+
+  const data = remote.status === 'api' ? remote.data : remote.status === 'built-in' ? builtIn : null
+  return { ...remote, data, reload, fallbackTeam: defaults.team }
+}
