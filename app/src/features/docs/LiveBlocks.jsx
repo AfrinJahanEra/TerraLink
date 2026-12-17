@@ -1,14 +1,13 @@
-import { Mail, Search } from 'lucide-react'
+import { Briefcase, ChevronRight, ChevronsUpDown, GraduationCap, Mail, Search } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/shared/utils/cn'
-import { STAT_LABELS, initialsOf, photoUrl } from './docsModel'
+import { STAT_LABELS, endpointList, initialsOf, photoUrl } from './docsModel'
 
-const card = 'rounded-2xl border border-slate-200 bg-white shadow-card'
 
-function Unavailable({ what }) {
+function Unavailable({ what, one = false }) {
   return (
-    <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-      {what} come from the running TerraLink server. This copy of the page has no server to ask, so it is not shown here.
+    <p className="text-sm italic text-slate-500">
+      {what} {one ? 'comes' : 'come'} from the running TerraLink server. This copy of the page has no server to ask, so it is not shown here.
     </p>
   )
 }
@@ -18,12 +17,13 @@ function Stats({ live }) {
   const entries = Object.entries(live?.stats ?? {}).filter(([key]) => STAT_LABELS[key])
   if (!entries.length) return <Unavailable what="The live numbers" />
   return (
-    <div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-slate-500">Live from the database</p>
+      <dl className="grid grid-cols-2 gap-x-10 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
         {entries.map(([key, count]) => (
-          <div key={key} className={cn(card, 'px-4 py-3.5 print:break-inside-avoid')}>
-            <dd className="text-3xl font-bold tabular-nums text-brand-800">{Number(count).toLocaleString('en')}</dd>
-            <dt className="mt-0.5 text-[13px] font-medium leading-4 text-slate-600">{STAT_LABELS[key]}</dt>
+          <div key={key} className="flex flex-col-reverse justify-end print:break-inside-avoid">
+            <dt className="mt-1 flex items-center gap-1.5 text-[13px] font-medium leading-4 text-slate-600">{STAT_LABELS[key]}</dt>
+            <dd className="text-[28px] font-bold leading-9 tracking-tight tabular-nums text-slate-900">{Number(count).toLocaleString('en')}</dd>
           </div>
         ))}
       </dl>
@@ -32,14 +32,14 @@ function Stats({ live }) {
 }
 
 function Features({ live }) {
-  if (!live?.features) return <Unavailable what="The feature status" />
+  if (!live?.features) return <Unavailable what="The feature status" one />
   const running = live.features.filter((feature) => feature.status === 'live').length
   return (
-    <div className={cn(card, 'overflow-hidden')}>
-      <p className="border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-600">{running} of {live.features.length} running on this server right now</p>
+    <div>
+      <p className="border-b border-slate-300 pb-2 text-xs font-semibold text-slate-500">{running} of {live.features.length} running on this server right now</p>
       <ul className="divide-y divide-slate-100">
         {live.features.map((feature) => (
-          <li key={feature.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+          <li key={feature.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-slate-900">{feature.name}</span>
               <span className="block text-xs text-slate-500">{feature.detail}</span>
@@ -57,20 +57,20 @@ function Features({ live }) {
 
 function Models({ live }) {
   if (!live?.models) return <Unavailable what="The installed model files" />
-  if (!live.models.length) return <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600">No ONNX model files are installed on this server, so the AI checks are off here.</p>
+  if (!live.models.length) return <p className="text-sm italic text-slate-500">No ONNX model files are installed on this server, so the AI checks are off here.</p>
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200">
-      <table className="w-full min-w-[22rem] border-collapse text-left text-sm">
-        <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <tr><th scope="col" className="px-3 py-2">Model</th><th scope="col" className="px-3 py-2">File</th><th scope="col" className="px-3 py-2">Folder</th><th scope="col" className="px-3 py-2 text-right">Size</th></tr>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[22rem] border-collapse border border-slate-300 text-left text-sm">
+        <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <tr><th scope="col" className="border border-slate-300 px-3 py-2">Model</th><th scope="col" className="border border-slate-300 px-3 py-2">File</th><th scope="col" className="border border-slate-300 px-3 py-2">Folder</th><th scope="col" className="border border-slate-300 px-3 py-2 text-right">Size</th></tr>
         </thead>
         <tbody>
           {live.models.map((model) => (
-            <tr key={`${model.folder}/${model.file}`} className="border-t border-slate-100">
-              <td className="px-3 py-2 font-semibold text-slate-800">{model.name}</td>
-              <td className="px-3 py-2 font-mono text-[13px] text-slate-600">{model.file}</td>
-              <td className="px-3 py-2 text-slate-600">{model.folder}</td>
-              <td className="px-3 py-2 text-right tabular-nums text-slate-600">{model.size_mb} MB</td>
+            <tr key={`${model.folder}/${model.file}`}>
+              <td className="border border-slate-300 px-3 py-2 font-semibold text-slate-800">{model.name}</td>
+              <td className="border border-slate-300 px-3 py-2 font-mono text-[13px] text-slate-600">{model.file}</td>
+              <td className="border border-slate-300 px-3 py-2 text-slate-600">{model.folder}</td>
+              <td className="border border-slate-300 px-3 py-2 text-right tabular-nums text-slate-600">{model.size_mb} MB</td>
             </tr>
           ))}
         </tbody>
@@ -88,26 +88,42 @@ const METHOD = {
 }
 const ACCESS = { public: 'Public', 'signed in': 'Signed in', admin: 'Admin' }
 
-function ApiGroup({ group, forceOpen }) {
-  const [open, setOpen] = useState(false)
-  const shown = open || forceOpen
+/** "satellite-waste" reads as "Satellite waste". */
+function tagLabel(tag) {
+  const words = tag.replace(/[-_]+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** An endpoint's description, with `names` in backticks shown as code. */
+function Summary({ text }) {
+  return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="rounded bg-slate-100 px-1 py-px font-mono text-[12px] text-slate-800">{part}</code> : part))
+}
+
+function ApiGroup({ group, shown, onToggle }) {
+  const count = group.endpoints.length
   return (
-    <section className={cn(card, 'overflow-hidden print:break-inside-avoid-page')}>
+    <section className="border-b border-slate-200 print:break-inside-avoid-page">
       <h4>
-        <button type="button" aria-expanded={shown} onClick={() => setOpen((value) => !value)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 print:pointer-events-none">
-          <span className="text-sm font-bold capitalize text-slate-900">{group.tag}</span>
-          <span className="text-xs font-medium text-slate-500">{group.endpoints.length} {group.endpoints.length === 1 ? 'endpoint' : 'endpoints'}</span>
+        <button
+          type="button"
+          aria-expanded={shown}
+          onClick={onToggle}
+          className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-md px-2 py-3 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 print:pointer-events-none"
+        >
+          <ChevronRight size={16} aria-hidden="true" className={cn('shrink-0 transition-transform duration-150 print:hidden', shown ? 'rotate-90 text-brand-700' : 'text-slate-500 group-hover:text-slate-700')} />
+          <span className="text-sm font-semibold text-slate-900">{tagLabel(group.tag)}</span>
+          <span className="ml-auto text-xs font-medium tabular-nums text-slate-500">{count} {count === 1 ? 'endpoint' : 'endpoints'}</span>
         </button>
       </h4>
-      <ul className={cn('divide-y divide-slate-100 border-t border-slate-100', shown ? 'block' : 'hidden', 'print:block')}>
+      <ul className={cn('divide-y divide-slate-100 pb-3 pl-[26px] print:pl-0', shown ? 'block' : 'hidden', 'print:block')}>
         {group.endpoints.map((endpoint) => (
-          <li key={`${endpoint.method} ${endpoint.path}`} className="px-4 py-2.5">
+          <li key={`${endpoint.method} ${endpoint.path}`} className="py-2.5">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span className={cn('inline-flex w-14 justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold', METHOD[endpoint.method] ?? 'bg-slate-100 text-slate-700')}>{endpoint.method}</span>
               <code className="min-w-0 break-all font-mono text-[12.5px] text-slate-800">{endpoint.path}</code>
               <span className={cn('ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', endpoint.access === 'public' ? 'bg-brand-50 text-brand-800 ring-brand-200' : 'bg-white text-slate-500 ring-slate-200')}>{ACCESS[endpoint.access] ?? endpoint.access}</span>
             </div>
-            {endpoint.summary && <p className="mt-1 pl-0 text-[13px] leading-5 text-slate-600 sm:pl-[4.1rem]">{endpoint.summary}</p>}
+            {endpoint.summary && <p className="mt-1 pl-0 text-[13px] leading-5 text-slate-600 sm:pl-[4.1rem]"><Summary text={endpoint.summary} /></p>}
           </li>
         ))}
       </ul>
@@ -115,25 +131,47 @@ function ApiGroup({ group, forceOpen }) {
   )
 }
 
-/** Every endpoint the server really serves, from its own OpenAPI description, searchable. */
+/** Every endpoint the server really serves, from its own OpenAPI description, searchable. The public group starts open. */
 function Api({ live }) {
   const [query, setQuery] = useState('')
-  if (!live?.api) return <Unavailable what="The list of endpoints" />
+  const [openTags, setOpenTags] = useState(() => new Set(['public']))
+  const list = endpointList(live)
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const groups = live.api
+  const groups = list.groups
     .map((group) => ({ ...group, endpoints: group.endpoints.filter((e) => words.every((w) => `${e.method} ${e.path} ${e.summary} ${group.tag}`.toLowerCase().includes(w))) }))
     .filter((group) => group.endpoints.length)
+  const searching = words.length > 0
+  const allOpen = list.groups.every((group) => openTags.has(group.tag))
+  const toggle = (tag) => setOpenTags((tags) => {
+    const next = new Set(tags)
+    if (next.has(tag)) next.delete(tag)
+    else next.add(tag)
+    return next
+  })
   return (
     <div className="space-y-3">
+      <p className="text-sm text-slate-600">
+        <strong className="font-semibold text-slate-900">{list.total}</strong> endpoints in {list.groups.length} groups, <strong className="font-semibold text-slate-900">{list.open}</strong> of them open to anyone. Open a group to see its endpoints.
+        {list.saved && <span className="text-slate-500"> Listed from the server&rsquo;s code, as this copy of the page has no server to ask.</span>}
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <p className="text-sm text-slate-600"><strong className="font-semibold text-slate-900">{live.api_total}</strong> endpoints, <strong className="font-semibold text-slate-900">{live.api_public}</strong> of them open to anyone.</p>
-        <label className="relative block w-full sm:w-64">
+        <label className="relative block w-full sm:w-72">
           <span className="sr-only">Search the endpoints</span>
           <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search endpoints" className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none" />
         </label>
+        {!searching && (
+          <button type="button" onClick={() => setOpenTags(allOpen ? new Set() : new Set(list.groups.map((group) => group.tag)))} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50 hover:text-brand-800">
+            <ChevronsUpDown size={15} aria-hidden="true" />
+            {allOpen ? 'Hide all' : 'Show all'}
+          </button>
+        )}
       </div>
-      {groups.length ? groups.map((group) => <ApiGroup key={group.tag} group={group} forceOpen={words.length > 0} />) : <p className="px-1 text-sm text-slate-500">No endpoint matches “{query}”.</p>}
+      <div className="border-t border-slate-200">
+        {groups.length
+          ? groups.map((group) => <ApiGroup key={group.tag} group={group} shown={searching || openTags.has(group.tag)} onToggle={() => toggle(group.tag)} />)
+          : <p className="px-1 py-3 text-sm text-slate-500">No endpoint matches “{query}”.</p>}
+      </div>
     </div>
   )
 }
@@ -145,31 +183,50 @@ function Avatar({ person, src }) {
   }
   // No photo (or it did not load): the same square, with initials, so the cards stay in line.
   return (
-    <div role="img" aria-label={`${person.name}, no photo`} className="grid size-full place-items-center bg-gradient-to-br from-brand-100 to-brand-200">
-      <span className="text-5xl font-bold tracking-wide text-brand-800">{initialsOf(person.name)}</span>
+    <div role="img" aria-label={`${person.name}, no photo`} className="grid size-full place-items-center bg-slate-100">
+      <span className="text-4xl font-semibold tracking-wide text-slate-400">{initialsOf(person.name)}</span>
     </div>
   )
 }
 
-/** The team: one card each with the same square photo, name, role and email. */
+/** "Software Engineer Intern, StreamsTech" reads as a job and a place; a study gets a cap instead of a briefcase. */
+function roleParts(role) {
+  const text = String(role ?? '').trim()
+  const split = text.indexOf(', ')
+  const [title, place] = split > 0 ? [text.slice(0, split), text.slice(split + 2)] : [text, '']
+  return { title, place, Icon: /\b(msc|bsc|phd|postgraduate|student|graduate)\b/i.test(text) ? GraduationCap : Briefcase }
+}
+
+/** The team: the same square photo for everyone, then name, role and email. */
 export function TeamGrid({ team, apiUrl }) {
-  if (!team?.length) return <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-600">The team has not been added yet.</p>
+  if (!team?.length) return <p className="text-sm italic text-slate-500">The team has not been added yet.</p>
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {team.map((person) => (
-        <li key={person.id} className={cn(card, 'overflow-hidden print:break-inside-avoid')}>
-          <div className="aspect-square w-full bg-brand-50"><Avatar person={person} src={photoUrl(apiUrl, person)} /></div>
-          <div className="space-y-1 px-4 py-3.5">
-            <p className="text-base font-bold leading-5 text-slate-900">{person.name}</p>
-            <p className="text-sm text-slate-600">{person.role}</p>
-            {person.email && (
-              <a href={`mailto:${person.email}`} className="mt-1 inline-flex max-w-full items-center gap-1.5 break-all text-[13px] font-medium text-brand-700 hover:text-brand-900">
-                <Mail size={14} aria-hidden="true" className="shrink-0" />{person.email}
-              </a>
-            )}
-          </div>
-        </li>
-      ))}
+    <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
+      {team.map((person) => {
+        const { title, place, Icon } = roleParts(person.role)
+        return (
+          <li key={person.id} className="print:break-inside-avoid">
+            <div className="aspect-square w-full overflow-hidden rounded-lg bg-slate-100"><Avatar person={person} src={photoUrl(apiUrl, person)} /></div>
+            <div className="space-y-2 pt-3">
+              <p className="text-base font-bold leading-5 text-slate-900">{person.name}</p>
+              {title && (
+                <p className="flex items-start gap-2 text-[13px] leading-5">
+                  <Icon size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400" />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-slate-800">{title}</span>
+                    {place && <span className="block text-slate-500">{place}</span>}
+                  </span>
+                </p>
+              )}
+              {person.email && (
+                <a href={`mailto:${person.email}`} className="inline-flex max-w-full items-center gap-2 break-all text-[13px] font-medium text-brand-700 hover:text-brand-900">
+                  <Mail size={15} aria-hidden="true" className="shrink-0" />{person.email}
+                </a>
+              )}
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
 }

@@ -18,8 +18,10 @@ from app.services.docs import (
     api_groups,
     load_defaults,
     model_files,
+    outdated_defaults,
     slug,
     team_photo,
+    text_fingerprint,
 )
 
 ROOT = DEFAULTS_FILE.parents[3]  # the repository
@@ -117,14 +119,41 @@ def test_every_special_block_in_the_defaults_is_one_the_page_knows():
         assert section["body"].count("```") % 2 == 0, f"{section['id']} has an unclosed code fence"
 
 
+FLOW_LINE = {
+    "columns": re.compile(r"^columns?\s+\S"),
+    "lane": re.compile(r"^lane\s+\S"),
+    "box": re.compile(r"^(\d{1,2})\s+([A-Za-z][\w-]*)\s*(\[\[.+\]\]|\(\[.+\]\)|\[.+\]|\{.+\})$"),
+    "arrow": re.compile(r"^([A-Za-z][\w-]*)\s*(?:-->|-\.->)\s*(?:\|[^|]*\|\s*)?([A-Za-z][\w-]*)$"),
+}
+
+
 def test_every_diagram_is_boxes_and_arrows_the_page_can_draw():
-    drawn = 0
+    """The same rules as app/src/features/docs/parseFlow.js: every line is understood, and every arrow joins two boxes."""
     for section in load_defaults()["sections"]:
         for block in re.findall(r"^```diagram\n(.*?)^```", section["body"], flags=re.M | re.S):
-            drawn += 1
             for line in filter(None, (row.strip() for row in block.splitlines())):
                 assert line == "|" or all(box.strip() for box in line.split("->")), f"{section['id']}: {line!r}"
-    assert drawn >= 4  # the solution, the go-to-market plan, the architecture and the data flow
+    flows = 0
+    for section in load_defaults()["sections"]:
+        for block in re.findall(r"^```flow\n(.*?)^```", section["body"], flags=re.M | re.S):
+            flows += 1
+            boxes, cells, arrows, lane = set(), set(), [], -1
+            for line in filter(None, (row.strip() for row in block.splitlines())):
+                kind = next((name for name, rule in FLOW_LINE.items() if rule.match(line)), None)
+                assert kind, f"{section['id']}: not understood: {line!r}"
+                if kind == "lane":
+                    lane += 1
+                elif kind == "box":
+                    column, name = FLOW_LINE["box"].match(line).group(1, 2)
+                    assert 1 <= int(column) <= 12 and name not in boxes and (lane, column) not in cells, (
+                        f"{section['id']}: {line!r}"
+                    )
+                    boxes.add(name)
+                    cells.add((lane, column))
+                elif kind == "arrow":
+                    arrows.append(FLOW_LINE["arrow"].match(line).group(1, 2))
+            assert boxes and all(a in boxes and b in boxes and a != b for a, b in arrows), section["id"]
+    assert flows >= 5  # how it works, the go-to-market plan, the architecture, and the two data flows
 
 
 def test_the_app_ships_the_same_defaults_for_when_there_is_no_server():
@@ -137,7 +166,71 @@ def test_the_app_ships_the_same_defaults_for_when_there_is_no_server():
 def test_the_built_in_team_has_names_and_roles_but_no_made_up_contact_details():
     team = load_defaults()["team"]
     assert team and all(person["name"].strip() and person["role"].strip() for person in team)
+    assert all(len(person["role"]) <= 80 for person in team)  # the table's limit, if the admin copies one in
     assert not any("email" in person or "photo" in person for person in team)
+
+
+def test_every_figures_and_bars_block_is_one_value_and_one_label_a_line():
+    found = 0
+    for section in load_defaults()["sections"]:
+        for kind, block in re.findall(r"^```(figures|bars)\n(.*?)^```", section["body"], flags=re.M | re.S):
+            found += 1
+            for line in filter(None, (row.strip() for row in block.splitlines())):
+                if kind == "bars" and line.startswith("#"):
+                    continue  # the chart's caption
+                value, sep, label = line.partition("|")
+                assert sep and value.strip() and label.strip(), f"{section['id']}: {line!r}"
+                if kind == "bars":
+                    assert re.search(r"\d", label), f"{section['id']}: a bar needs a number: {line!r}"
+    assert found >= 6
+
+
+# --- updating text that shipped with an older version ------------------------------------------------------------------
+
+
+def row(section_id, title, body, draft=None):
+    return {"id": section_id, "title": title, "body": body, "draft_body": draft}
+
+
+CONTENT = {
+    "sections": [
+        {
+            "id": "problem",
+            "title": "Problem",
+            "body": "New text",
+            "replaces": [text_fingerprint("Problem", "Old text")],
+        },
+        {"id": "vision", "title": "Vision", "body": "Same as ever"},
+    ]
+}
+
+
+def test_a_section_still_holding_the_old_shipped_text_gets_the_new_text():
+    assert outdated_defaults([row("problem", "Problem", "Old text")], CONTENT) == [
+        ("problem", "Problem", "New text", "Problem", "Old text")
+    ]
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        row("problem", "Problem", "Old text, edited by the admin"),  # someone changed it: theirs wins
+        row("problem", "The problem", "Old text"),  # renamed: theirs too
+        row("problem", "Problem", "Old text", draft="A draft in progress"),  # never under someone's draft
+        row("problem", "Problem", "New text"),  # already current
+        row("vision", "Vision", "Something else"),  # nothing this section replaces
+        row("my-own-section", "Mine", "Old text"),  # a section the admin added
+    ],
+)
+def test_text_anyone_has_touched_is_never_replaced(stored):
+    assert outdated_defaults([stored], CONTENT) == []
+
+
+def test_every_replaced_text_is_a_real_fingerprint_and_never_the_current_one():
+    for section in load_defaults()["sections"]:
+        replaces = section.get("replaces", [])
+        assert all(re.fullmatch(r"[0-9a-f]{16}", fp) for fp in replaces), section["id"]
+        assert text_fingerprint(section["title"], section["body"]) not in replaces, section["id"]
 
 
 # --- the team photo ----------------------------------------------------------------------------------------------------
@@ -210,6 +303,38 @@ def test_the_endpoint_list_comes_from_the_apis_own_routes_and_says_who_may_call_
     assert by_tag["public"][0].access == "public" and by_tag["tasks"][0].access == "signed in"
     assert by_tag["docs"][0].access == "admin" and by_tag["health"][0].path == "/health"
     assert by_tag["tasks"][0].summary == "Lists things."  # the first line of the description only
+
+
+def test_an_endpoint_summary_keeps_a_sentence_that_wraps_and_cuts_a_long_one_at_a_word():
+    app = FastAPI()
+
+    @app.post("/api/v1/photos", tags=["media"])
+    async def upload():
+        """Upload one photo. The answer comes
+        back with its id.
+
+        Not this part."""
+
+    @app.get("/api/v1/long", tags=["media"], description="A sentence that goes on and on, " + "word " * 60)
+    async def long():
+        return {}
+
+    endpoints = {e.path: e.summary for e in api_groups(app)[0][0].endpoints}
+    assert endpoints["/api/v1/photos"] == "Upload one photo. The answer comes back with its id."
+    long_summary = endpoints["/api/v1/long"]
+    assert len(long_summary) <= 160 and long_summary.endswith("word…")
+
+
+def test_the_app_ships_the_apis_real_endpoint_list_for_when_there_is_no_server():
+    from app.main import create_app  # the whole API, every route it serves
+
+    shipped = json.loads((ROOT / "app" / "src" / "features" / "docs" / "apiList.json").read_text(encoding="utf-8"))
+    groups, total, public = api_groups(create_app())
+    assert (shipped["api"], shipped["api_total"], shipped["api_public"]) == (
+        [group.model_dump() for group in groups],
+        total,
+        public,
+    ), "The endpoints changed: run `python -m scripts.export_api_list` in server/ to update the page's copy."
 
 
 def test_the_models_are_the_onnx_files_actually_on_disk(tmp_path):

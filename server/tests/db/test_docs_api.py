@@ -371,3 +371,28 @@ async def test_the_editor_lists_the_team_and_every_section_whatever_the_state(ap
     assert len(editor["sections"]) >= 25 and any(s["id"] == "market" and not s["visible"] for s in editor["sections"])
     assert [m["name"] for m in editor["team"]] == ["Naybur Rahman Sinha"]
     assert editor["live"]["api_total"] > 40
+
+
+# --- text that shipped with an older version ---------------------------------------------------------------------------
+
+
+async def test_new_shipped_text_reaches_sections_nobody_edited_and_leaves_edited_ones_alone(api, monkeypatch):
+    from app.services import docs
+
+    await api.client.get(PUBLIC)  # the first visit writes the defaults
+    shipped = docs.load_defaults()
+    old = {"problem": "The old problem text.", "vision": "The old vision text."}
+    for section_id, body in old.items():
+        await api.db.execute("update docs_sections set body = $2 where id = $1", section_id, body)
+    await api.db.execute("update docs_sections set body = 'Our own words.' where id = 'vision'")  # the admin's edit
+
+    newer = {**shipped, "sections": [dict(s) for s in shipped["sections"]]}
+    for section in newer["sections"]:
+        if section["id"] in old:
+            section["replaces"] = [docs.text_fingerprint(section["title"], old[section["id"]])]
+    monkeypatch.setattr(docs, "load_defaults", lambda: newer)
+    api.app.state.docs_defaults_checked = False  # as after a restart
+
+    current = {s["id"]: s for s in shipped["sections"]}
+    assert await published_body(api, "problem") == current["problem"]["body"]
+    assert await published_body(api, "vision") == "Our own words."

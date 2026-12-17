@@ -11,7 +11,7 @@ What makes it different from a static page: the numbers and lists that describe 
 | Counts (water bodies, reports, verified reports, tasks, completed tasks, satellite comparisons and observations, waste scans, approved volunteers, documents) | One aggregate SQL query. Only counts: no names, emails or report text. |
 | Feature matrix ("4 of 9 running") | Checked from this server's settings: a feature with no key or no model file says **Not set up**. |
 | Installed models | The `.onnx` files found on disk, with their sizes. |
-| API explorer (every endpoint, grouped, searchable) | The server's own OpenAPI document, so a new route appears without anyone editing the page. |
+| API explorer (every endpoint, grouped, searchable) | The server's own OpenAPI document, so a new route appears without anyone editing the page. Each summary is the first paragraph of the route's description. When no server answers, the page shows `app/src/features/docs/apiList.json`, the same list saved from the code by `python -m scripts.export_api_list` (run it in `server/` after changing an endpoint; `tests/test_docs.py` fails until you do). |
 | Team cards | The `docs_team` table (name, role, email, photo). |
 | Everything else (problem, market, business model, vision, architecture text, and so on) | Sections stored in `docs_sections`. Editable. |
 
@@ -73,19 +73,32 @@ The **Export** menu on the page offers:
 
 When the database has no sections yet, the first request fills it from `server/app/services/docs_defaults.json`. The same content is bundled in the app as `app/src/features/docs/defaultDocs.json` for the demo build and as the "offline" fallback. **The two files must stay identical** (a test checks it). They are generated from the team's pitch deck, report and README, and the model facts from `ml/models.json`.
 
+**New text reaches a database that already has the old one.** Each section in the defaults may list `replaces`: the fingerprints (the first 16 hex characters of the SHA-256 of `title + "\n" + body`) of the text earlier versions shipped. Once after each server start, a section whose stored title and text are exactly one of those, and which has no draft, gets the new text. A section an administrator has edited, renamed or has a draft on is never touched, and the update itself checks the old text again, so an edit made at the same moment wins. To ship new text for a section, add the fingerprint of its current shipped text to `replaces` and change the body, in both files.
+
+Version 2 of the defaults follows the pitch deck (`docs/Terralink_Pitch_v18.pptx`) and the report (`docs/TerraLink_MagoByte.docx`): the problem and the district figures, the market and cost tables, milestones, the ask and what it pays for, the SDGs, and the challenges solved and still open.
+
+**Special blocks**, besides the older ```` ```diagram ```` (rows of boxes) and the ```` ```live:… ```` blocks:
+
+- ```` ```flow ````: a process drawn like the pitch deck's "How it works" slide, in a Mermaid-like text: `columns A | B | C` for the numbered steps, `lane Name` for each row (who does it), `2 id[Title (detail)]` for a box at step 2 (`[..]` a main step, `{..}` a decision, `[[..]]` done by TerraLink, `([..])` a side path), and `a --> b`, `a -.-> b` (dashed) or `a -->|Yes| b` for the arrows. Arrows run in the gaps between lanes, never through a box, and a legend appears when a diagram has decisions or side paths. The solution, go-to-market, architecture and data flow sections use it.
+- ```` ```figures ````: big numbers, one `value | what it is` a line.
+- ```` ```bars ````: a one-colour bar chart, one `label | value` a line; the bar's length comes from the first number in the value, and a first line starting with `#` is the chart's title.
+- A list where every item starts with **bold** text is drawn as cards (numbered for `1.` lists), and a quote that starts with `**Label:**` as a highlighted box.
+
+The Markdown export writes figures and bar charts as tables.
+
 The market figures (TAM, SAM, SOM), the prices, the forecast and the ask in those defaults come from the team's own pitch deck and are the team's estimates. Read them before you show the page to a judge or investor, and edit them in `/docs/edit` if anything has moved.
 
 ## Limits, said plainly
 
 - There is no version history: publishing replaces the text. Keep a copy elsewhere if you need one.
 - The editor is a Markdown text box with a preview, not a WYSIWYG editor.
-- Until an administrator adds the team in `/docs/edit`, the Team section shows the three names from the defaults with no emails and no photos. No contact details are invented.
+- Until an administrator adds the team in `/docs/edit`, the Team section shows the four people from the defaults (name and role: Md. Mahbub Ur Rahman, Naybur Rahman Sinha, Afrin Jahan Era, Redwan Ahmed Nirob) with no emails and no photos. No contact details are invented. Once anyone is added there, only the people added there are shown, so add all four.
 - If every section is deleted, the defaults come back on the next read.
 - A hidden or draft-only section is not served, but anything an administrator publishes is public: do not put private information in a section.
 - Live counts include the sample records a demo workspace is seeded with. On a real deployment they are the real counts.
 
 ## Tests
 
-- `server/tests/test_docs.py`: the access rule, slugs, defaults, photo cropping, model file discovery. No database.
-- `server/tests/db/test_docs_api.py`: the whole flow against a real Postgres (switch, schedule, drafts, order, team photos, permissions, validation).
-- `app/src/features/docs/__tests__/docs.test.js`: the Markdown and diagram parsers, search, date handling and export.
+- `server/tests/test_docs.py`: the access rule, slugs, defaults (including the figures and bars blocks), which shipped text is replaced, photo cropping, model file discovery. No database.
+- `server/tests/db/test_docs_api.py`: the whole flow against a real Postgres (switch, schedule, drafts, order, team photos, permissions, validation, and new shipped text reaching untouched sections only).
+- `app/src/features/docs/__tests__/docs.test.js`: the Markdown, diagram, flow (including that no arrow crosses a box), figures and bars parsers, search, date handling and export.

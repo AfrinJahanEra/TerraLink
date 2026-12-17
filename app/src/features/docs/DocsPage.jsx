@@ -1,5 +1,5 @@
-import { CalendarClock, Check, ChevronDown, Download, ExternalLink, FileText, Link2, ListTree, LoaderCircle, Lock, Pencil, Printer, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { CalendarClock, Check, ChevronDown, Download, ExternalLink, FileText, GitBranch, Link2, ListTree, LoaderCircle, Lock, Pencil, Printer, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Logo } from '@/shared/components/Logo'
 import { API_URL } from '@/shared/services/api'
@@ -12,6 +12,7 @@ import { useDocsPage } from './useDocsPage'
 
 const REPO = 'https://github.com/AfrinJahanEra/TerraLink'
 const DEMO = 'https://terralink-probah.vercel.app'
+const CHANGE_MAP = `${import.meta.env.BASE_URL}atlas/dhaka/change-1984-2021.png`
 
 async function copyText(text) {
   try {
@@ -58,9 +59,9 @@ function useActiveSection(ids) {
 
 function Shell({ children }) {
   return (
-    <div className="min-h-svh bg-slate-50">
+    <div className="min-h-svh bg-white">
       <header className="border-b border-brand-800 bg-brand-700">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center px-4 sm:px-6">
+        <div className="flex h-14 items-center px-4 sm:px-6">
           <Link to="/" aria-label="TerraLink home"><Logo inverse className="h-8" /></Link>
         </div>
       </header>
@@ -104,28 +105,53 @@ function Problem({ message, onRetry }) {
 
 function Contents({ groups, numbers, active, onPick }) {
   return (
-    <nav aria-label="Contents" className="space-y-5">
+    <nav aria-label="Contents" className="space-y-7">
       {groups.map((group) => (
         <div key={group.id}>
-          <a href={`#${group.id}`} onClick={onPick} className="text-[11px] font-bold uppercase tracking-wider text-slate-500 hover:text-brand-700">{group.label}</a>
-          <ul className="mt-1.5 space-y-0.5">
-            {group.sections.map((section) => (
-              <li key={section.id}>
-                <a
-                  href={`#${section.id}`}
-                  onClick={onPick}
-                  aria-current={active === section.id ? 'location' : undefined}
-                  className={cn('flex items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-[13.5px] leading-5 transition', active === section.id ? 'bg-brand-50 font-semibold text-brand-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900')}
-                >
-                  <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-slate-400">{numbers[section.id]}</span>
-                  <span className="min-w-0">{section.title}</span>
-                </a>
-              </li>
-            ))}
+          <a href={`#${group.id}`} onClick={onPick} className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-brand-700">{group.label}</a>
+          <ul className="mt-2.5 border-l border-slate-200">
+            {group.sections.map((section) => {
+              const here = active === section.id
+              return (
+                <li key={section.id}>
+                  <a
+                    href={`#${section.id}`}
+                    onClick={onPick}
+                    aria-current={here ? 'location' : undefined}
+                    className={cn('-ml-px flex items-baseline gap-2.5 border-l-2 py-[5px] pl-3.5 pr-2 text-[13.5px] leading-5 transition-colors', here ? 'border-brand-700 font-semibold text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900')}
+                  >
+                    <span className={cn('w-4 shrink-0 text-[11px] tabular-nums', here ? 'text-brand-700' : 'text-slate-300')}>{numbers[section.id]}</span>
+                    <span className="min-w-0">{section.title}</span>
+                  </a>
+                </li>
+              )
+            })}
           </ul>
         </div>
       ))}
     </nav>
+  )
+}
+
+/** The contents down the left: fixed under the header, scrolling on its own, and keeping the section you are in in view. */
+function Sidebar({ groups, numbers, active }) {
+  const box = useRef(null)
+  useEffect(() => {
+    const list = box.current
+    const link = list?.querySelector('[aria-current="location"]')
+    if (!list || !link) return
+    const margin = 48
+    const top = link.offsetTop
+    const bottom = top + link.offsetHeight
+    if (top < list.scrollTop + margin) list.scrollTo({ top: Math.max(0, top - margin), behavior: 'smooth' })
+    else if (bottom > list.scrollTop + list.clientHeight - margin) list.scrollTo({ top: bottom - list.clientHeight + margin, behavior: 'smooth' })
+  }, [active])
+  return (
+    <aside className="hidden border-r border-slate-200 lg:block print:hidden">
+      <div ref={box} className="sticky top-[53px] h-[calc(100svh-53px)] overflow-y-auto overscroll-contain px-6 py-7 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:#cbd5e1_transparent]">
+        <Contents groups={groups} numbers={numbers} active={active} />
+      </div>
+    </aside>
   )
 }
 
@@ -138,18 +164,54 @@ function SectionCard({ section, number, context }) {
     }
   }
   return (
-    <section id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-7 print:break-inside-avoid-page print:border-0 print:p-0 print:shadow-none">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">{section.group === 'pitch' ? 'Pitch' : 'Technical'} · {number}</p>
-          <h2 id={`${section.id}-title`} className="mt-0.5 text-2xl font-bold leading-8 tracking-tight text-slate-900">{section.title}</h2>
-        </div>
+    <section id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-24 py-8 print:break-inside-avoid-page">
+      <header className="flex items-baseline gap-3">
+        <span aria-hidden="true" className="shrink-0 text-sm font-semibold tabular-nums text-slate-400">{number}</span>
+        <h2 id={`${section.id}-title`} className="min-w-0 flex-1 text-[22px] font-bold leading-7 tracking-tight text-slate-900 sm:text-2xl sm:leading-8">{section.title}</h2>
         <button type="button" onClick={copy} aria-label={`Copy a link to “${section.title}”`} title="Copy link to this section" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-brand-700 print:hidden">
           {copied ? <Check size={16} className="text-brand-700" /> : <Link2 size={16} />}
         </button>
       </header>
-      <div className="mt-4"><Markdown text={section.body} {...context} /></div>
+      <div className="mt-6"><Markdown text={section.body} {...context} /></div>
     </section>
+  )
+}
+
+function ChapterBanner({ group, index }) {
+  return (
+    <header className="border-b border-slate-200 pb-4">
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Part {index + 1}</p>
+      <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{group.label}</h2>
+      <p className="mt-1 text-sm text-slate-500">{group.blurb}</p>
+    </header>
+  )
+}
+
+/** A thin bar under the header that fills as the reader scrolls down the page. */
+function ReadingProgress() {
+  const [done, setDone] = useState(0)
+  useEffect(() => {
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const page = document.documentElement
+      const room = page.scrollHeight - page.clientHeight
+      setDone(room > 0 ? Math.min(1, page.scrollTop / room) : 0)
+    }
+    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(measure) }
+    measure()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [])
+  return (
+    <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5">
+      <div className="h-full origin-left bg-white/70" style={{ transform: `scaleX(${done})` }} />
+    </div>
   )
 }
 
@@ -187,20 +249,32 @@ function Hero({ live }) {
     live.version && `API v${live.version}`,
   ].filter(Boolean)
   return (
-    <section className="overflow-hidden rounded-3xl bg-brand-900 px-6 py-9 text-white sm:px-10 sm:py-12 print:rounded-none print:bg-white print:px-0 print:text-slate-900">
-      <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-200 print:text-slate-500">Climate resilience and environmental sustainability</p>
-      <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">TerraLink</h1>
-      <p className="mt-3 max-w-2xl text-lg leading-7 text-brand-100 print:text-slate-700">Smarter wetland monitoring and project management: from a satellite signal to a recorded field response, all in one place.</p>
-      <p className="mt-4 text-sm text-brand-200 print:text-slate-500">Team MagoByte · Islamic University of Technology (IUT), Bangladesh</p>
-      {chips.length > 0 && (
-        <ul className="mt-6 flex flex-wrap gap-2">
-          {chips.map((chip) => <li key={chip} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-50 ring-1 ring-inset ring-white/15 print:bg-slate-100 print:text-slate-700 print:ring-slate-200">{chip}</li>)}
-        </ul>
-      )}
-      <div className="mt-7 flex flex-wrap gap-2.5 print:hidden">
-        <a href="#pitch" className="inline-flex h-10 items-center rounded-lg bg-white px-5 text-sm font-semibold text-brand-900 hover:bg-brand-50">Pitch deck</a>
-        <a href="#technical" className="inline-flex h-10 items-center rounded-lg border border-white/30 px-5 text-sm font-semibold text-white hover:bg-white/10">Technical documentation</a>
-        <a href={DEMO} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-100 hover:text-white">Live demo<ExternalLink size={14} aria-hidden="true" /></a>
+    <section>
+      <div className="grid items-center gap-8 py-4 sm:py-6 md:grid-cols-[minmax(0,1fr)_14rem] xl:grid-cols-[minmax(0,1fr)_17rem] print:block print:px-0">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Climate resilience and environmental sustainability</p>
+          <h1 className="mt-2 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">TerraLink</h1>
+          <p className="mt-3 text-lg leading-7 text-slate-600">Smarter wetland monitoring and project management: from a satellite signal to a recorded field response, all in one place.</p>
+          <p className="mt-3 text-sm text-slate-500">Team MagoByte · Islamic University of Technology (IUT), Bangladesh</p>
+          {chips.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {chips.map((chip) => <li key={chip} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{chip}</li>)}
+            </ul>
+          )}
+          <div className="mt-6 flex flex-wrap gap-2.5 print:hidden">
+            <a href="#pitch" className="inline-flex h-10 items-center rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">Pitch deck</a>
+            <a href="#technical" className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Technical documentation</a>
+            <a href={DEMO} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:text-brand-900">Live demo<ExternalLink size={14} aria-hidden="true" /></a>
+          </div>
+        </div>
+        <figure className="hidden md:block print:hidden">
+          <img src={CHANGE_MAP} alt="Map of the area around Dhaka: orange marks the water lost between 1984 and 2021, cyan the little that was gained." width={758} height={900} className="h-auto w-full" />
+          <figcaption className="mt-3 space-y-1 text-xs text-slate-600">
+            <p className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-[#f97316]" />Water lost</span><span className="font-semibold tabular-nums text-slate-900">167 km²</span></p>
+            <p className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2.5 rounded-sm bg-[#06b6d4]" />Water gained</span><span className="font-semibold tabular-nums text-slate-900">3.8 km²</span></p>
+            <p className="pt-1 text-[11px] leading-4 text-slate-500">Around Dhaka, 1984 to 2021. JRC Global Surface Water.</p>
+          </figcaption>
+        </figure>
       </div>
     </section>
   )
@@ -244,9 +318,10 @@ function DocsView({ page, canEdit }) {
   const exportMarkdown = () => downloadText(exportFileName(), buildMarkdown({ sections: data.sections, team, live: data.live, link }))
 
   return (
-    <div className="min-h-svh bg-slate-50 text-slate-800">
+    <div className="min-h-svh bg-white text-slate-800">
       <header className="sticky top-0 z-[900] border-b border-brand-800 bg-brand-700 text-white print:hidden">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+        <ReadingProgress />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
           <Link to="/" aria-label="TerraLink home" className="flex shrink-0 items-center"><Logo inverse className="h-8" /></Link>
           <span className="hidden text-sm font-semibold text-white/80 md:inline">Pitch and documentation</span>
           <label className="relative order-last block w-full sm:order-none sm:ml-auto sm:w-72">
@@ -263,14 +338,10 @@ function DocsView({ page, canEdit }) {
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1280px] gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] print:block print:p-0">
-        <aside className="hidden lg:block print:hidden">
-          <div className="sticky top-24 max-h-[calc(100svh-7rem)] overflow-y-auto pr-1">
-            <Contents groups={groups} numbers={numbers} active={active} />
-          </div>
-        </aside>
+      <div className="grid lg:grid-cols-[17rem_minmax(0,1fr)] print:block">
+        <Sidebar groups={groups} numbers={numbers} active={active} />
 
-        <main className="min-w-0 space-y-6">
+        <main className="min-w-0 space-y-6 px-4 py-6 sm:px-6 lg:px-10 print:p-0">
           <div className="print:hidden lg:hidden">
             <button type="button" aria-expanded={menu} onClick={() => setMenu((value) => !value)} className="flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-card">
               <span className="inline-flex items-center gap-2"><ListTree size={16} aria-hidden="true" />Contents</span><ChevronDown size={16} aria-hidden="true" className={cn('transition', menu && 'rotate-180')} />
@@ -279,22 +350,22 @@ function DocsView({ page, canEdit }) {
           </div>
 
           {data.builtIn && (
-            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
-              <p>{page.reason === 'offline' ? 'The TerraLink server could not be reached, so this is the copy that ships with the app.' : 'This is the copy that ships with the app. Connect the TerraLink server and this page also lists the live endpoints, installed models and feature status.'}</p>
-              {page.reason === 'offline' && <button type="button" onClick={page.reload} className="h-8 rounded-lg bg-amber-900 px-3 text-xs font-semibold text-white hover:bg-amber-950">Try again</button>}
+            <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-amber-800 print:hidden">
+              <p>{page.reason === 'offline' ? 'The TerraLink server could not be reached, so this is the copy that ships with the app.' : 'This is the copy that ships with the app. Connect the TerraLink server and this page also shows the live numbers, installed models and feature status.'}</p>
+              {page.reason === 'offline' && <button type="button" onClick={page.reload} className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900">Try again</button>}
             </div>
           )}
 
           <Hero live={data.live} />
 
           {searching && (
-            <section aria-live="polite" className="rounded-2xl border border-brand-200 bg-brand-50/60 p-4 print:hidden">
-              <p className="text-sm font-semibold text-brand-900">{hits.length === 0 ? `Nothing matches “${query.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'section matches' : 'sections match'} “${query.trim()}”`}</p>
+            <section aria-live="polite" className="border-b border-slate-200 pb-4 print:hidden">
+              <p className="text-sm font-semibold text-slate-900">{hits.length === 0 ? `Nothing matches “${query.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'section matches' : 'sections match'} “${query.trim()}”`}</p>
               {hits.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
                   {hits.map(({ section, snippet }) => (
                     <li key={section.id} className="text-sm leading-5">
-                      <a href={`#${section.id}`} className="font-semibold text-brand-800 hover:underline">{section.title}</a>
+                      <a href={`#${section.id}`} className="font-semibold text-brand-700 hover:underline">{section.title}</a>
                       {snippet && <span className="text-slate-600"> · {snippet}</span>}
                     </li>
                   ))}
@@ -304,25 +375,32 @@ function DocsView({ page, canEdit }) {
           )}
 
           {groups.map((group) => (
-            <div key={group.id} id={group.id} className="scroll-mt-24 space-y-5">
-              <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-3 pt-4">
-                <div><h2 className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">{group.label}</h2><p className="mt-1 text-sm text-slate-500">{group.blurb}</p></div>
-                <span className="text-xs font-medium text-slate-400">{group.sections.length} {group.sections.length === 1 ? 'section' : 'sections'}</span>
-              </div>
+            <div key={group.id} id={group.id} className="scroll-mt-24 pt-6 [&>section+section]:border-t [&>section+section]:border-slate-200">
+              <ChapterBanner group={group} index={GROUPS.findIndex((g) => g.id === group.id)} />
               {group.sections.map((section) => <SectionCard key={section.id} section={section} number={numbers[section.id]} context={context} />)}
             </div>
           ))}
 
-          <footer className="space-y-1 border-t border-slate-200 pt-5 pb-10 text-xs leading-5 text-slate-500">
-            <p>Live numbers read {whenText(data.live.generated_at)}. Everything marked live on this page comes from the running system, not from text.</p>
-            <p>
-              <a href={REPO} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">Source code on GitHub</a>
-              {' · '}
-              {GROUPS.map((group) => <a key={group.id} href={`#${group.id}`} className="font-medium text-brand-700 hover:underline">{group.label}{group.id === 'pitch' ? ' · ' : ''}</a>)}
-            </p>
-          </footer>
         </main>
       </div>
+
+      <footer className="mt-10 border-t border-slate-200 bg-white text-slate-600 print:mt-6">
+        <div className="grid gap-8 px-4 py-8 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] print:hidden">
+          <div className="max-w-md">
+            <Logo className="h-8" />
+            <p className="mt-2 text-xs text-slate-500">Team MagoByte · Islamic University of Technology (IUT)</p>
+          </div>
+          <nav aria-label="More from TerraLink" className="grid grid-cols-2 gap-x-10 gap-y-2 text-sm font-medium">
+            {GROUPS.map((group) => <a key={group.id} href={`#${group.id}`} className="text-slate-600 hover:text-brand-700">{group.label}</a>)}
+            <a href={DEMO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-600 hover:text-brand-700">Live demo<ExternalLink size={13} aria-hidden="true" /></a>
+            <a href={REPO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-600 hover:text-brand-700"><GitBranch size={14} aria-hidden="true" />Source code</a>
+            <Link to="/" className="text-slate-600 hover:text-brand-700">Open the app</Link>
+          </nav>
+        </div>
+        <div className="border-t border-slate-100">
+          <p className="px-4 py-4 text-xs leading-5 text-slate-500 sm:px-6 print:px-0">Live numbers read {whenText(data.live.generated_at)}. Everything marked live on this page comes from the running system, not from text.</p>
+        </div>
+      </footer>
     </div>
   )
 }

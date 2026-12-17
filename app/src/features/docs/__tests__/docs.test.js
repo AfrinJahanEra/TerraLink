@@ -2,14 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
+import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
-  builtInDocs, closedNotice, describeState, fromDateTimeLocal, groupSections, initialsOf, photoUrl, searchSections,
+  builtInDocs, closedNotice, describeState, endpointList, fromDateTimeLocal, groupSections, initialsOf, photoUrl, searchSections,
   teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
-import { LIVE_KINDS, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
+import { LIVE_KINDS, parseBars, parseFigures, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
 
 const defaults = JSON.parse(readFileSync(new URL('../defaultDocs.json', import.meta.url), 'utf8'))
+const apiList = JSON.parse(readFileSync(new URL('../apiList.json', import.meta.url), 'utf8'))
 const text = (pieces) => pieces.map((piece) => piece.text ?? text(piece.children ?? [])).join('')
 
 // --- reading Markdown ----------------------------------------------------------------------------------------------------
@@ -63,15 +65,99 @@ test('the special blocks: live numbers and diagrams, and nothing else is treated
   assert.equal(blocks[2].rows[0].boxes.length, 2)
 })
 
+test('big numbers: one value and one label a line, and a line without both is skipped', () => {
+  assert.deepEqual(parseFigures('2/3 | less water in central Dhaka\n11,316 km² | lost | since 1984\nno pipe here\n | no value\n'), [
+    { value: '2/3', label: 'less water in central Dhaka' },
+    { value: '11,316 km²', label: 'lost | since 1984' },
+  ])
+  const [block] = parseMarkdown('```figures\n5 | lakes in the pilot\n```')
+  assert.deepEqual(block, { type: 'figures', items: [{ value: '5', label: 'lakes in the pilot' }] })
+})
+
+test('a bar chart takes its length from the first number in each value and keeps the value as written', () => {
+  const chart = parseBars('# Water lost (km²)\nSunamganj | 1,892 km²\nProduct and AI | ৳6.0M (40%)\nNo number | soon\nno pipe 12')
+  assert.equal(chart.caption, 'Water lost (km²)')
+  assert.deepEqual(chart.bars, [
+    { label: 'Sunamganj', text: '1,892 km²', value: 1892 },
+    { label: 'Product and AI', text: '৳6.0M (40%)', value: 6 },
+  ])
+  assert.equal(parseMarkdown('```bars\nA | 3\n```')[0].type, 'bars')
+  // A block with nothing usable in it is shown as the text it is, not as an empty chart.
+  assert.deepEqual(parseMarkdown('```bars\njust words\n```\n\n```figures\nnothing\n```').map((b) => b.type), ['code', 'code'])
+})
+
+const SAMPLE_FLOW = `columns Report | Review | Decide
+lane Resident
+  1 report[Report a problem (photo + pin)]
+  3 dropped([Not taken forward (reason recorded)])
+lane Manager
+  2 review[Review evidence]
+  3 confirm{Confirmed?}
+lane TerraLink (automatic)
+  2 sat[[Satellite comparison]]
+report --> review
+sat --> review
+review --> confirm
+confirm -.->|No| dropped`
+
+test('a flow is read as lanes, numbered steps, four kinds of box and arrows', () => {
+  const flow = parseFlow(SAMPLE_FLOW)
+  assert.deepEqual(flow.problems, [])
+  assert.deepEqual(flow.columns, ['Report', 'Review', 'Decide'])
+  assert.deepEqual(flow.lanes, ['Resident', 'Manager', 'TerraLink (automatic)'])
+  assert.deepEqual(flow.nodes.map((n) => [n.id, n.lane, n.col, n.kind]), [
+    ['report', 0, 1, 'step'], ['dropped', 0, 3, 'side'], ['review', 1, 2, 'step'], ['confirm', 1, 3, 'decision'], ['sat', 2, 2, 'auto'],
+  ])
+  assert.deepEqual([flow.nodes[0].label, flow.nodes[0].detail], ['Report a problem', 'photo + pin'])
+  assert.deepEqual(flow.edges[3], { from: 'confirm', to: 'dropped', dashed: true, label: 'No' })
+  assert.equal(parseMarkdown('```flow\n' + SAMPLE_FLOW + '\n```')[0].type, 'flow')
+})
+
+test('a flow says what it could not draw, and draws the rest', () => {
+  const flow = parseFlow('lane A\n  1 a[One]\n  1 b[Same cell]\n  2 a[Same id]\n  0 c[No step]\na --> ghost\na --> a\nwhat is this')
+  assert.equal(flow.nodes.length, 1)
+  assert.equal(flow.problems.length, 6)
+  assert.deepEqual(parseMarkdown('```flow\nnothing usable\n```').map((b) => b.type), ['code'])
+  for (const input of [null, '', 'lane', '1 x[', 'a --> b', '99 x[y]']) assert.doesNotThrow(() => layoutFlow(parseFlow(input)))
+})
+
+test('the arrows of a flow run between the boxes, never through one, in the sample and in every shipped flow', () => {
+  const shipped = defaults.sections.flatMap((s) => [...s.body.matchAll(/^```flow\n([\s\S]*?)^```/gm)].map((m) => m[1]))
+  assert.equal(shipped.length, 5)
+  for (const text of [SAMPLE_FLOW, ...shipped]) checkArrows(layoutFlow(parseFlow(text)))
+  const layout = layoutFlow(parseFlow(SAMPLE_FLOW))
+  const sat = layout.edges.find((e) => e.from === 'sat')
+  assert.equal(sat.points.length, 2) // straight up into the box above
+  assert.match(flowToText(parseFlow(SAMPLE_FLOW)), /- 3\. Decide: Manager: Confirmed\?, a decision/)
+  assert.match(flowToText(parseFlow(SAMPLE_FLOW)), /- Confirmed\? → Not taken forward \(No\)/)
+})
+
+function checkArrows(layout) {
+  const { boxW, boxH } = FLOW_SIZE
+  const inside = (p, n) => p.x > n.x - boxW / 2 + 0.5 && p.x < n.x + boxW / 2 - 0.5 && p.y > n.y - boxH / 2 + 0.5 && p.y < n.y + boxH / 2 - 0.5
+  for (const edge of layout.edges) {
+    assert.ok(edge.points.length >= 2)
+    for (let i = 1; i < edge.points.length; i += 1) {
+      const [p, q] = [edge.points[i - 1], edge.points[i]]
+      assert.ok(p.x === q.x || p.y === q.y, 'every piece of an arrow is straight across or straight up and down')
+      for (let t = 0; t <= 1; t += 0.05) {
+        const point = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }
+        for (const node of layout.nodes) assert.ok(!inside(point, node), `${edge.from} -> ${edge.to} crosses ${node.id}`)
+      }
+    }
+  }
+}
+
 test('odd input never throws', () => {
-  for (const input of [null, undefined, '', '```', '```diagram', '| a |\n|---|', '>', '-', '1.', '***', '[]()', '**', '*', '\r\n\r\n', 'x'.repeat(100000)]) {
+  for (const input of [null, undefined, '', '```', '```diagram', '```figures', '```bars\n#', '```bars\n | 1', '| a |\n|---|', '>', '-', '1.', '***', '[]()', '**', '*', '\r\n\r\n', 'x'.repeat(100000)]) {
     assert.doesNotThrow(() => parseMarkdown(input), String(input).slice(0, 20))
   }
   assert.deepEqual(parseMarkdown('```\nnever closed\nstill code'), [{ type: 'code', lang: '', text: 'never closed\nstill code' }])
 })
 
-test('plain text for search drops the marks and the code', () => {
+test('plain text for search drops the marks and the code, but keeps the words of the figures and the bar charts', () => {
   assert.equal(plainText('## Hi **there** [link](https://a.org)\n```diagram\nA -> B\n```\n| a | b |'), 'Hi there link a b')
+  assert.equal(plainText('```figures\n892 km² | lost in Sunamganj\n```\n```bars\n# Lost\nSylhet | 753 km²\n```'), '892 km² lost in Sunamganj Lost Sylhet 753 km²')
 })
 
 // --- diagrams ------------------------------------------------------------------------------------------------------------
@@ -94,6 +180,9 @@ test('the text that ships with the app reads cleanly: every block parses and eve
     const blocks = parseMarkdown(section.body)
     assert.ok(blocks.length, section.id)
     for (const block of blocks.filter((b) => b.type === 'diagram')) assert.ok(block.rows.some((row) => row.type === 'row'), `${section.id}: empty diagram`)
+    for (const block of blocks.filter((b) => b.type === 'flow')) assert.deepEqual(block.flow.problems, [], `${section.id}: a flow line was not understood`)
+    assert.ok(!blocks.some((b) => b.type === 'code' && b.lang === 'flow'), `${section.id}: a flow did not parse`)
+    assert.ok(!blocks.some((b) => b.type === 'code' && ['figures', 'bars'].includes(b.lang)), `${section.id}: a figures or bars block did not parse`)
     for (const block of blocks.filter((b) => b.type === 'table')) {
       for (const row of block.rows) assert.equal(row.length, block.header.length, `${section.id}: a table row has the wrong number of cells`)
     }
@@ -139,6 +228,7 @@ test('without a server the page uses the shipped text and the counts the app can
 
 test('the shipped team has names and roles, no invented contact details, and the server\'s team wins once there is one', () => {
   assert.ok(defaults.team.length >= 3 && defaults.team.every((p) => p.name && p.role && !p.email))
+  assert.deepEqual(defaults.team.map((p) => p.name), ['Md. Mahbub Ur Rahman', 'Naybur Rahman Sinha', 'Afrin Jahan Era', 'Redwan Ahmed Nirob'])
   const real = [{ id: 'abc', name: 'Real Person', role: 'Dev', email: 'r@x.org', photo_version: 5 }]
   assert.equal(teamToShow(real, defaults.team), real)
   assert.deepEqual(teamToShow([], defaults.team).map((p) => p.name), defaults.team.map((p) => p.name))
@@ -230,10 +320,29 @@ test('the export writes the live blocks and diagrams out as plain Markdown', () 
   assert.match(out, /```text\n\[A: x\] --> \[B\]\n```/)
 })
 
-test('without a server the export says the live numbers need it, rather than printing nothing', () => {
+test('the export writes big numbers and bar charts as tables', () => {
+  const out = expandBlocks('```figures\n2/3 | less water\n```\n\n```bars\n# Spend (24 months)\nProduct and AI | ৳6.0M (40%)\n```', null, [])
+  assert.ok(!out.includes('```'))
+  assert.match(out, /\| Figure \| What it is \|\n\|---\|---\|\n\| \*\*2\/3\*\* \| less water \|/)
+  assert.match(out, /\*\*Spend \(24 months\)\*\*\n\n\| {2}\| Value \|\n\|---\|---\|\n\| Product and AI \| ৳6\.0M \(40%\) \|/)
+})
+
+test('without a server the export says the live numbers need it, but still lists the endpoints saved from the code', () => {
   const out = expandBlocks('```live:api\n```\n\n```live:features\n```', { stats: {}, api: null, features: null }, [])
-  assert.equal(out.match(/These live numbers appear when the page is served/g).length, 2)
+  assert.equal(out.match(/These live numbers appear when the page is served/g).length, 1)
+  assert.match(out, new RegExp(`^${apiList.api_total} endpoints, ${apiList.api_public} of them public\\. Listed from the server's code\\.`))
+  assert.match(out, /- `GET \/api\/v1\/public\/docs` \(public\)/)
   assert.match(expandBlocks('```live:team\n```', null, []), /No team members have been added yet/)
+})
+
+test('the endpoint list saved from the server adds up, and the live list wins when the server answers', () => {
+  const endpoints = apiList.api.flatMap((group) => group.endpoints)
+  assert.equal(endpoints.length, apiList.api_total)
+  assert.equal(endpoints.filter((e) => e.access === 'public').length, apiList.api_public)
+  assert.ok(endpoints.every((e) => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(e.method) && e.path.startsWith('/') && ['public', 'signed in', 'admin'].includes(e.access)))
+  assert.deepEqual(apiList.api.map((group) => group.tag), apiList.api.map((group) => group.tag).toSorted())
+  assert.equal(endpointList(null).saved, true)
+  assert.deepEqual(endpointList(live), { groups: live.api, total: 2, open: 1, saved: false })
 })
 
 test('the whole page exports pitch first, then the technical documents', () => {
