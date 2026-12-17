@@ -269,7 +269,7 @@ function CameraRig({ variant }) {
 function SceneContent({ variant }) {
   const width = useThree((state) => state.size.width)
   const embedded = variant === 'feature'
-  const offset = embedded ? [0, -0.25, 0] : width >= 1024 ? [3.05, -0.45, 0] : [0, -0.3, 0]
+  const offset = embedded ? [width >= 560 ? 0.55 : 0, -0.25, 0] : width >= 1024 ? [3.05, -0.45, 0] : [0, -0.3, 0]
   return (
     <group position={offset} scale={embedded ? 0.82 : 1}>
       <SpinningEarth />
