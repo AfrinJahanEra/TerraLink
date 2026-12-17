@@ -75,7 +75,7 @@ export function AuthShell({ mode, onSubmit, alternateTo, api = false, notice = '
           <Link to="/" className="w-fit" aria-label="TerraLink home"><Logo inverse className="h-10" /></Link>
 
           <div className="max-w-lg">
-            <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">Protect Dhaka's ponds and lakes, together.</h2>
+            <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">Protect Bangladesh's ponds and lakes, together.</h2>
             <p className="mt-4 max-w-md text-[15px] leading-7 text-white/85">Residents report problems. Teams check them and get them fixed.</p>
           </div>
         </div>

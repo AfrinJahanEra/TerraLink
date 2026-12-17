@@ -26,7 +26,7 @@ PATH = "/mcp"
 VERSION = "1.0.0"  # the tools' contract; tests/snapshots/mcp_tools.json changes with it
 
 INSTRUCTIONS = """\
-TerraLink monitors lakes, ponds, canals and wetlands in Dhaka, Bangladesh. These tools read its data; none changes it.
+TerraLink monitors lakes, ponds, canals and wetlands across Bangladesh. These tools read its data; none changes it.
 Start with get_lake_info to see which water bodies exist; the other tools take a lake's id or name.
 Money is in Bangladeshi taka (BDT). Areas are hectares unless a field says m2. Dates are in Asia/Dhaka.
 A satellite change smaller than its uncertainty is not a real change: say so rather than report it as one.

@@ -9,7 +9,7 @@
 
 ## 1. Summary
 
-Today only the TerraLink team can act on a resident's report. Most problems at Dhaka's lakes, however, could be fixed by
+Today only the TerraLink team can act on a resident's report. Most problems at Bangladesh's lakes, however, could be fixed by
 anyone willing: a city corporation, an NGO, a university club, a company's CSR team, or a single volunteer
 (স্বেচ্ছাসেবী). This design opens the response to all of them.
 

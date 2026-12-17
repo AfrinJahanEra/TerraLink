@@ -97,7 +97,7 @@ A resident needs only a phone or browser. They never create an account.
 
 | # | When | Step | What they see / what happens |
 |---|---|---|---|
-| R1 | Any time | **Open Explore.** See the five monitored lakes on real satellite imagery, coloured *Stable*, *Needs attention* or *Not enough data*, with markers for public reports. | Read-only. Reporters show as "Reporter", never by name. Rejected reports are not shown. |
+| R1 | Any time | **Open Explore.** See the monitored water bodies on real satellite imagery, coloured *Stable*, *Needs attention* or *Not enough data*, with markers for public reports. | Read-only. Reporters show as "Reporter", never by name. Rejected reports are not shown. |
 | R2 | When they see waste | **Report a problem.** Pick the lake from the list, tap the map, or press *Use my location*. A pin outside every lake outline is still saved, as a location-only report. | |
 | R3 | Right after R2 | **Add 1–3 photos** (JPG, PNG or WebP, up to 10 MB each). | The **system checks each photo for waste** straight away and marks it *Waste NN%* or *No waste*. |
 | R4 | After the check | **Fill in the details:** category (filled in as *Waste dumping* when waste is found), the date seen (not in the future), a description of at least 10 characters, and optionally a name and a phone number or email. | The contact details are seen only by the team. |

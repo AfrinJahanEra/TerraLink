@@ -43,8 +43,8 @@ Core ideas:
 - **Every decision becomes accountable work.** Confirmed findings become field tasks with an assignee, priority, due date, estimated cost and activity history.
 - **Costs stay linked.** Each expense is tied to a task and a site, and rolls up into site budgets and programme totals. Over-budget situations are flagged straight away.
 - **Integrations sit where the work happens.** Calendar events and email are actions inside tasks, meetings, budgets and reports. There is no separate integrations or settings page.
-- **Residents can report what they see, without an account.** Anyone can send a photo report for a real Dhaka water body and follow every report's status under Explore. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
-- **Real outlines on real imagery.** Five Dhaka water bodies are drawn from their OpenStreetMap shorelines on satellite imagery.
+- **Residents can report what they see, without an account.** Anyone can send a photo report for a real water body and follow every report's status under Explore. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
+- **Real outlines on real imagery.** Water bodies are drawn from their OpenStreetMap shorelines on satellite imagery, and a manager can add any lake, pond or wetland in Bangladesh from the map.
 - **Measured change, not invented change.** Pick a water body and two dates. TerraLink finds real Sentinel-2 scenes, measures the water inside the outline on each date, and reports the difference with its uncertainty, or says plainly that the data does not support a measurement.
 - **Verified outcome.** A verified report becomes an assigned task with a deadline, costs that need approval, completion photos, and a manager's decision on whether the problem was resolved.
 - **AI-checked photo evidence.** Report photos are scanned for waste when they are added, and a vision model compares the problem photo with the after-photos before a manager closes a task (section 8).
@@ -549,7 +549,7 @@ python3 ../ml/fetch_models.py --from-hf <owner>/terralink-models --env-file .env
 
 Without the model files everything else still works, but photos cannot be checked, so residents cannot send a report.
 
-**2. Start the database and sign-in** (Supabase, run through `npx`, so there is nothing to install). Stay in `server`. The first start downloads several Docker images, applies the database migrations and loads the five lakes and the first admin account:
+**2. Start the database and sign-in** (Supabase, run through `npx`, so there is nothing to install). Stay in `server`. The first start downloads several Docker images, applies the database migrations and loads the sample lakes and the first admin account:
 
 ```bash
 npx supabase@3.6.0 start
