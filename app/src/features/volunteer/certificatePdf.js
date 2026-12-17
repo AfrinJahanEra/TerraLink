@@ -30,8 +30,8 @@ export async function buildCertificate(certificate, origin = window.location.ori
   doc.setDrawColor(...BRAND).setLineWidth(0.4).line(middle - 60, 103, middle + 60, 103)
 
   const reason = certificate.kind === 'milestone'
-    ? `for ${certificate.tasks_count} contributions to the care of Dhaka's lakes and ponds.`
-    : `for volunteering${certificate.site_name ? ` at ${certificate.site_name}` : ''} to protect Dhaka's lakes and ponds.`
+    ? `for ${certificate.tasks_count} contributions to the care of Bangladesh's lakes and ponds.`
+    : `for volunteering${certificate.site_name ? ` at ${certificate.site_name}` : ''} to protect Bangladesh's lakes and ponds.`
   doc.setTextColor(...INK).setFont('helvetica', 'normal').setFontSize(13).text(doc.splitTextToSize(reason, 190), middle, 116, { align: 'center' })
   doc.setTextColor(...MUTED).setFontSize(11).text(`Contribution number ${certificate.tasks_count} · issued on ${longDate(certificate.issued_at)}`, middle, 128, { align: 'center' })
 

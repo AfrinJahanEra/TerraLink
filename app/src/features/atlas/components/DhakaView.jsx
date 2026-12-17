@@ -145,7 +145,7 @@ export function DhakaView({ dhaka, lakes, reports }) {
           )}
 
           <section aria-label="Lakes" className={cn(card, 'p-4 sm:p-5')}>
-            <h3 className="text-sm font-semibold text-slate-900">Pilot lakes</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Lakes in Dhaka</h3>
             <p className="mt-0.5 text-[11px] text-slate-500">Measured every month from Sentinel-2. Pick one to follow it month by month.</p>
             {!lakes && <p className="mt-3 text-xs text-slate-500">The lake history is not built yet.</p>}
             <ul className="mt-3 space-y-2">

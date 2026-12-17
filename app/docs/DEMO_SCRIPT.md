@@ -1,6 +1,6 @@
 # TerraLink 5–7 Minute Demo Script
 
-The story: a resident reports a problem at a real Dhaka water body, a manager checks the evidence, and the team turns it into costed field work.
+The story: a resident reports a problem at a real water body, a manager checks the evidence, and the team turns it into costed field work.
 
 ## Before the demo
 - Use a laptop browser. Start signed out. You will sign in as the User first and as the Project Manager later (sign out between them).
@@ -10,7 +10,7 @@ The story: a resident reports a problem at a real Dhaka water body, a manager ch
 - Roles are chosen at sign-in and are not verified. Say so if asked.
 
 ## 1. Explore the water bodies — 40 seconds (signed out)
-Say: “Anyone can see the five water bodies we monitor, drawn from their mapped outlines on real satellite imagery.”
+Say: “Anyone can see the water bodies we monitor, drawn from their mapped outlines on real satellite imagery. A manager can add any lake, pond or wetland in Bangladesh from the map.”
 - Open `/explore`. Point at the outlines, the status colours, and the diamond report markers.
 - Search for “Dhanmondi”, select it, and read the panel: mapped area, boundary source, and “Water-area change: Not yet measured”.
 - Say plainly that the boundary comes from OpenStreetMap and is not surveyed.

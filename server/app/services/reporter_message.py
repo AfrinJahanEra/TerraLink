@@ -43,7 +43,7 @@ STAGE_TEXT = {
     "rejected": ("আমরা সমস্যাটি নিশ্চিত করতে পারিনি।", "We could not confirm the problem from this report."),
 }
 
-SYSTEM_PROMPT = """You write one short WhatsApp message from TerraLink, a lake and wetland monitoring service in Dhaka,
+SYSTEM_PROMPT = """You write one short WhatsApp message from TerraLink, a lake and wetland monitoring service in Bangladesh,
 to a resident who reported a problem at a lake. Write it in Bangla first, then the same message in English.
 Rules:
 - At most 45 words in each language. Warm, plain and respectful. No greeting by name.

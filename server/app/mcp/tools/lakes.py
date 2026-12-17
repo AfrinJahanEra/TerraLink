@@ -16,7 +16,7 @@ PERMISSION = "sites.view"
 TITLE = "Lake information"
 
 DESCRIPTION = (
-    "List the lakes, ponds, canals and wetlands TerraLink watches in Dhaka, or give the details of one. "
+    "List the lakes, ponds, canals and wetlands TerraLink watches in Bangladesh, or give the details of one. "
     "Each has its status, area in hectares, open residents' reports, planned budget and the manager's latest decision. "
     "Ask for one lake by id or name to also get its outline as GeoJSON."
 )
