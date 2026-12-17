@@ -1,19 +1,29 @@
-import { ArrowRight, Camera, ChevronDown, Earth, HeartHandshake, Mail, Phone, User, Waves } from 'lucide-react'
+import { ArrowRight, Camera, ChevronDown, Earth, HeartHandshake, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import bangladeshWetlandHero from '@/assets/bangladesh-wetland-hero.png'
+import lakeClean from '@/assets/landing/gulshan-lake-clean.jpg'
+import lakeWaste from '@/assets/landing/gulshan-lake-waste.jpg'
 import pondAfter from '@/assets/pond-a-after.png'
 import { Logo } from '@/shared/components/Logo'
+import { BeforeAfter } from '@/features/landing/components/BeforeAfter'
+import { Evidence } from '@/features/landing/components/Evidence'
+import { Eyebrow } from '@/features/landing/components/Eyebrow'
 import { FeatureShowcase } from '@/features/landing/components/FeatureShowcase'
+import { LandingFooter } from '@/features/landing/components/LandingFooter'
+import { ProtectBanner } from '@/features/landing/components/ProtectBanner'
 import { Reveal } from '@/features/landing/components/Reveal'
+import { Roles } from '@/features/landing/components/Roles'
 import { dashboardSites } from '@/data/pilotSites'
 
 const OrbitScene = lazy(() =>
   import('@/features/landing/components/OrbitScene').then((module) => ({ default: module.OrbitScene })),
 )
 
-const FOOTER_MODULES = ['Wetland map and community photo reports', 'Satellite comparison and sites register', 'Tasks, schedule and budget', 'Reports and TerraLink Copilot']
 const HERO_SATELLITE = dashboardSites.find((site) => site.id === 'hatirjheel')?.image ?? pondAfter
+// Gulshan Lake as photographed, and the same photo with waste added for illustration (assets/landing/CREDITS.md)
+const LAKE_PHOTO = 'https://commons.wikimedia.org/wiki/File:Gulshan_Lake_Dhaka.jpg'
+const WASTE_PHOTO = 'https://commons.wikimedia.org/wiki/File:Plastic_waste_floating_waste_and_dead_animal_floating_in_Buriganga_River.jpg'
 
 export function LandingPage() {
   const [scrollY, setScrollY] = useState(0)
@@ -118,12 +128,47 @@ export function LandingPage() {
         </div>
 
         <a
-          href="#satellite"
+          href="#approach"
           aria-label="Scroll down to see how it works"
           className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center text-xs text-white/60 transition hover:text-white"
         >
           How it works <ChevronDown size={18} />
         </a>
+      </section>
+
+      {/* Our approach: waste on the water before, a clean lake after, under one divider to drag */}
+      <section id="approach" aria-labelledby="approach-title" className="scroll-mt-4 border-b border-slate-200 bg-slate-50">
+        <div className="mx-auto grid w-full max-w-[1640px] items-center gap-12 px-10 py-20 sm:px-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:px-20 lg:py-24">
+          <Reveal>
+            <Eyebrow>Our approach</Eyebrow>
+            <h2 id="approach-title" className="mt-5 text-4xl font-bold leading-[1.05] tracking-[-0.03em] text-brand-700 sm:text-5xl">
+              See the change.<br />Protect the water.
+            </h2>
+            <p className="mt-6 max-w-md text-[15px] leading-7 text-slate-600">
+              Residents report waste with a photo. The team checks it, assigns the clean-up and checks the after-photos, so every fix is proven.
+            </p>
+            <a
+              href="#satellite"
+              className="mt-9 inline-flex h-12 items-center gap-2 rounded-lg bg-brand-700 px-7 text-[15px] font-semibold text-white shadow-sm transition hover:bg-brand-800"
+            >
+              Discover how it works <ArrowRight size={17} />
+            </a>
+          </Reveal>
+          <Reveal delay={120}>
+            <BeforeAfter
+              before={{ src: lakeWaste, label: 'Before', alt: 'Gulshan Lake, Dhaka, with plastic bags, trays and other waste floating on the water (edited photo)' }}
+              after={{ src: lakeClean, label: 'After', alt: 'Gulshan Lake, Dhaka, with clear water reflecting the trees and buildings' }}
+              caption="Illustration · waste added to the photo"
+            />
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              Gulshan Lake, Dhaka. Photo by{' '}
+              <a href={LAKE_PHOTO} target="_blank" rel="noreferrer" className="underline decoration-slate-300 underline-offset-2 hover:text-brand-700">Jubair Bin Iqbal</a>; the waste in
+              &ldquo;Before&rdquo; is cut from a Buriganga River photo by{' '}
+              <a href={WASTE_PHOTO} target="_blank" rel="noreferrer" className="underline decoration-slate-300 underline-offset-2 hover:text-brand-700">A S M Jobaer</a>.
+              Both CC BY-SA 4.0, Wikimedia Commons.
+            </p>
+          </Reveal>
+        </div>
       </section>
 
       {/* Satellite monitoring story: the only white section between hero and workspace */}
@@ -199,39 +244,12 @@ export function LandingPage() {
       {/* Features, shown one by one */}
       <FeatureShowcase />
 
-      {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white text-slate-800">
-        <div className="mx-auto grid w-full max-w-[1640px] gap-10 px-10 py-14 sm:px-16 md:grid-cols-[1.2fr_1fr_1fr] lg:px-20">
-          <div>
-            <Logo />
-            <p className="mt-4 max-w-xs text-sm leading-6 text-slate-500">
-              A wetland monitoring and response workspace for NGO project teams and communities in Bangladesh.
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
-            <ul className="mt-4 space-y-2 text-sm text-slate-600">
-              {FOOTER_MODULES.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Developer</p>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
-              <li className="flex items-center gap-2.5"><User size={15} className="shrink-0 text-slate-400" /> Afrin Jahan Era</li>
-              <li className="flex items-center gap-2.5"><Mail size={15} className="shrink-0 text-slate-400" /> afrinera@iut-dhaka.edu</li>
-              <li className="flex items-center gap-2.5"><Phone size={15} className="shrink-0 text-slate-400" /> 01308453214</li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-slate-200">
-          <div className="mx-auto flex w-full max-w-[1640px] flex-col gap-1 px-10 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-16 lg:px-20">
-            <span>TerraLink · Interactive prototype with sample data</span>
-            <span>Islamic University of Technology, Dhaka</span>
-          </div>
-        </div>
-      </footer>
+      {/* Who it is for, how evidence is treated, and where to start */}
+      <Roles />
+      <Evidence />
+      <ProtectBanner />
+
+      <LandingFooter />
     </main>
   )
 }
