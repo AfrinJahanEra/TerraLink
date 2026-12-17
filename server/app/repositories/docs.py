@@ -66,6 +66,25 @@ class DocsRepository:
             [row[4] for row in rows],
         )
 
+    async def section_texts(self) -> list:
+        return await self.db.fetch("select id, title, body, draft_body from docs_sections")
+
+    async def refresh_defaults(self, rows: list[tuple[str, str, str, str, str]]) -> None:
+        """Moves sections that still hold an older default text to the current one: (id, title, body, old title, old body).
+        A section whose text changed or that gained a draft since it was read is left alone, so an admin's edit is never lost.
+        Who changed it last stays as it was."""
+        await self.db.execute(
+            """update docs_sections d set title = n.title, body = n.body, updated_at = now()
+               from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
+                    as n(id, title, body, old_title, old_body)
+               where d.id = n.id and d.title = n.old_title and d.body = n.old_body and d.draft_body is null""",
+            [row[0] for row in rows],
+            [row[1] for row in rows],
+            [row[2] for row in rows],
+            [row[3] for row in rows],
+            [row[4] for row in rows],
+        )
+
     async def sections(self, *, published_only: bool) -> list:
         # The public sees a section only when it is switched on and has been published at least once.
         where = "where visible and published_at is not null" if published_only else ""

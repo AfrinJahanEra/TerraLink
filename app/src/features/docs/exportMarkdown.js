@@ -1,9 +1,12 @@
 /**
  * The whole page as one Markdown file, for download. The live blocks are written out with the numbers as they were when the
- * page was opened, and the diagrams become plain text, so the file reads on its own with no TerraLink around it.
+ * page was opened, the diagrams and flows become plain text and the figures and bar charts become tables, so the file reads on its own
+ * with no TerraLink around it.
  */
 import { diagramToText, parseDiagram } from './parseDiagram.js'
-import { GROUPS, STAT_LABELS, whenText } from './docsModel.js'
+import { flowToText, parseFlow } from './parseFlow.js'
+import { parseBars, parseFigures } from './parseMarkdown.js'
+import { GROUPS, STAT_LABELS, endpointList, whenText } from './docsModel.js'
 
 const NOT_HERE = '_These live numbers appear when the page is served with the TerraLink server._'
 const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
@@ -27,9 +30,9 @@ function liveText(kind, live, team) {
     return live.models.length ? table(['Model', 'File', 'Folder', 'Size (MB)'], live.models.map((m) => [m.name, m.file, m.folder, m.size_mb])) : '_No ONNX models are installed on this server._'
   }
   if (kind === 'api') {
-    if (!live?.api) return NOT_HERE
-    const lines = [`${live.api_total} endpoints, ${live.api_public} of them public.`]
-    for (const group of live.api) {
+    const list = endpointList(live)
+    const lines = [`${list.total} endpoints, ${list.open} of them public.${list.saved ? " Listed from the server's code." : ''}`]
+    for (const group of list.groups) {
       lines.push('', `**${group.tag}**`, '')
       for (const e of group.endpoints) lines.push(`- \`${e.method} ${e.path}\` (${e.access})${e.summary ? `: ${e.summary}` : ''}`)
     }
@@ -43,6 +46,13 @@ export function expandBlocks(body, live, team) {
   return String(body ?? '')
     .replace(/```live:(\w+)[ \t]*\n```/g, (_, kind) => liveText(kind, live, team))
     .replace(/```diagram[ \t]*\n([\s\S]*?)```/g, (_, text) => `\`\`\`text\n${diagramToText(parseDiagram(text))}\n\`\`\``)
+    .replace(/```flow[ \t]*\n([\s\S]*?)```/g, (_, text) => flowToText(parseFlow(text)))
+    .replace(/```figures[ \t]*\n([\s\S]*?)```/g, (_, text) => table(['Figure', 'What it is'], parseFigures(text).map((f) => [`**${f.value}**`, f.label])))
+    .replace(/```bars[ \t]*\n([\s\S]*?)```/g, (_, text) => {
+      const { caption, bars } = parseBars(text)
+      const rows = table(['', 'Value'], bars.map((bar) => [bar.label, bar.text]))
+      return caption ? `**${caption}**\n\n${rows}` : rows
+    })
     .trim()
 }
 

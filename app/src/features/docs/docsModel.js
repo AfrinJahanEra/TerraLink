@@ -3,6 +3,7 @@
  * from the server means, the copy the page shows when there is no server, search, and the dates in the schedule form.
  * Plain functions with no React and no imports of the app's aliases, so the Node tests run them.
  */
+import API_LIST from './apiList.json' with { type: 'json' }
 import { plainText } from './parseMarkdown.js'
 
 export const GROUPS = [
@@ -74,6 +75,15 @@ function teamFrom(people = []) {
 }
 
 /** The team the server holds, or, until someone adds people in the editor, the names that ship with the app. */
+/**
+ * The API's endpoints: from the running server when it answered, otherwise the list saved from the server's own code
+ * (apiList.json, written by server/scripts/export_api_list.py), so the page always shows the real endpoints.
+ */
+export function endpointList(live) {
+  const from = live?.api ? live : API_LIST
+  return { groups: from.api, total: from.api_total, open: from.api_public, saved: !live?.api }
+}
+
 export function teamToShow(team, fallback) {
   return team?.length ? team : teamFrom(fallback)
 }

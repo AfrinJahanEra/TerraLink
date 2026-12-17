@@ -3,10 +3,13 @@
  * that data as React elements, so the text is never put into the page as HTML: there is nothing to inject.
  *
  * What it understands: headings, paragraphs, bullet and numbered lists, tables, quotes, rules, code blocks, **bold**,
- * *italic*, `code` and [links](https://...). Two special code blocks: ```diagram (boxes and arrows) and ```live:stats,
+ * *italic*, `code` and [links](https://...). Special code blocks: ```flow (a process in lanes and steps, see parseFlow.js),
+ * ```diagram (boxes and arrows), ```figures (big numbers,
+ * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top) and ```live:stats,
  * ```live:features, ```live:models, ```live:api, ```live:team (numbers read from the running system).
  */
 import { parseDiagram } from './parseDiagram.js'
+import { parseFlow } from './parseFlow.js'
 
 export const LIVE_KINDS = ['stats', 'features', 'models', 'api', 'team']
 
@@ -69,6 +72,36 @@ function splitRow(line) {
   return cells
 }
 
+/** A ```figures block: one `value | label` a line, e.g. `11,316 km² | of water lost since 1984`. */
+export function parseFigures(text) {
+  return String(text ?? '').split('\n').map((line) => line.split('|')).filter((parts) => parts.length >= 2)
+    .map(([value, ...label]) => ({ value: value.trim(), label: label.join('|').trim() }))
+    .filter((figure) => figure.value && figure.label)
+}
+
+const NUMBER = /\d[\d,]*(?:\.\d+)?/
+
+/**
+ * A ```bars block: `label | value` a line, where the value is text with a number in it (`892 km²`, `৳6.0M (40%)`). The bar's
+ * length comes from that first number; a line starting with # is the chart's caption.
+ */
+export function parseBars(text) {
+  let caption = ''
+  const bars = []
+  for (const line of String(text ?? '').split('\n')) {
+    const row = line.trim()
+    if (!row) continue
+    if (row.startsWith('#')) { caption = row.replace(/^#+\s*/, ''); continue }
+    const split = row.indexOf('|')
+    if (split < 0) continue
+    const label = row.slice(0, split).trim()
+    const value = row.slice(split + 1).trim()
+    const number = NUMBER.exec(value)
+    if (label && number) bars.push({ label, text: value, value: Number(number[0].replace(/,/g, '')) })
+  }
+  return { caption, bars }
+}
+
 const startsBlock = (line) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || BULLET.test(line) || NUMBERED.test(line) || QUOTE.test(line)
 
 /** Reads Markdown into a list of blocks. Never throws: odd input becomes paragraphs. */
@@ -87,7 +120,13 @@ export function parseMarkdown(source) {
       while (i < lines.length && !/^```\s*$/.test(lines[i])) body.push(lines[i++])
       i += 1 // the closing fence (or the end of the text, for an unclosed block)
       const lang = fence[1].toLowerCase()
-      if (lang === 'diagram') blocks.push({ type: 'diagram', rows: parseDiagram(body.join('\n')) })
+      const figures = lang === 'figures' ? parseFigures(body.join('\n')) : []
+      const chart = lang === 'bars' ? parseBars(body.join('\n')) : null
+      const flow = lang === 'flow' ? parseFlow(body.join('\n')) : null
+      if (flow?.nodes.length) blocks.push({ type: 'flow', flow })
+      else if (lang === 'diagram') blocks.push({ type: 'diagram', rows: parseDiagram(body.join('\n')) })
+      else if (figures.length) blocks.push({ type: 'figures', items: figures })
+      else if (chart?.bars.length) blocks.push({ type: 'bars', ...chart })
       else if (lang.startsWith('live:') && LIVE_KINDS.includes(lang.slice(5))) blocks.push({ type: 'live', kind: lang.slice(5) })
       else blocks.push({ type: 'code', lang, text: body.join('\n') })
       continue
@@ -143,6 +182,7 @@ export function parseMarkdown(source) {
 /** The words of a piece of Markdown with the marks removed, for search and for the first line of a result. */
 export function plainText(source) {
   return String(source ?? '')
+    .replace(/```(?:figures|bars)[ \t]*\n([\s\S]*?)```/g, ' $1 ') // the numbers in these are worth finding
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[`*#>|]/g, ' ')

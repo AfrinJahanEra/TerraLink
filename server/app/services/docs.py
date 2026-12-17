@@ -4,6 +4,7 @@ The page has two halves. The written half (sections and team) is edited by the a
 system whenever the page is opened (counts, the models on disk, the endpoints the API really serves), so it cannot drift from
 what the product is."""
 
+import hashlib
 import io
 import json
 import re
@@ -78,6 +79,29 @@ def load_defaults() -> dict:
     return json.loads(DEFAULTS_FILE.read_text(encoding="utf-8"))
 
 
+def text_fingerprint(title: str, body: str) -> str:
+    """A short fingerprint of a section's title and text. docs_defaults.json lists, under `replaces`, the fingerprints of
+    the earlier default texts of each section, so a stored copy of one of them can be recognised."""
+    return hashlib.sha256(f"{title}\n{body}".encode()).hexdigest()[:16]
+
+
+def outdated_defaults(rows, content: dict) -> list[tuple[str, str, str, str, str]]:
+    """The stored sections that still hold an earlier default text word for word, with no draft: nobody has edited them, so
+    they move to the current default. Returns (id, new title, new body, old title, old body). An edited section never
+    matches a fingerprint, so it is never touched."""
+    current = {item["id"]: item for item in content["sections"]}
+    out = []
+    for row in rows:
+        item = current.get(row["id"])
+        if item is None or row["draft_body"] is not None:
+            continue
+        if (row["title"], row["body"]) == (item["title"], item["body"]):
+            continue
+        if text_fingerprint(row["title"], row["body"]) in item.get("replaces", ()):
+            out.append((row["id"], item["title"], item["body"], row["title"], row["body"]))
+    return out
+
+
 def team_photo(raw: bytes) -> bytes:
     """The stored copy of a team photo: checked, turned upright, cut to a 320 px square around the upper middle (where
     faces are), and re-encoded as a JPEG without metadata."""
@@ -92,6 +116,13 @@ def _endpoint_access(path: str) -> str:
     if path.startswith("/api/v1/public") or path in ("/health", "/ready"):
         return "public"
     return "admin" if "/admin/" in path else "signed in"
+
+
+def _first_paragraph(text: str, limit: int = 160) -> str:
+    """An endpoint's description up to its first blank line, as one line: a sentence that wraps in the code stays whole.
+    Past `limit` characters it is cut at a word and ends in an ellipsis."""
+    words = " ".join(text.split("\n\n")[0].split())
+    return words if len(words) <= limit else words[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 def api_groups(app: FastAPI) -> tuple[list[EndpointGroup], int, int]:
@@ -112,7 +143,7 @@ def api_groups(app: FastAPI) -> tuple[list[EndpointGroup], int, int]:
             access = _endpoint_access(path)
             tag = (operation.get("tags") or ["other"])[0]
             groups.setdefault(tag, []).append(
-                {"method": method.upper(), "path": path, "summary": text.split("\n")[0][:160], "access": access}
+                {"method": method.upper(), "path": path, "summary": _first_paragraph(text), "access": access}
             )
             total += 1
             public += access == "public"
@@ -154,8 +185,10 @@ class DocsService:
     # --- reading -----------------------------------------------------------------------------------------------------
 
     async def _ensure_defaults(self) -> None:
-        """The first time the page is opened (or after the sections were all deleted) it starts from the written defaults."""
+        """The first time the page is opened (or after the sections were all deleted) it starts from the written defaults.
+        After that, once per server start, sections still holding an older default text move to the current one."""
         if await self.repo.section_count():
+            await self._refresh_defaults()
             return
         content = load_defaults()
         counters: dict[str, int] = {}
@@ -165,6 +198,18 @@ class DocsService:
             counters[item["group"]] = position + 1
             rows.append((item["id"], item["title"], item["group"], position, item["body"]))
         await self.repo.insert_defaults(rows)
+
+    async def _refresh_defaults(self) -> None:
+        """A new release can improve the default text. A section nobody edited (its text is still exactly an earlier default)
+        gets the new text; anything an admin changed stays as they left it. Checked once per server start."""
+        state = getattr(self.app, "state", None)
+        if state is not None and getattr(state, "docs_defaults_checked", False):
+            return
+        updates = outdated_defaults(await self.repo.section_texts(), load_defaults())
+        if updates:
+            await self.repo.refresh_defaults(updates)
+        if state is not None:
+            state.docs_defaults_checked = True
 
     def _settings_out(self, row) -> DocsSettingsOut:
         state = access_state(row["enabled"], row["visible_from"], row["visible_until"], self.now())
