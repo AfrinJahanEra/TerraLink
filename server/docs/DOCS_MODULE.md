@@ -79,12 +79,38 @@ Version 2 of the defaults follows the pitch deck (`docs/Terralink_Pitch_v18.pptx
 
 **Special blocks**, besides the older ```` ```diagram ```` (rows of boxes) and the ```` ```live:… ```` blocks:
 
-- ```` ```flow ````: a process drawn like the pitch deck's "How it works" slide, in a Mermaid-like text: `columns A | B | C` for the numbered steps, `lane Name` for each row (who does it), `2 id[Title (detail)]` for a box at step 2 (`[..]` a main step, `{..}` a decision, `[[..]]` done by TerraLink, `([..])` a side path), and `a --> b`, `a -.-> b` (dashed) or `a -->|Yes| b` for the arrows. Arrows run in the gaps between lanes, never through a box, and a legend appears when a diagram has decisions or side paths. The solution, go-to-market, architecture and data flow sections use it.
+- ```` ```flow ````: a process drawn like the pitch deck's "How it works" slide, in a Mermaid-like text: `columns A | B | C` for the numbered steps, `lane Name` for each row (who does it), `2 id[Title (detail)]` for a box at step 2 (`[..]` a main step, `{..}` a decision, `[[..]]` done by TerraLink, `([..])` a side path), and `a --> b`, `a -.-> b` (dashed) or `a -->|Yes| b` for the arrows. Arrows run in the gaps between lanes, never through a box, and a legend appears when a diagram has decisions or side paths. The solution, go-to-market and data flow sections use it.
 - ```` ```figures ````: big numbers, one `value | what it is` a line.
 - ```` ```bars ````: a one-colour bar chart, one `label | value` a line; the bar's length comes from the first number in the value, and a first line starting with `#` is the chart's title.
 - A list where every item starts with **bold** text is drawn as cards (numbered for `1.` lists), and a quote that starts with `**Label:**` as a highlighted box.
+- ```` ```gallery ````: screenshots, one `image | caption` a line (a path on this site or an https address). A grid of thumbnails, each opening full size; arrow keys move through them. Product demo uses it with the eight Figma screens in `app/public/docs/screens/` (thumbnails in `thumbs/`).
+- ```` ```architecture ````: the system as a clickable map (`app/src/features/docs/parseArchitecture.js`). `layer Name` starts a column; a part is `id | name | what it does`, then optionally a section link, `status=<check>` (one of the service checks below) and `endpoints=all`; `link a -> b | what passes` connects two parts. Choosing a part lights up what it talks to and opens a panel. Architecture uses it.
+- ```` ```pipeline:waste ```` and ```` ```pipeline:satellite ````: the two AI checks step by step on real output (AI layer uses both). The photo check shows what the real detector returned for three sample photos, saved by `server/scripts/export_docs_samples.py`; the satellite check draws the segmenter's saved monthly results for Hatirjheel and Gulshan–Baridhara from `app/public/atlas/lakes/`.
+- ```` ```changelog ````: every pull request merged into main, newest first, from the saved snapshot (Changelog uses it).
+- ```` ```live:status ````: the services the page relies on (this site, the atlas files, Earth Search, Esri imagery and, with `VITE_API_URL`, the API's `/ready`), checked from the reader's browser when the page opens, with the time each took. The header shows one line for all of them. Performance uses it.
+- ```` ```live:activity ````: weekly column charts (reports sent, tasks created and completed, costs recorded) over 12 weeks. Traction uses it.
 
-The Markdown export writes figures and bar charts as tables.
+The Markdown export writes figures and bar charts as tables, the map and the changelog as lists, and says what the status block checks.
+
+## Without a server: the Vercel build
+
+The demo on Vercel has no TerraLink server, so the page shows facts saved from the repository, each labelled with where it came from and when:
+
+| On the page | Where it comes from without a server |
+|---|---|
+| Counts, weekly charts | The demo workspace in the reader's browser (the sample records plus anything added) |
+| Feature status ("Works in this demo", "Saved results", "Needs the server"), models, changelog | `app/src/features/docs/docsSnapshot.json`, written by `npm run docs:data` in `app/` from `ml/models.json`, a list in the script, and git's history |
+| Endpoints and request examples | `apiList.json`, written by `python -m scripts.export_api_list` in `server/` (it now also saves each request's query and body fields under `requests`) |
+| Photo-check walk-through | `pipelineSamples.json` and `app/public/docs/pipeline/`, written by `python -m scripts.export_docs_samples` in `server/` (needs the model weights) |
+| Service status | Checked live from the browser; the API row says "Not connected" |
+
+Run the scripts again after a change they describe: new endpoints, a merged pull request, new model results. With a server, the counts, features, models and endpoints are read live as before.
+
+## Other parts of the page
+
+- **Two ways in.** The hero offers the pitch deck (for investors, partners and judges) and the technical documentation (for engineers), each with its number of sections and reading time (200 words a minute; diagrams and live blocks are not counted). Every section shows its reading time and ends with a link to the next one.
+- **Present.** The Present button shows the pitch sections as full-screen slides with a title and a closing slide. Arrow keys, Page Up and Down, Space, Home and End move; F is full screen; Esc stops. The slide is in the address (`/docs?present=market`).
+- **Request examples.** Each endpoint in API documentation opens to show who may call it, its fields, and an example in curl, JavaScript and Python. With a server, a public GET with nothing to fill in can be sent from the page.
 
 The market figures (TAM, SAM, SOM), the prices, the forecast and the ask in those defaults come from the team's own pitch deck and are the team's estimates. Read them before you show the page to a judge or investor, and edit them in `/docs/edit` if anything has moved.
 
@@ -101,4 +127,5 @@ The market figures (TAM, SAM, SOM), the prices, the forecast and the ask in thos
 
 - `server/tests/test_docs.py`: the access rule, slugs, defaults (including the figures and bars blocks), which shipped text is replaced, photo cropping, model file discovery. No database.
 - `server/tests/db/test_docs_api.py`: the whole flow against a real Postgres (switch, schedule, drafts, order, team photos, permissions, validation, and new shipped text reaching untouched sections only).
-- `app/src/features/docs/__tests__/docs.test.js`: the Markdown, diagram, flow (including that no arrow crosses a box), figures and bars parsers, search, date handling and export.
+- `app/src/features/docs/__tests__/docs.test.js`: the Markdown, diagram, flow (including that no arrow crosses a box), figures, bars, gallery and architecture parsers, search, date handling, export, the saved snapshot, reading time, service checks, weekly counts, request examples, the photo samples and the changelog.
+- `server/tests/test_docs.py` also checks that `apiList.json` holds the current request shapes.
