@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarClock, Check, ChevronDown, Clock, Code2, Download, ExternalLink, FileText, GitBranch, Link2, ListTree, LoaderCircle, Lock, Pencil, Presentation, Printer, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Logo } from '@/shared/components/Logo'
 import { API_URL } from '@/shared/services/api'
 import { cn } from '@/shared/utils/cn'
@@ -8,6 +8,7 @@ import { useApp } from '@/store/useApp'
 import { GROUPS, assetUrl, featureSummary, groupSections, nextSections, partsSummary, readingMinutes, searchSections, teamToShow, whenText } from './docsModel'
 import { buildMarkdown, exportFileName } from './exportMarkdown'
 import { Markdown } from './Markdown'
+import { PresentMode } from './PresentMode'
 import { useDocsPage } from './useDocsPage'
 
 const REPO = 'https://github.com/AfrinJahanEra/TerraLink'
@@ -260,13 +261,13 @@ const PART_ICON = { pitch: Presentation, technical: Code2 }
 const PART_FOR = { pitch: 'For investors, partners and judges', technical: 'For engineers and technical reviewers' }
 
 /** The two ways into the page: the pitch for someone deciding, the documentation for someone checking how it is built. */
-function WaysIn({ parts }) {
+function WaysIn({ parts, onPresent }) {
   return (
     <div className="mt-6 grid gap-3 sm:grid-cols-2 print:hidden">
       {parts.map((part) => {
         const Icon = PART_ICON[part.id] ?? FileText
         return (
-          <a key={part.id} href={`#${part.id}`} className="group flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
+          <div key={part.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card transition hover:border-brand-300">
             <span className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-700"><Icon size={18} aria-hidden="true" /></span>
               <span className="min-w-0">
@@ -274,12 +275,19 @@ function WaysIn({ parts }) {
                 <span className="block text-xs text-slate-500">{PART_FOR[part.id]}</span>
               </span>
             </span>
-            <span className="mt-3 text-[13px] leading-5 text-slate-600">{part.blurb}</span>
-            <span className="mt-4 flex items-center justify-between text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 text-slate-500"><Clock size={13} aria-hidden="true" />{part.count} sections · {part.minutes} min read</span>
-              <span className="inline-flex items-center gap-1 text-brand-700">Start reading<ArrowRight size={14} aria-hidden="true" className="transition group-hover:translate-x-0.5" /></span>
+            <span className="mt-3 flex-1 text-[13px] leading-5 text-slate-600">{part.blurb}</span>
+            <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><Clock size={13} aria-hidden="true" />{part.count} sections · {part.minutes} min read</span>
+            <span className="mt-3 flex flex-wrap items-center gap-2">
+              <a href={`#${part.id}`} className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[13px] font-semibold text-white hover:bg-brand-800">
+                Start reading<ArrowRight size={14} aria-hidden="true" className="transition group-hover:translate-x-0.5" />
+              </a>
+              {part.id === 'pitch' && (
+                <button type="button" onClick={onPresent} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
+                  <Presentation size={14} aria-hidden="true" />Present as slides
+                </button>
+              )}
             </span>
-          </a>
+          </div>
         )
       })}
     </div>
@@ -308,7 +316,7 @@ function ProductShot() {
   )
 }
 
-function Hero({ live, parts }) {
+function Hero({ live, parts, onPresent }) {
   const features = featureSummary(live)
   const chips = [
     live.stats?.sites != null && `${live.stats.sites} water bodies`,
@@ -329,7 +337,7 @@ function Hero({ live, parts }) {
               {chips.map((chip) => <li key={chip} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{chip}</li>)}
             </ul>
           )}
-          <WaysIn parts={parts} />
+          <WaysIn parts={parts} onPresent={onPresent} />
           <p className="mt-4 text-sm print:hidden">
             <a href={DEMO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:text-brand-900">Or try the live demo<ExternalLink size={14} aria-hidden="true" /></a>
           </p>
@@ -368,6 +376,19 @@ function DocsView({ page, canEdit }) {
   const active = useActiveSection(visible.map((section) => section.id))
   const searching = query.trim().length > 0
   const parts = useMemo(() => partsSummary(data.sections), [data.sections])
+  const pitch = useMemo(() => data.sections.filter((section) => section.group === 'pitch'), [data.sections])
+
+  // Presenting lives in the address (/docs?present=market), so a slide can be shared and a reload stays on it.
+  const [params, setParams] = useSearchParams()
+  const presenting = params.get('present')
+  const setSlide = useCallback((id) => setParams((current) => {
+    const next = new URLSearchParams(current)
+    if (id) next.set('present', id)
+    else next.delete('present')
+    return next
+  }, { replace: true }), [setParams])
+  const present = useCallback(() => setSlide('title'), [setSlide])
+  const stopPresenting = useCallback(() => setSlide(null), [setSlide])
   const following = useMemo(() => nextSections(groups.flatMap((group) => group.sections)), [groups])
   const context = { live: data.live, team, apiUrl: API_URL }
 
@@ -401,6 +422,9 @@ function DocsView({ page, canEdit }) {
             {query && <button type="button" aria-label="Clear the search" onClick={() => setQuery('')} className="absolute right-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-white/70 hover:text-white"><X size={14} /></button>}
           </label>
           <div className="ml-auto flex items-center gap-2 sm:ml-0">
+            <button type="button" onClick={present} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10 print:hidden">
+              <Presentation size={15} aria-hidden="true" /><span className="hidden sm:inline">Present</span>
+            </button>
             <ExportMenu onMarkdown={exportMarkdown} onPrint={() => window.print()} onCopy={() => copyText(link)} />
             {canEdit && <Link to="/docs/edit" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-brand-800 hover:bg-brand-50"><Pencil size={14} aria-hidden="true" />Edit</Link>}
             <Link to="/" className="hidden h-9 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold text-white/80 hover:bg-white/10 hover:text-white sm:inline-flex">Open the app</Link>
@@ -427,7 +451,7 @@ function DocsView({ page, canEdit }) {
             </div>
           )}
 
-          <Hero live={data.live} parts={parts} />
+          <Hero live={data.live} parts={parts} onPresent={present} />
 
           {searching && (
             <section aria-live="polite" className="border-b border-slate-200 pb-4 print:hidden">
@@ -454,6 +478,8 @@ function DocsView({ page, canEdit }) {
 
         </main>
       </div>
+
+      {presenting != null && pitch.length > 0 && <PresentMode sections={pitch} startId={presenting} context={context} onMove={setSlide} onClose={stopPresenting} />}
 
       <footer className="mt-10 border-t border-slate-200 bg-white text-slate-600 print:mt-6">
         <div className="grid gap-8 px-4 py-8 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] print:hidden">
