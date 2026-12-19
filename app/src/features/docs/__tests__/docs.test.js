@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
 import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
-  activityDates, assetUrl, builtInDocs, checkState, weeklyActivity, closedNotice, readyUrl, serviceChecks, statusSummary, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
+  activityDates, assetUrl, builtInDocs, changelogByDay, checkState, weeklyActivity, closedNotice, readyUrl, serviceChecks, statusSummary, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
   nextSections, partsSummary, photoUrl, readingMinutes, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
@@ -607,4 +607,20 @@ test('pipeline blocks are known kinds, and the export says what the detector fou
   assert.match(out, /segmenter's saved monthly results/)
   const ai = defaults.sections.find((s) => s.id === 'ai-layer').body
   assert.ok(ai.includes('```pipeline:waste') && ai.includes('```pipeline:satellite'))
+})
+
+// --- the changelog -------------------------------------------------------------------------------------------------------
+
+test('the changelog is every merged pull request, with a GitHub link, grouped by day, newest first', () => {
+  const entries = snapshot.changelog
+  assert.ok(entries.length >= 30)
+  assert.ok(entries.every((e) => Number.isInteger(e.number) && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.title && e.url === `https://github.com/AfrinJahanEra/TerraLink/pull/${e.number}`))
+  assert.equal(new Set(entries.map((e) => e.number)).size, entries.length)
+  assert.ok(entries.every((e) => !/^Merge pull request/.test(e.title) && !/\(#\d+\)$/.test(e.title)))
+  const days = changelogByDay([
+    { number: 1, date: '2026-10-18', title: 'a' }, { number: 3, date: '2026-12-07', title: 'c' }, { number: 2, date: '2026-12-07', title: 'b' },
+  ])
+  assert.deepEqual(days.map((d) => [d.date, d.entries.map((e) => e.number)]), [['2026-12-07', [3, 2]], ['2026-10-18', [1]]])
+  assert.equal(parseMarkdown('```changelog\n```')[0].type, 'changelog')
+  assert.match(expandBlocks('```changelog\n```', null, []), /\| \d{4}-\d{2}-\d{2} \| \[#\d+\]\(https:\/\/github\.com\/AfrinJahanEra\/TerraLink\/pull\/\d+\) /)
 })

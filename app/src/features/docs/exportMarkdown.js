@@ -8,7 +8,7 @@ import { diagramToText, parseDiagram } from './parseDiagram.js'
 import { flowToText, parseFlow } from './parseFlow.js'
 import { parseBars, parseFigures, parseGallery } from './parseMarkdown.js'
 import SAMPLES from './pipelineSamples.json' with { type: 'json' }
-import { GROUPS, STAT_LABELS, endpointList, featureStatus, serviceChecks, whenText } from './docsModel.js'
+import { GROUPS, STAT_LABELS, changelogByDay, endpointList, featureStatus, serviceChecks, whenText } from './docsModel.js'
 
 const NOT_HERE = '_These live numbers appear when the page is served with the TerraLink server._'
 const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
@@ -72,6 +72,7 @@ export function expandBlocks(body, live, team) {
   return String(body ?? '')
     .replace(/```live:(\w+)[ \t]*\n```/g, (_, kind) => liveText(kind, live, team))
     .replace(/```pipeline:(\w+)[ \t]*\n```/g, (_, kind) => pipelineText(kind))
+    .replace(/```changelog[ \t]*\n```/g, () => table(['Date', 'Pull request'], changelogByDay().flatMap((day) => day.entries.map((e) => [day.date, `[#${e.number}](${e.url}) ${e.title}`]))))
     .replace(/```diagram[ \t]*\n([\s\S]*?)```/g, (_, text) => `\`\`\`text\n${diagramToText(parseDiagram(text))}\n\`\`\``)
     .replace(/```flow[ \t]*\n([\s\S]*?)```/g, (_, text) => flowToText(parseFlow(text)))
     .replace(/```figures[ \t]*\n([\s\S]*?)```/g, (_, text) => table(['Figure', 'What it is'], parseFigures(text).map((f) => [`**${f.value}**`, f.label])))

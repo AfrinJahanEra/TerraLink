@@ -141,6 +141,21 @@ export function photoUrl(apiUrl, person) {
   return `${apiUrl.replace(/\/+$/, '')}/public/docs/team/${person.id}/photo?v=${person.photo_version}`
 }
 
+// --- the changelog -------------------------------------------------------------------------------------------------------
+
+/** The merged pull requests from the saved snapshot, newest first, grouped by the day they were merged. */
+export function changelogByDay(entries = SNAPSHOT.changelog ?? []) {
+  const days = []
+  for (const entry of [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number)) {
+    const day = days.at(-1)
+    if (day?.date === entry.date) day.entries.push(entry)
+    else days.push({ date: entry.date, entries: [entry] })
+  }
+  return days
+}
+
+export const savedChangelog = () => ({ entries: SNAPSHOT.changelog ?? [], savedAt: SNAPSHOT.generated_at })
+
 // --- activity over time ---------------------------------------------------------------------------------------------------
 
 export const ACTIVITY_SERIES = [

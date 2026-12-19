@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
 import { ArchitectureMap } from './ArchitectureMap'
+import { Changelog } from './Changelog'
 import { Diagram } from './Diagram'
 import { Flow } from './Flow'
 import { Gallery } from './Gallery'
@@ -188,6 +189,8 @@ function Block({ block, context }) {
       return <LiveBlock kind={block.kind} {...context} />
     case 'pipeline':
       return <Pipeline kind={block.kind} />
+    case 'changelog':
+      return <Changelog />
     default:
       return null
   }

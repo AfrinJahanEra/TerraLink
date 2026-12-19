@@ -9,6 +9,8 @@
  *   what the server runs, not what is installed somewhere.
  * - features: which parts of the product work in the demo build and which need the server. This is a judgement written
  *   below, next to the reason for each one; change it when a feature moves.
+ * - changelog: every pull request merged into main, read from git's history (origin/main, or HEAD without it): its
+ *   number, title, date and which parts of the repository it changed.
  *
  * Run it after changing ml/models.json or the list below. The page labels everything from this file as saved, with its date.
  */
@@ -54,6 +56,39 @@ function models() {
   })
 }
 
+const REPO = 'https://github.com/AfrinJahanEra/TerraLink'
+const AREAS = [['app/', 'App'], ['server/', 'Server'], ['ml/', 'Models'], ['docs/', 'Docs'], ['.github/', 'CI']]
+
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+
+/** "feat(server): implement …" and "app: the sign-in page …" read as plain sentences. */
+function cleanTitle(text) {
+  const plain = text.replace(/^[a-z]+(\([^)]*\))?!?:\s+/i, '').replace(/\s*\(#\d+\)\s*$/, '').trim()
+  return plain.charAt(0).toUpperCase() + plain.slice(1)
+}
+
+/** One entry a pull request merged into main: a merge commit ("Merge pull request #12 …", title in the body) or a squash ("Title (#12)"). */
+function changelog() {
+  let ref = 'origin/main'
+  try { git('rev-parse', '--verify', '--quiet', ref) } catch { ref = 'HEAD' }
+  const out = git('log', '--first-parent', '--date=short', '--format=%H%x1f%ad%x1f%s%x1f%b%x1e', ref)
+  const entries = []
+  for (const record of out.split('\x1e')) {
+    const [hash, date, subject, body = ''] = record.trim().split('\x1f')
+    if (!hash) continue
+    const merge = /^Merge pull request #(\d+) from \S+/.exec(subject)
+    const squash = /\(#(\d+)\)\s*$/.exec(subject)
+    if (!merge && !squash) continue
+    const number = Number((merge ?? squash)[1])
+    const title = cleanTitle(merge ? (body.split('\n')[0] || subject) : subject)
+    let files = []
+    try { files = git('diff', '--name-only', `${hash}^1`, hash).split('\n').filter(Boolean) } catch { /* the first commit has no parent */ }
+    const areas = AREAS.filter(([prefix]) => files.some((file) => file.startsWith(prefix))).map(([, name]) => name)
+    entries.push({ number, title, date, areas, files: files.length, url: `${REPO}/pull/${number}` })
+  }
+  return entries.sort((a, b) => b.number - a.number)
+}
+
 function commit() {
   try {
     return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
@@ -68,7 +103,8 @@ const snapshot = {
   commit: commit(),
   features: FEATURES,
   models: models(),
+  changelog: changelog(),
 }
 
 writeFileSync(TARGET, `${JSON.stringify(snapshot, null, 2)}\n`)
-console.log(`Wrote ${snapshot.features.length} features and ${snapshot.models.length} models to ${TARGET}`)
+console.log(`Wrote ${snapshot.features.length} features, ${snapshot.models.length} models and ${snapshot.changelog.length} pull requests to ${TARGET}`)

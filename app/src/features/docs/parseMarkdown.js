@@ -7,7 +7,8 @@
  * ```diagram (boxes and arrows), ```figures (big numbers,
  * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top), ```gallery
  * (screenshots, one `image | caption` a line), ```architecture (a map of the system, see parseArchitecture.js), ```pipeline:waste
- * and ```pipeline:satellite (the two AI checks, step by step, on saved real output) and ```live:stats,
+ * and ```pipeline:satellite (the two AI checks, step by step, on saved real output), ```changelog (every merged pull
+ * request, from the saved history) and ```live:stats,
  * ```live:features, ```live:models, ```live:api, ```live:team, ```live:activity (numbers read from the running system) and ```live:status
  * (the services the page relies on, checked from the reader's browser).
  */
@@ -151,6 +152,7 @@ export function parseMarkdown(source) {
       else if (chart?.bars.length) blocks.push({ type: 'bars', ...chart })
       else if (gallery.length) blocks.push({ type: 'gallery', items: gallery })
       else if (map?.layers.length) blocks.push({ type: 'architecture', map })
+      else if (lang === 'changelog') blocks.push({ type: 'changelog' })
       else if (lang.startsWith('live:') && LIVE_KINDS.includes(lang.slice(5))) blocks.push({ type: 'live', kind: lang.slice(5) })
       else if (lang.startsWith('pipeline:') && PIPELINE_KINDS.includes(lang.slice(9))) blocks.push({ type: 'pipeline', kind: lang.slice(9) })
       else blocks.push({ type: 'code', lang, text: body.join('\n') })
