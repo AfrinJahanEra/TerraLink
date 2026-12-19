@@ -44,8 +44,8 @@ def _fields(schema: dict, spec: dict) -> list[dict]:
 
 
 def request_shapes(app: FastAPI) -> dict:
-    """For each endpoint that takes input: its query parameters and its body (JSON or a form with files), with each field's
-    name, type and whether it is required. The /docs page writes its request examples from this."""
+    """For each endpoint that takes input: its query parameters and its body (JSON or a form with files), with the name
+    and type of each field and whether it is required. The /docs page writes its request examples from this."""
     spec = app.openapi()
     shapes: dict[str, dict] = {}
     for path, methods in sorted(spec.get("paths", {}).items()):
