@@ -33,6 +33,13 @@ function liveText(kind, live, team) {
     if (live.models.some((m) => m.size_mb == null)) return table(['Model', 'What it does', 'Measured', 'Licence'], live.models.map((m) => [`${m.name} (${m.folder}/${m.file})`, m.role, m.metrics, m.licence]))
     return table(['Model', 'File', 'Folder', 'Size (MB)'], live.models.map((m) => [m.name, m.file, m.folder, m.size_mb]))
   }
+  if (kind === 'activity') {
+    const activity = live?.activity
+    if (!activity?.series?.length) return NOT_HERE
+    const rows = activity.weeks.map((week, i) => [`Week of ${week}`, ...activity.series.map((series) => series.counts[i])])
+    const source = live.saved_at ? 'from the demo workspace in the browser that exported this file' : 'from the database'
+    return `_A week at a time, ${source}._\n\n${table(['Week', ...activity.series.map((series) => series.label)], rows)}`
+  }
   if (kind === 'status') {
     const rows = serviceChecks({ apiUrl: live?.saved_at ? null : 'server' }).map((check) => [check.name, check.detail])
     return `_Checked from the reader's browser each time the page opens; a file cannot hold the result. What is checked:_\n\n${table(['Service', 'What it is'], rows)}`

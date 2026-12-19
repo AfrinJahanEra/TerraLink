@@ -83,7 +83,7 @@ export function describeState(settings) {
  * that ships with the app, the counts the app can work out for itself, and the facts saved from the repository
  * (docsSnapshot.json, written by app/scripts/docs-data.mjs), marked with the date they were saved.
  */
-export function builtInDocs(defaults, counts = {}, now = new Date(), snapshot = SNAPSHOT) {
+export function builtInDocs(defaults, counts = {}, now = new Date(), snapshot = SNAPSHOT, activity = null) {
   return {
     builtIn: true,
     sections: defaults.sections.map(({ id, title, group, body }) => ({ id, title, group, body })),
@@ -94,6 +94,7 @@ export function builtInDocs(defaults, counts = {}, now = new Date(), snapshot = 
       commit: snapshot?.commit ?? null,
       version: API_LIST.version ?? null,
       stats: counts,
+      activity,
       features: snapshot?.features ?? null,
       models: snapshot?.models ?? null,
       api: null,
@@ -138,6 +139,56 @@ export function photoUrl(apiUrl, person) {
   if (person.photo) return person.photo
   if (!person.photo_version || !apiUrl) return null
   return `${apiUrl.replace(/\/+$/, '')}/public/docs/team/${person.id}/photo?v=${person.photo_version}`
+}
+
+// --- activity over time ---------------------------------------------------------------------------------------------------
+
+export const ACTIVITY_SERIES = [
+  { key: 'reports', label: 'Reports sent' },
+  { key: 'tasks_created', label: 'Tasks created' },
+  { key: 'tasks_completed', label: 'Tasks completed' },
+  { key: 'expenses', label: 'Costs recorded' },
+]
+const DAY = 86400000
+const WEEK = 7 * DAY
+
+/** Monday 00:00 UTC of the week a moment falls in. */
+function weekStart(ms) {
+  const date = new Date(ms)
+  const sinceMonday = (date.getUTCDay() + 6) % 7
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - sinceMonday * DAY
+}
+
+/**
+ * Counts per week (Monday to Sunday, UTC) for the `weeks` weeks that end with the week of `end`, or of the latest date
+ * given. `dates` maps each series key to a list of ISO moments; bad dates and dates outside the window are left out.
+ * Returns null when there is nothing to count.
+ */
+export function weeklyActivity(dates, { weeks = 12, end = null } = {}) {
+  const all = Object.values(dates ?? {}).flat().map((value) => Date.parse(value)).filter(Number.isFinite)
+  if (!all.length) return null
+  const last = end ? Date.parse(end) : Math.max(...all)
+  const first = weekStart(last) - (weeks - 1) * WEEK
+  const stop = weekStart(last) + WEEK
+  const series = ACTIVITY_SERIES.map(({ key, label }) => {
+    const counts = Array(weeks).fill(0)
+    for (const value of dates[key] ?? []) {
+      const ms = Date.parse(value)
+      if (Number.isFinite(ms) && ms >= first && ms < stop) counts[Math.floor((ms - first) / WEEK)] += 1
+    }
+    return { key, label, counts, total: counts.reduce((sum, n) => sum + n, 0) }
+  })
+  return { weeks: Array.from({ length: weeks }, (_, i) => new Date(first + i * WEEK).toISOString().slice(0, 10)), end: new Date(last).toISOString(), series }
+}
+
+/** The moments each series counts, read from the demo workspace the browser holds. */
+export function activityDates({ reports = [], tasks = [], expenses = [] } = {}) {
+  return {
+    reports: reports.map((report) => report.createdAt).filter(Boolean),
+    tasks_created: tasks.map((task) => task.createdAt).filter(Boolean),
+    tasks_completed: tasks.filter((task) => task.status === 'completed').map((task) => task.completedAt ?? task.resolution?.at).filter(Boolean),
+    expenses: expenses.map((expense) => expense.createdAt ?? expense.date).filter(Boolean),
+  }
 }
 
 // --- service status, checked from the reader's browser ------------------------------------------------------------------

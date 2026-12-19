@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
 import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
-  assetUrl, builtInDocs, checkState, closedNotice, readyUrl, serviceChecks, statusSummary, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
+  activityDates, assetUrl, builtInDocs, checkState, weeklyActivity, closedNotice, readyUrl, serviceChecks, statusSummary, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
   nextSections, partsSummary, photoUrl, readingMinutes, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
@@ -62,7 +62,7 @@ test('the special blocks: live numbers and diagrams, and nothing else is treated
   const blocks = parseMarkdown('```live:stats\n```\n\n```live:nope\n```\n\n```diagram\nA -> B\n```\n\n```diagramish\nx\n```')
   assert.deepEqual(blocks.map((block) => block.type), ['live', 'code', 'diagram', 'code'])
   assert.equal(blocks[0].kind, 'stats')
-  assert.deepEqual(LIVE_KINDS, ['stats', 'features', 'models', 'api', 'team', 'status'])
+  assert.deepEqual(LIVE_KINDS, ['stats', 'features', 'models', 'api', 'team', 'status', 'activity'])
   assert.equal(blocks[2].rows[0].boxes.length, 2)
 })
 
@@ -455,4 +455,37 @@ test('a check is up, slow from 1.5 s, down when it failed, and the header shows 
   assert.deepEqual(statusSummary({ a: r('A', 'up'), b: r('API', 'off') }), { state: 'up', text: 'All services up' })
   assert.deepEqual(statusSummary({ a: r('Map imagery', 'slow'), b: r('B', 'up') }), { state: 'slow', text: 'Map imagery is slow' })
   assert.deepEqual(statusSummary({ a: r('A', 'down'), b: r('B', 'down'), c: r('C', 'slow') }), { state: 'down', text: '2 services down' })
+})
+
+// --- weekly activity -----------------------------------------------------------------------------------------------------
+
+test('activity is counted Monday to Sunday over the 12 weeks up to the latest record, and nothing outside them', () => {
+  const out = weeklyActivity({
+    reports: ['2026-10-12T00:00:00Z', '2026-10-18T23:59:00Z', '2026-10-19T08:00:00Z', 'not a date', '2026-07-01T00:00:00Z'],
+    tasks_completed: ['2026-10-06T09:00:00Z'],
+  })
+  assert.equal(out.weeks.length, 12)
+  assert.equal(out.weeks.at(-1), '2026-10-19') // the week of the latest record, a Monday
+  assert.equal(out.weeks[0], '2026-08-03')
+  const reports = out.series.find((s) => s.key === 'reports')
+  assert.deepEqual(reports.counts.slice(-3), [0, 2, 1]) // Sunday 18th ends one week; Monday 19th starts the next
+  assert.equal(reports.total, 3) // July is outside the window and the bad date is ignored
+  assert.equal(out.series.find((s) => s.key === 'tasks_completed').counts[9], 1)
+  assert.deepEqual(out.series.map((s) => s.key), ['reports', 'tasks_created', 'tasks_completed', 'expenses'])
+  assert.equal(weeklyActivity({ reports: [] }), null)
+  assert.equal(weeklyActivity({ reports: ['2026-10-01T00:00:00Z'] }, { weeks: 4, end: '2026-12-31T00:00:00Z' }).series[0].total, 0)
+})
+
+test('the demo workspace gives each series its moments: completion from the resolution, costs from when they were added', () => {
+  const dates = activityDates({
+    reports: [{ createdAt: 'r1' }, {}],
+    tasks: [{ createdAt: 't1', status: 'open' }, { createdAt: 't2', status: 'completed', resolution: { at: 'done2' } }, { status: 'completed', completedAt: 'done3' }],
+    expenses: [{ createdAt: 'e1' }, { date: 'e2' }],
+  })
+  assert.deepEqual(dates, { reports: ['r1'], tasks_created: ['t1', 't2'], tasks_completed: ['done2', 'done3'], expenses: ['e1', 'e2'] })
+  const page = builtInDocs(defaults, {}, new Date(), undefined, { weeks: ['2026-10-19'], end: 'x', series: [] })
+  assert.deepEqual(page.live.activity.weeks, ['2026-10-19'])
+  const out = expandBlocks('```live:activity\n```', { saved_at: 'x', activity: weeklyActivity({ reports: ['2026-10-12T00:00:00Z'] }, { weeks: 2 }) }, [])
+  assert.match(out, /\| Week \| Reports sent \| Tasks created \| Tasks completed \| Costs recorded \|/)
+  assert.match(out, /\| Week of 2026-10-12 \| 1 \| 0 \| 0 \| 0 \|/)
 })

@@ -42,6 +42,48 @@ function Stats({ live }) {
   )
 }
 
+const shortDate = (iso) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(iso))
+
+/** One series as columns, one a week. Each column says its week and count when pointed at or read by a screen reader. */
+function WeekColumns({ series, weeks }) {
+  const max = Math.max(1, ...series.counts)
+  return (
+    <figure className="rounded-xl border border-slate-200 p-4 print:break-inside-avoid">
+      <figcaption className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] font-semibold text-slate-700">{series.label}</span>
+        <span className="text-2xl font-bold tabular-nums tracking-tight text-slate-900">{series.total}</span>
+      </figcaption>
+      <ol className="mt-3 flex h-20 items-end gap-[3px]" aria-label={`${series.label}, a week at a time`}>
+        {series.counts.map((count, index) => (
+          <li key={weeks[index]} className="flex h-full flex-1 items-end" title={`Week of ${shortDate(weeks[index])}: ${count}`}>
+            <span className="sr-only">Week of {shortDate(weeks[index])}: {count}</span>
+            <span aria-hidden="true" className={cn('block w-full rounded-t-[3px]', count ? 'bg-brand-600' : 'bg-slate-100')} style={{ height: count ? `${Math.max(8, (count / max) * 100)}%` : '4px' }} />
+          </li>
+        ))}
+      </ol>
+      <p aria-hidden="true" className="mt-1.5 flex justify-between text-[10px] tabular-nums text-slate-400"><span>{shortDate(weeks[0])}</span><span>{shortDate(weeks.at(-1))}</span></p>
+    </figure>
+  )
+}
+
+/** Weekly activity: from the server's database when there is one, otherwise from the demo workspace in this browser. */
+function Activity({ live }) {
+  const activity = live?.activity
+  if (!activity?.series?.length) return <Unavailable what="The weekly activity" one />
+  return (
+    <div className="space-y-3">
+      <p className="text-xs font-medium text-slate-500">
+        {live.saved_at
+          ? `A week at a time, the ${activity.weeks.length} weeks up to ${shortDate(activity.end)}, the latest record in the demo workspace in your browser. Add a report in the demo and it shows here.`
+          : `A week at a time, the ${activity.weeks.length} weeks up to ${shortDate(activity.end)}, from the database.`}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {activity.series.map((series) => <WeekColumns key={series.key} series={series} weeks={activity.weeks} />)}
+      </div>
+    </div>
+  )
+}
+
 function Features({ live }) {
   const summary = featureSummary(live)
   if (!summary) return <Unavailable what="The feature status" one />
@@ -310,6 +352,7 @@ function SelfCheckingStatus({ apiUrl }) {
 export function LiveBlock({ kind, live, team, apiUrl, status }) {
   if (kind === 'status') return status ? <StatusTable status={status} /> : <SelfCheckingStatus apiUrl={apiUrl} />
   if (kind === 'stats') return <Stats live={live} />
+  if (kind === 'activity') return <Activity live={live} />
   if (kind === 'features') return <Features live={live} />
   if (kind === 'models') return <Models live={live} />
   if (kind === 'api') return <Api live={live} />

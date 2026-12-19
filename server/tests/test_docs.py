@@ -28,7 +28,7 @@ ROOT = DEFAULTS_FILE.parents[3]  # the repository
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
 ID = re.compile(r"^[a-z][a-z0-9-]{1,40}$")  # the same rule as the table's check constraint
-LIVE_BLOCKS = {"stats", "features", "models", "api", "team", "status"}
+LIVE_BLOCKS = {"stats", "features", "models", "api", "team", "status", "activity"}
 
 
 # --- who may read it, and when -----------------------------------------------------------------------------------------

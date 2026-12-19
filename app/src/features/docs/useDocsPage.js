@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, apiMode } from '@/shared/services/api'
 import { useApp } from '@/store/useApp'
 import defaults from './defaultDocs.json'
-import { builtInDocs, closedNotice } from './docsModel'
+import { activityDates, builtInDocs, closedNotice, weeklyActivity } from './docsModel'
 
 /** Asks the server for the public page. Never throws: it answers with the state the page should be in. */
 async function fetchPage() {
@@ -48,12 +48,16 @@ export function useDocsPage() {
   const tasks = app.tasks?.length
   const tasksCompleted = app.tasks?.filter((task) => task.status === 'completed').length
   const comparisons = app.comparisons?.length
+  const activity = useMemo(
+    () => weeklyActivity(activityDates({ reports: app.communityReports, tasks: app.tasks, expenses: app.expenses })),
+    [app.communityReports, app.tasks, app.expenses],
+  )
   const builtIn = useMemo(() => {
     const counts = Object.fromEntries(
       Object.entries({ sites, reports, reports_verified: reportsVerified, tasks, tasks_completed: tasksCompleted, comparisons }).filter(([, value]) => Number.isFinite(value)),
     )
-    return builtInDocs(defaults, counts)
-  }, [sites, reports, reportsVerified, tasks, tasksCompleted, comparisons])
+    return builtInDocs(defaults, counts, new Date(), undefined, activity)
+  }, [sites, reports, reportsVerified, tasks, tasksCompleted, comparisons, activity])
 
   const data = remote.status === 'api' ? remote.data : remote.status === 'built-in' ? builtIn : null
   return { ...remote, data, reload, fallbackTeam: defaults.team }
