@@ -5,7 +5,7 @@ import { Logo } from '@/shared/components/Logo'
 import { API_URL } from '@/shared/services/api'
 import { cn } from '@/shared/utils/cn'
 import { useApp } from '@/store/useApp'
-import { GROUPS, groupSections, searchSections, teamToShow, whenText } from './docsModel'
+import { GROUPS, featureSummary, groupSections, searchSections, teamToShow, whenText } from './docsModel'
 import { buildMarkdown, exportFileName } from './exportMarkdown'
 import { Markdown } from './Markdown'
 import { useDocsPage } from './useDocsPage'
@@ -241,11 +241,11 @@ function ExportMenu({ onMarkdown, onPrint, onCopy }) {
 }
 
 function Hero({ live }) {
-  const running = live.features?.filter((feature) => feature.status === 'live').length
+  const features = featureSummary(live)
   const chips = [
     live.stats?.sites != null && `${live.stats.sites} water bodies`,
     live.api_total != null && `${live.api_total} API endpoints`,
-    live.features && `${running} of ${live.features.length} features running`,
+    features && `${features.text}`,
     live.version && `API v${live.version}`,
   ].filter(Boolean)
   return (
@@ -349,10 +349,11 @@ function DocsView({ page, canEdit }) {
             {menu && <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3 shadow-card"><Contents groups={groups} numbers={numbers} active={active} onPick={() => setMenu(false)} /></div>}
           </div>
 
-          {data.builtIn && (
+          {/* Only a real problem gets a warning. The demo build without a server is normal: its saved facts are labelled where they show. */}
+          {data.builtIn && page.reason === 'offline' && (
             <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-amber-800 print:hidden">
-              <p>{page.reason === 'offline' ? 'The TerraLink server could not be reached, so this is the copy that ships with the app.' : 'This is the copy that ships with the app. Connect the TerraLink server and this page also shows the live numbers, installed models and feature status.'}</p>
-              {page.reason === 'offline' && <button type="button" onClick={page.reload} className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900">Try again</button>}
+              <p>The TerraLink server could not be reached, so this is the copy that ships with the app, with facts saved {whenText(data.live.saved_at)}.</p>
+              <button type="button" onClick={page.reload} className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900">Try again</button>
             </div>
           )}
 
@@ -398,7 +399,11 @@ function DocsView({ page, canEdit }) {
           </nav>
         </div>
         <div className="border-t border-slate-100">
-          <p className="px-4 py-4 text-xs leading-5 text-slate-500 sm:px-6 print:px-0">Live numbers read {whenText(data.live.generated_at)}. Everything marked live on this page comes from the running system, not from text.</p>
+          <p className="px-4 py-4 text-xs leading-5 text-slate-500 sm:px-6 print:px-0">
+            {data.live.saved_at
+              ? <>This is the demo build, with no TerraLink server behind it. Counts come from the demo workspace in your browser; the feature status, models and endpoints were saved from the code {whenText(data.live.saved_at)}{data.live.commit ? <> (commit <code className="font-mono">{data.live.commit}</code>)</> : null}.</>
+              : <>Live numbers read {whenText(data.live.generated_at)}. Everything marked live on this page comes from the running system, not from text.</>}
+          </p>
         </div>
       </footer>
     </div>

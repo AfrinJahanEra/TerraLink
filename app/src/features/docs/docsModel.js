@@ -4,6 +4,7 @@
  * Plain functions with no React and no imports of the app's aliases, so the Node tests run them.
  */
 import API_LIST from './apiList.json' with { type: 'json' }
+import SNAPSHOT from './docsSnapshot.json' with { type: 'json' }
 import { plainText } from './parseMarkdown.js'
 
 export const GROUPS = [
@@ -26,6 +27,27 @@ export const STAT_LABELS = {
 }
 
 const CLOSED = { docs_off: 'off', docs_not_yet: 'not_yet', docs_ended: 'ended' }
+
+/**
+ * What a feature's status means. From the server: live or not_set_up. From the saved snapshot (no server): demo (works in
+ * the demo build), saved (the demo shows results the server saved) or server (needs the server).
+ */
+export const FEATURE_STATUS = {
+  live: { label: 'Live', on: true },
+  not_set_up: { label: 'Not set up', on: false },
+  demo: { label: 'Works in this demo', on: true },
+  saved: { label: 'Saved results', on: true },
+  server: { label: 'Needs the server', on: false },
+}
+
+export const featureStatus = (status) => FEATURE_STATUS[status] ?? FEATURE_STATUS.not_set_up
+
+/** How many features are on, and the words for it: "4 of 9 running" from the server, "6 of 11 work in this demo" without. */
+export function featureSummary(live) {
+  if (!live?.features?.length) return null
+  const on = live.features.filter((feature) => featureStatus(feature.status).on).length
+  return { on, total: live.features.length, text: `${on} of ${live.features.length} ${live.saved_at ? 'work in this demo' : 'running'}` }
+}
 
 export function groupSections(sections) {
   return GROUPS.map((group) => ({ ...group, sections: sections.filter((section) => section.group === group.id) })).filter((group) => group.sections.length)
@@ -58,14 +80,26 @@ export function describeState(settings) {
 
 /**
  * The page as it is when there is no server to ask (the demo on a static host, or the server is unreachable): the text
- * that ships with the app, and whatever counts the app can work out for itself.
+ * that ships with the app, the counts the app can work out for itself, and the facts saved from the repository
+ * (docsSnapshot.json, written by app/scripts/docs-data.mjs), marked with the date they were saved.
  */
-export function builtInDocs(defaults, counts = {}, now = new Date()) {
+export function builtInDocs(defaults, counts = {}, now = new Date(), snapshot = SNAPSHOT) {
   return {
     builtIn: true,
     sections: defaults.sections.map(({ id, title, group, body }) => ({ id, title, group, body })),
     team: teamFrom(defaults.team),
-    live: { generated_at: now.toISOString(), version: null, stats: counts, features: null, models: null, api: null, api_total: null, api_public: null },
+    live: {
+      generated_at: now.toISOString(),
+      saved_at: snapshot?.generated_at ?? null,
+      commit: snapshot?.commit ?? null,
+      version: API_LIST.version ?? null,
+      stats: counts,
+      features: snapshot?.features ?? null,
+      models: snapshot?.models ?? null,
+      api: null,
+      api_total: API_LIST.api_total ?? null,
+      api_public: API_LIST.api_public ?? null,
+    },
     settings: { enabled: true, state: 'open', visible_from: null, visible_until: null },
   }
 }

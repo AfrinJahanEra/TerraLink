@@ -6,7 +6,7 @@
 import { diagramToText, parseDiagram } from './parseDiagram.js'
 import { flowToText, parseFlow } from './parseFlow.js'
 import { parseBars, parseFigures } from './parseMarkdown.js'
-import { GROUPS, STAT_LABELS, endpointList, whenText } from './docsModel.js'
+import { GROUPS, STAT_LABELS, endpointList, featureStatus, whenText } from './docsModel.js'
 
 const NOT_HERE = '_These live numbers appear when the page is served with the TerraLink server._'
 const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
@@ -23,11 +23,15 @@ function liveText(kind, live, team) {
     return rows.length ? table(['Measure', 'Now'], rows) : NOT_HERE
   }
   if (kind === 'features') {
-    return live?.features ? table(['Feature', 'Status', 'Detail'], live.features.map((f) => [f.name, f.status === 'live' ? 'live' : 'not set up', f.detail])) : NOT_HERE
+    if (!live?.features) return NOT_HERE
+    const rows = table(['Feature', 'Status', 'Detail'], live.features.map((f) => [f.name, featureStatus(f.status).label.toLowerCase(), f.detail]))
+    return live.saved_at ? `_Saved from the code ${whenText(live.saved_at)}._\n\n${rows}` : rows
   }
   if (kind === 'models') {
     if (!live?.models) return NOT_HERE
-    return live.models.length ? table(['Model', 'File', 'Folder', 'Size (MB)'], live.models.map((m) => [m.name, m.file, m.folder, m.size_mb])) : '_No ONNX models are installed on this server._'
+    if (!live.models.length) return '_No ONNX models are installed on this server._'
+    if (live.models.some((m) => m.size_mb == null)) return table(['Model', 'What it does', 'Measured', 'Licence'], live.models.map((m) => [`${m.name} (${m.folder}/${m.file})`, m.role, m.metrics, m.licence]))
+    return table(['Model', 'File', 'Folder', 'Size (MB)'], live.models.map((m) => [m.name, m.file, m.folder, m.size_mb]))
   }
   if (kind === 'api') {
     const list = endpointList(live)

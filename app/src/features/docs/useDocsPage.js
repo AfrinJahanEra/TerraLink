@@ -19,7 +19,8 @@ async function fetchPage() {
 /**
  * Loads the public /docs page. With the server it asks GET /public/docs, which answers 403 while the page is switched off
  * or outside its window (then nothing of the page is shown). With no server (the demo on a static host) or when the
- * server cannot be reached, it shows the text that ships with the app and the counts the app can work out itself.
+ * server cannot be reached, it shows the text that ships with the app, the counts the app can work out itself and the facts
+ * saved from the repository (docsSnapshot.json).
  *
  * status: loading | api | built-in | closed | error
  */
@@ -40,14 +41,19 @@ export function useDocsPage() {
     fetchPage().then(setRemote)
   }, [])
 
+  // The counts this browser can work out from the demo workspace it holds (sample records plus anything the visitor added).
   const sites = app.sites?.length
   const reports = app.communityReports?.length
+  const reportsVerified = app.communityReports?.filter((report) => report.status === 'verified').length
   const tasks = app.tasks?.length
+  const tasksCompleted = app.tasks?.filter((task) => task.status === 'completed').length
   const comparisons = app.comparisons?.length
   const builtIn = useMemo(() => {
-    const counts = Object.fromEntries(Object.entries({ sites, reports, tasks, comparisons }).filter(([, value]) => Number.isFinite(value)))
+    const counts = Object.fromEntries(
+      Object.entries({ sites, reports, reports_verified: reportsVerified, tasks, tasks_completed: tasksCompleted, comparisons }).filter(([, value]) => Number.isFinite(value)),
+    )
     return builtInDocs(defaults, counts)
-  }, [sites, reports, tasks, comparisons])
+  }, [sites, reports, reportsVerified, tasks, tasksCompleted, comparisons])
 
   const data = remote.status === 'api' ? remote.data : remote.status === 'built-in' ? builtIn : null
   return { ...remote, data, reload, fallbackTeam: defaults.team }

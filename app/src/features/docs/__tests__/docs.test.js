@@ -4,14 +4,15 @@ import { test } from 'node:test'
 import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
 import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
-  builtInDocs, closedNotice, describeState, endpointList, fromDateTimeLocal, groupSections, initialsOf, photoUrl, searchSections,
-  teamToShow, toDateTimeLocal, windowProblem,
+  builtInDocs, closedNotice, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
+  photoUrl, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
 import { LIVE_KINDS, parseBars, parseFigures, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
 
 const defaults = JSON.parse(readFileSync(new URL('../defaultDocs.json', import.meta.url), 'utf8'))
 const apiList = JSON.parse(readFileSync(new URL('../apiList.json', import.meta.url), 'utf8'))
+const snapshot = JSON.parse(readFileSync(new URL('../docsSnapshot.json', import.meta.url), 'utf8'))
 const text = (pieces) => pieces.map((piece) => piece.text ?? text(piece.children ?? [])).join('')
 
 // --- reading Markdown ----------------------------------------------------------------------------------------------------
@@ -355,4 +356,33 @@ test('the whole page exports pitch first, then the technical documents', () => {
   assert.equal(exportFileName(new Date('2026-12-15T06:00:00Z')), 'terralink-docs-2026-12-15.md')
   const real = buildMarkdown({ sections: defaults.sections, team: [], live: null })
   assert.ok(real.length > 20000 && !real.includes('live:') && !real.includes('```diagram'))
+})
+
+// --- the saved snapshot (no server) ----------------------------------------------------------------------------------------
+
+test('with no server the page shows the saved snapshot, dated, and says which features work in the demo', () => {
+  const page = builtInDocs(defaults, { sites: 5 }, new Date('2026-12-19T06:00:00Z'))
+  assert.equal(page.live.saved_at, snapshot.generated_at)
+  assert.deepEqual(page.live.features, snapshot.features)
+  assert.deepEqual(page.live.models.map((m) => m.name), ['segformer_b0', 'unet_r34', 'rfdetr_nano'])
+  assert.equal(page.live.api_total, apiList.api_total) // the saved endpoint list still counts, so the hero can say so
+  const summary = featureSummary(page.live)
+  assert.equal(summary.total, snapshot.features.length)
+  assert.match(summary.text, /^\d+ of \d+ work in this demo$/)
+})
+
+test('every saved feature has a known status and a reason, and the server\'s own words still read the same', () => {
+  assert.ok(snapshot.features.every((f) => f.name && f.detail && ['demo', 'saved', 'server'].includes(f.status)))
+  assert.ok(snapshot.models.every((m) => m.file.endsWith('.onnx') && m.role && m.metrics && m.licence))
+  assert.deepEqual([featureStatus('live').on, featureStatus('not_set_up').on, featureStatus('server').on, featureStatus('nope').label], [true, false, false, 'Not set up'])
+  assert.equal(featureSummary({ features: [{ status: 'live' }, { status: 'not_set_up' }] }).text, '1 of 2 running')
+  assert.equal(featureSummary({ features: [] }), null)
+})
+
+test('the export says the saved facts are saved, and lists models by what they do when there are no file sizes', () => {
+  const live = builtInDocs(defaults, {}, new Date('2026-12-19T06:00:00Z')).live
+  const out = expandBlocks('```live:features\n```\n\n```live:models\n```', live, [])
+  assert.match(out, /_Saved from the code /)
+  assert.match(out, /\| works in this demo \|/)
+  assert.match(out, /\| Model \| What it does \| Measured \| Licence \|/)
 })

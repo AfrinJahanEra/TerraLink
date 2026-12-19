@@ -1,7 +1,7 @@
 import { Briefcase, ChevronRight, ChevronsUpDown, GraduationCap, Mail, Search } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/shared/utils/cn'
-import { STAT_LABELS, endpointList, initialsOf, photoUrl } from './docsModel'
+import { STAT_LABELS, endpointList, featureStatus, featureSummary, initialsOf, photoUrl, whenText } from './docsModel'
 
 
 function Unavailable({ what, one = false }) {
@@ -12,13 +12,22 @@ function Unavailable({ what, one = false }) {
   )
 }
 
-/** Counts read from the database when the page opened. Only counts the server sent, and only ones we have a name for. */
+/** Where a block's facts came from: the running server, or (with no server) the demo workspace and the saved snapshot. */
+function Source({ live, what }) {
+  if (!live?.saved_at) return <p className="text-xs font-medium text-slate-500">{what === 'stats' ? 'Live from the database' : 'Read from the running server'}</p>
+  const text = what === 'stats'
+    ? 'Counted from the demo workspace in your browser: the sample records plus anything you add.'
+    : `Saved from the code on ${whenText(live.saved_at)}. On a TerraLink server this is read live.`
+  return <p className="text-xs font-medium text-slate-500">{text}</p>
+}
+
+/** Counts read from the database when the page opened (or, with no server, from the demo workspace). Only counts with a name. */
 function Stats({ live }) {
   const entries = Object.entries(live?.stats ?? {}).filter(([key]) => STAT_LABELS[key])
   if (!entries.length) return <Unavailable what="The live numbers" />
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-slate-500">Live from the database</p>
+      <Source live={live} what="stats" />
       <dl className="grid grid-cols-2 gap-x-10 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
         {entries.map(([key, count]) => (
           <div key={key} className="flex flex-col-reverse justify-end print:break-inside-avoid">
@@ -32,24 +41,28 @@ function Stats({ live }) {
 }
 
 function Features({ live }) {
-  if (!live?.features) return <Unavailable what="The feature status" one />
-  const running = live.features.filter((feature) => feature.status === 'live').length
+  const summary = featureSummary(live)
+  if (!summary) return <Unavailable what="The feature status" one />
   return (
-    <div>
-      <p className="border-b border-slate-300 pb-2 text-xs font-semibold text-slate-500">{running} of {live.features.length} running on this server right now</p>
+    <div className="space-y-2">
+      <Source live={live} what="features" />
+      <p className="border-b border-slate-300 pb-2 text-xs font-semibold text-slate-500">{summary.text}{live.saved_at ? '' : ' on this server right now'}</p>
       <ul className="divide-y divide-slate-100">
-        {live.features.map((feature) => (
-          <li key={feature.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-slate-900">{feature.name}</span>
-              <span className="block text-xs text-slate-500">{feature.detail}</span>
-            </span>
-            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset', feature.status === 'live' ? 'bg-brand-50 text-brand-800 ring-brand-200' : 'bg-slate-50 text-slate-500 ring-slate-200')}>
-              <span aria-hidden="true" className={cn('size-1.5 rounded-full', feature.status === 'live' ? 'bg-brand-600' : 'bg-slate-400')} />
-              {feature.status === 'live' ? 'Live' : 'Not set up'}
-            </span>
-          </li>
-        ))}
+        {live.features.map((feature) => {
+          const status = featureStatus(feature.status)
+          return (
+            <li key={feature.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-slate-900">{feature.name}</span>
+                <span className="block text-xs text-slate-500">{feature.detail}</span>
+              </span>
+              <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset', status.on ? 'bg-brand-50 text-brand-800 ring-brand-200' : 'bg-slate-50 text-slate-500 ring-slate-200')}>
+                <span aria-hidden="true" className={cn('size-1.5 rounded-full', status.on ? 'bg-brand-600' : 'bg-slate-400')} />
+                {status.label}
+              </span>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -58,23 +71,42 @@ function Features({ live }) {
 function Models({ live }) {
   if (!live?.models) return <Unavailable what="The installed model files" />
   if (!live.models.length) return <p className="text-sm italic text-slate-500">No ONNX model files are installed on this server, so the AI checks are off here.</p>
+  // From the server: files found on disk, with sizes. From the snapshot: what each model is for, as the manifest says.
+  const saved = live.models.some((model) => model.size_mb == null)
+  const head = 'border border-slate-300 px-3 py-2'
+  const cell = 'border border-slate-300 px-3 py-2 align-top'
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[22rem] border-collapse border border-slate-300 text-left text-sm">
-        <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          <tr><th scope="col" className="border border-slate-300 px-3 py-2">Model</th><th scope="col" className="border border-slate-300 px-3 py-2">File</th><th scope="col" className="border border-slate-300 px-3 py-2">Folder</th><th scope="col" className="border border-slate-300 px-3 py-2 text-right">Size</th></tr>
-        </thead>
-        <tbody>
-          {live.models.map((model) => (
-            <tr key={`${model.folder}/${model.file}`}>
-              <td className="border border-slate-300 px-3 py-2 font-semibold text-slate-800">{model.name}</td>
-              <td className="border border-slate-300 px-3 py-2 font-mono text-[13px] text-slate-600">{model.file}</td>
-              <td className="border border-slate-300 px-3 py-2 text-slate-600">{model.folder}</td>
-              <td className="border border-slate-300 px-3 py-2 text-right tabular-nums text-slate-600">{model.size_mb} MB</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-2">
+      <Source live={live} what="models" />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[22rem] border-collapse border border-slate-300 text-left text-sm">
+          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
+            {saved
+              ? <tr><th scope="col" className={head}>Model</th><th scope="col" className={head}>What it does</th><th scope="col" className={head}>Measured</th><th scope="col" className={head}>Licence</th></tr>
+              : <tr><th scope="col" className={head}>Model</th><th scope="col" className={head}>File</th><th scope="col" className={head}>Folder</th><th scope="col" className={cn(head, 'text-right')}>Size</th></tr>}
+          </thead>
+          <tbody>
+            {live.models.map((model) => (
+              <tr key={`${model.folder}/${model.file}`}>
+                <td className={cn(cell, 'font-semibold text-slate-800')}>{model.name}<span className="block font-mono text-[12px] font-normal text-slate-500">{model.folder}/{model.file}</span></td>
+                {saved ? (
+                  <>
+                    <td className={cn(cell, 'text-slate-600')}>{model.role}</td>
+                    <td className={cn(cell, 'text-slate-600')}>{model.metrics}</td>
+                    <td className={cn(cell, 'text-slate-600')}>{model.licence}</td>
+                  </>
+                ) : (
+                  <>
+                    <td className={cn(cell, 'font-mono text-[13px] text-slate-600')}>{model.file}</td>
+                    <td className={cn(cell, 'text-slate-600')}>{model.folder}</td>
+                    <td className={cn(cell, 'text-right tabular-nums text-slate-600')}>{model.size_mb} MB</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
