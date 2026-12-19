@@ -135,6 +135,33 @@ export function photoUrl(apiUrl, person) {
   return `${apiUrl.replace(/\/+$/, '')}/public/docs/team/${person.id}/photo?v=${person.photo_version}`
 }
 
+const WORDS_PER_MINUTE = 200
+
+/** Minutes to read some Markdown at an ordinary pace, at least 1. Diagrams and live blocks do not count as words. */
+export function readingMinutes(markdown) {
+  const words = plainText(markdown).split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / WORDS_PER_MINUTE))
+}
+
+/** Each part of the page with how many sections it has and how long it takes to read, for the two ways in at the top. */
+export function partsSummary(sections) {
+  return GROUPS.map((group) => {
+    const inGroup = sections.filter((section) => section.group === group.id)
+    const words = inGroup.map((section) => section.body).join('\n\n')
+    return { ...group, count: inGroup.length, minutes: inGroup.length ? readingMinutes(words) : 0, first: inGroup[0]?.id ?? null }
+  }).filter((part) => part.count)
+}
+
+/** For each section, the one to read next in page order (null for the last), and whether that one starts a new part. */
+export function nextSections(sections) {
+  const out = {}
+  sections.forEach((section, index) => {
+    const next = sections[index + 1]
+    out[section.id] = next ? { id: next.id, title: next.title, newPart: next.group !== section.group ? GROUPS.find((g) => g.id === next.group)?.label ?? null : null } : null
+  })
+  return out
+}
+
 /** Sections whose title or text contains every word typed, in page order, each with a short line around the first hit. */
 export function searchSections(sections, query) {
   const terms = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean)

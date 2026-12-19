@@ -1,11 +1,11 @@
-import { CalendarClock, Check, ChevronDown, Download, ExternalLink, FileText, GitBranch, Link2, ListTree, LoaderCircle, Lock, Pencil, Printer, Search, X } from 'lucide-react'
+import { ArrowRight, CalendarClock, Check, ChevronDown, Clock, Code2, Download, ExternalLink, FileText, GitBranch, Link2, ListTree, LoaderCircle, Lock, Pencil, Presentation, Printer, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Logo } from '@/shared/components/Logo'
 import { API_URL } from '@/shared/services/api'
 import { cn } from '@/shared/utils/cn'
 import { useApp } from '@/store/useApp'
-import { GROUPS, featureSummary, groupSections, searchSections, teamToShow, whenText } from './docsModel'
+import { GROUPS, featureSummary, groupSections, nextSections, partsSummary, readingMinutes, searchSections, teamToShow, whenText } from './docsModel'
 import { buildMarkdown, exportFileName } from './exportMarkdown'
 import { Markdown } from './Markdown'
 import { useDocsPage } from './useDocsPage'
@@ -155,7 +155,21 @@ function Sidebar({ groups, numbers, active }) {
   )
 }
 
-function SectionCard({ section, number, context }) {
+/** At the end of a section: the one to read next, so a reader can go straight through without the contents list. */
+function NextLink({ next }) {
+  if (!next) return null
+  return (
+    <a href={`#${next.id}`} className="group mt-8 flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 transition hover:border-brand-300 hover:bg-brand-50/40 print:hidden">
+      <span className="min-w-0">
+        <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">{next.newPart ? `Next part · ${next.newPart}` : 'Next'}</span>
+        <span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-brand-800">{next.title}</span>
+      </span>
+      <ArrowRight size={18} aria-hidden="true" className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-700" />
+    </a>
+  )
+}
+
+function SectionCard({ section, number, context, next }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
     if (await copyText(`${window.location.origin}/docs#${section.id}`)) {
@@ -168,11 +182,13 @@ function SectionCard({ section, number, context }) {
       <header className="flex items-baseline gap-3">
         <span aria-hidden="true" className="shrink-0 text-sm font-semibold tabular-nums text-slate-400">{number}</span>
         <h2 id={`${section.id}-title`} className="min-w-0 flex-1 text-[22px] font-bold leading-7 tracking-tight text-slate-900 sm:text-2xl sm:leading-8">{section.title}</h2>
+        <span className="hidden shrink-0 items-center gap-1 text-xs font-medium text-slate-400 sm:inline-flex print:hidden"><Clock size={13} aria-hidden="true" />{readingMinutes(section.body)} min read</span>
         <button type="button" onClick={copy} aria-label={`Copy a link to “${section.title}”`} title="Copy link to this section" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-brand-700 print:hidden">
           {copied ? <Check size={16} className="text-brand-700" /> : <Link2 size={16} />}
         </button>
       </header>
       <div className="mt-6"><Markdown text={section.body} {...context} /></div>
+      <NextLink next={next} />
     </section>
   )
 }
@@ -240,7 +256,37 @@ function ExportMenu({ onMarkdown, onPrint, onCopy }) {
   )
 }
 
-function Hero({ live }) {
+const PART_ICON = { pitch: Presentation, technical: Code2 }
+const PART_FOR = { pitch: 'For investors, partners and judges', technical: 'For engineers and technical reviewers' }
+
+/** The two ways into the page: the pitch for someone deciding, the documentation for someone checking how it is built. */
+function WaysIn({ parts }) {
+  return (
+    <div className="mt-6 grid gap-3 sm:grid-cols-2 print:hidden">
+      {parts.map((part) => {
+        const Icon = PART_ICON[part.id] ?? FileText
+        return (
+          <a key={part.id} href={`#${part.id}`} className="group flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
+            <span className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-700"><Icon size={18} aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-bold text-slate-900">{part.label}</span>
+                <span className="block text-xs text-slate-500">{PART_FOR[part.id]}</span>
+              </span>
+            </span>
+            <span className="mt-3 text-[13px] leading-5 text-slate-600">{part.blurb}</span>
+            <span className="mt-4 flex items-center justify-between text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-slate-500"><Clock size={13} aria-hidden="true" />{part.count} sections · {part.minutes} min read</span>
+              <span className="inline-flex items-center gap-1 text-brand-700">Start reading<ArrowRight size={14} aria-hidden="true" className="transition group-hover:translate-x-0.5" /></span>
+            </span>
+          </a>
+        )
+      })}
+    </div>
+  )
+}
+
+function Hero({ live, parts }) {
   const features = featureSummary(live)
   const chips = [
     live.stats?.sites != null && `${live.stats.sites} water bodies`,
@@ -261,11 +307,10 @@ function Hero({ live }) {
               {chips.map((chip) => <li key={chip} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{chip}</li>)}
             </ul>
           )}
-          <div className="mt-6 flex flex-wrap gap-2.5 print:hidden">
-            <a href="#pitch" className="inline-flex h-10 items-center rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">Pitch deck</a>
-            <a href="#technical" className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Technical documentation</a>
-            <a href={DEMO} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:text-brand-900">Live demo<ExternalLink size={14} aria-hidden="true" /></a>
-          </div>
+          <WaysIn parts={parts} />
+          <p className="mt-4 text-sm print:hidden">
+            <a href={DEMO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-brand-700 hover:text-brand-900">Or try the live demo<ExternalLink size={14} aria-hidden="true" /></a>
+          </p>
         </div>
         <figure className="hidden md:block print:hidden">
           <img src={CHANGE_MAP} alt="Map of the area around Dhaka: orange marks the water lost between 1984 and 2021, cyan the little that was gained." width={758} height={900} className="h-auto w-full" />
@@ -295,10 +340,12 @@ function DocsView({ page, canEdit }) {
     }))
   }, [data.sections])
   const hits = useMemo(() => searchSections(data.sections, query), [data.sections, query])
-  const visible = hits.map((hit) => hit.section)
-  const groups = groupSections(visible)
+  const visible = useMemo(() => hits.map((hit) => hit.section), [hits])
+  const groups = useMemo(() => groupSections(visible), [visible])
   const active = useActiveSection(visible.map((section) => section.id))
   const searching = query.trim().length > 0
+  const parts = useMemo(() => partsSummary(data.sections), [data.sections])
+  const following = useMemo(() => nextSections(groups.flatMap((group) => group.sections)), [groups])
   const context = { live: data.live, team, apiUrl: API_URL }
 
   useEffect(() => {
@@ -357,7 +404,7 @@ function DocsView({ page, canEdit }) {
             </div>
           )}
 
-          <Hero live={data.live} />
+          <Hero live={data.live} parts={parts} />
 
           {searching && (
             <section aria-live="polite" className="border-b border-slate-200 pb-4 print:hidden">
@@ -378,7 +425,7 @@ function DocsView({ page, canEdit }) {
           {groups.map((group) => (
             <div key={group.id} id={group.id} className="scroll-mt-24 pt-6 [&>section+section]:border-t [&>section+section]:border-slate-200">
               <ChapterBanner group={group} index={GROUPS.findIndex((g) => g.id === group.id)} />
-              {group.sections.map((section) => <SectionCard key={section.id} section={section} number={numbers[section.id]} context={context} />)}
+              {group.sections.map((section) => <SectionCard key={section.id} section={section} number={numbers[section.id]} context={context} next={following[section.id]} />)}
             </div>
           ))}
 

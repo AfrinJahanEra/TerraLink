@@ -5,7 +5,7 @@ import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
 import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
   builtInDocs, closedNotice, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
-  photoUrl, searchSections, teamToShow, toDateTimeLocal, windowProblem,
+  nextSections, partsSummary, photoUrl, readingMinutes, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
 import { LIVE_KINDS, parseBars, parseFigures, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
@@ -385,4 +385,22 @@ test('the export says the saved facts are saved, and lists models by what they d
   assert.match(out, /_Saved from the code /)
   assert.match(out, /\| works in this demo \|/)
   assert.match(out, /\| Model \| What it does \| Measured \| Licence \|/)
+})
+
+// --- two ways in, reading time, next ------------------------------------------------------------------------------------
+
+test('reading time counts words at 200 a minute, never less than one, and leaves diagrams and live blocks out', () => {
+  assert.equal(readingMinutes('one two three'), 1)
+  assert.equal(readingMinutes(Array(1000).fill('word').join(' ')), 5)
+  assert.equal(readingMinutes(`${Array(200).fill('word').join(' ')}\n\n\`\`\`live:api\n\`\`\`\n\n\`\`\`flow\n${Array(900).fill('box').join(' ')}\n\`\`\``), 1)
+})
+
+test('the two parts are summed from the shipped text, and each section knows the one to read next', () => {
+  const parts = partsSummary(defaults.sections)
+  assert.deepEqual(parts.map((p) => [p.id, p.count, p.first]), [['pitch', 12, 'problem'], ['technical', 13, 'overview']])
+  assert.ok(parts.every((p) => p.minutes >= 3 && p.minutes <= 30))
+  const next = nextSections(defaults.sections)
+  assert.deepEqual(next.problem, { id: 'solution', title: 'The solution', newPart: null })
+  assert.deepEqual(next.vision, { id: 'overview', title: 'Overview', newPart: 'Technical documentation' })
+  assert.equal(next.changelog, null)
 })
