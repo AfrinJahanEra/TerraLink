@@ -153,7 +153,7 @@ def test_every_diagram_is_boxes_and_arrows_the_page_can_draw():
                 elif kind == "arrow":
                     arrows.append(FLOW_LINE["arrow"].match(line).group(1, 2))
             assert boxes and all(a in boxes and b in boxes and a != b for a, b in arrows), section["id"]
-    assert flows >= 5  # how it works, the go-to-market plan, the architecture, and the two data flows
+    assert flows >= 4  # how it works, the go-to-market plan and the two data flows; the architecture is a clickable map
 
 
 def test_the_app_ships_the_same_defaults_for_when_there_is_no_server():

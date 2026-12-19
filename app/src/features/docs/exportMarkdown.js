@@ -3,6 +3,7 @@
  * page was opened, the diagrams and flows become plain text and the figures and bar charts become tables, so the file reads on its own
  * with no TerraLink around it.
  */
+import { architectureToText, parseArchitecture } from './parseArchitecture.js'
 import { diagramToText, parseDiagram } from './parseDiagram.js'
 import { flowToText, parseFlow } from './parseFlow.js'
 import { parseBars, parseFigures, parseGallery } from './parseMarkdown.js'
@@ -63,6 +64,7 @@ export function expandBlocks(body, live, team) {
     .replace(/```diagram[ \t]*\n([\s\S]*?)```/g, (_, text) => `\`\`\`text\n${diagramToText(parseDiagram(text))}\n\`\`\``)
     .replace(/```flow[ \t]*\n([\s\S]*?)```/g, (_, text) => flowToText(parseFlow(text)))
     .replace(/```figures[ \t]*\n([\s\S]*?)```/g, (_, text) => table(['Figure', 'What it is'], parseFigures(text).map((f) => [`**${f.value}**`, f.label])))
+    .replace(/```architecture[ \t]*\n([\s\S]*?)```/g, (_, text) => architectureToText(parseArchitecture(text)))
     .replace(/```gallery[ \t]*\n([\s\S]*?)```/g, (_, text) => parseGallery(text).map((item) => `- **${item.caption}** (\`${item.src}\`)`).join('\n'))
     .replace(/```bars[ \t]*\n([\s\S]*?)```/g, (_, text) => {
       const { caption, bars } = parseBars(text)

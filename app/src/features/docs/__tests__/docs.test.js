@@ -8,6 +8,7 @@ import {
   nextSections, partsSummary, photoUrl, readingMinutes, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
+import { architectureToText, connectionsOf, parseArchitecture } from '../parseArchitecture.js'
 import { LIVE_KINDS, parseBars, parseFigures, parseGallery, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
 
 const defaults = JSON.parse(readFileSync(new URL('../defaultDocs.json', import.meta.url), 'utf8'))
@@ -124,7 +125,7 @@ test('a flow says what it could not draw, and draws the rest', () => {
 
 test('the arrows of a flow run between the boxes, never through one, in the sample and in every shipped flow', () => {
   const shipped = defaults.sections.flatMap((s) => [...s.body.matchAll(/^```flow\n([\s\S]*?)^```/gm)].map((m) => m[1]))
-  assert.equal(shipped.length, 5)
+  assert.equal(shipped.length, 4) // Architecture draws a clickable map (```architecture) instead
   for (const text of [SAMPLE_FLOW, ...shipped]) checkArrows(layoutFlow(parseFlow(text)))
   const layout = layoutFlow(parseFlow(SAMPLE_FLOW))
   const sat = layout.edges.find((e) => e.from === 'sat')
@@ -488,4 +489,45 @@ test('the demo workspace gives each series its moments: completion from the reso
   const out = expandBlocks('```live:activity\n```', { saved_at: 'x', activity: weeklyActivity({ reports: ['2026-10-12T00:00:00Z'] }, { weeks: 2 }) }, [])
   assert.match(out, /\| Week \| Reports sent \| Tasks created \| Tasks completed \| Costs recorded \|/)
   assert.match(out, /\| Week of 2026-10-12 \| 1 \| 0 \| 0 \| 0 \|/)
+})
+
+// --- the architecture map ------------------------------------------------------------------------------------------------
+
+test('the architecture block reads layers, parts with their extras, and links, and drops what does not fit', () => {
+  const map = parseArchitecture([
+    'stray | before | any layer', // no layer yet: ignored
+    'layer Browser',
+    '  web | Web app | Draws pages | #tech-stack | status=web',
+    'layer Server',
+    '  api | API | The only writer | status=api | endpoints=all | /atlas | https://evil.org',
+    '  bad id | X | y',
+    'layer Empty',
+    'link web -> api | calls it',
+    'link web -> ghost | dropped',
+    'link api -> api | dropped',
+  ].join('\n'))
+  assert.deepEqual(map.layers.map((l) => l.name), ['Browser', 'Server'])
+  assert.deepEqual(map.layers[0].nodes[0], { id: 'web', name: 'Web app', detail: 'Draws pages', href: '#tech-stack', status: 'web', endpoints: false })
+  assert.deepEqual(map.layers[1].nodes.map((n) => [n.id, n.href, n.status, n.endpoints]), [['api', '/atlas', 'api', true]])
+  assert.deepEqual(map.links, [{ from: 'web', to: 'api', label: 'calls it' }])
+  assert.deepEqual(connectionsOf(map, 'api'), { out: [], in: [{ id: 'web', name: 'Web app', label: 'calls it' }] })
+  assert.match(architectureToText(map), /\*\*Server\*\*\n\n- \*\*API\*\*: The only writer[\s\S]*- Web app → API: calls it/)
+  assert.equal(parseMarkdown('```architecture\nlayer A\n  a | A | x\n```')[0].type, 'architecture')
+  assert.equal(parseMarkdown('```architecture\nnothing\n```')[0].type, 'code')
+})
+
+test('the shipped architecture map has every part linked, real sections and known checks', () => {
+  const section = defaults.sections.find((s) => s.id === 'architecture')
+  const map = parseArchitecture(/```architecture\n([\s\S]*?)```/.exec(section.body)[1])
+  const nodes = map.layers.flatMap((l) => l.nodes)
+  assert.ok(nodes.length >= 10)
+  const ids = new Set(defaults.sections.map((s) => s.id))
+  const checks = new Set(serviceChecks({}).map((c) => c.id))
+  for (const node of nodes) {
+    assert.ok(map.links.some((l) => l.from === node.id || l.to === node.id), `${node.id} is not connected`)
+    if (node.href?.startsWith('#')) assert.ok(ids.has(node.href.slice(1)), `${node.id} links to ${node.href}`)
+    if (node.status) assert.ok(checks.has(node.status), `${node.id} status=${node.status}`)
+  }
+  assert.equal(nodes.filter((n) => n.endpoints).length, 1)
+  assert.ok(!section.body.includes('```flow')) // the map replaced the static picture of the same parts
 })

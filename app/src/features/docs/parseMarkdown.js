@@ -6,10 +6,11 @@
  * *italic*, `code` and [links](https://...). Special code blocks: ```flow (a process in lanes and steps, see parseFlow.js),
  * ```diagram (boxes and arrows), ```figures (big numbers,
  * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top), ```gallery
- * (screenshots, one `image | caption` a line) and ```live:stats,
+ * (screenshots, one `image | caption` a line), ```architecture (a map of the system, see parseArchitecture.js) and ```live:stats,
  * ```live:features, ```live:models, ```live:api, ```live:team, ```live:activity (numbers read from the running system) and ```live:status
  * (the services the page relies on, checked from the reader's browser).
  */
+import { parseArchitecture } from './parseArchitecture.js'
 import { parseDiagram } from './parseDiagram.js'
 import { parseFlow } from './parseFlow.js'
 
@@ -140,12 +141,14 @@ export function parseMarkdown(source) {
       const figures = lang === 'figures' ? parseFigures(body.join('\n')) : []
       const chart = lang === 'bars' ? parseBars(body.join('\n')) : null
       const gallery = lang === 'gallery' ? parseGallery(body.join('\n')) : []
+      const map = lang === 'architecture' ? parseArchitecture(body.join('\n')) : null
       const flow = lang === 'flow' ? parseFlow(body.join('\n')) : null
       if (flow?.nodes.length) blocks.push({ type: 'flow', flow })
       else if (lang === 'diagram') blocks.push({ type: 'diagram', rows: parseDiagram(body.join('\n')) })
       else if (figures.length) blocks.push({ type: 'figures', items: figures })
       else if (chart?.bars.length) blocks.push({ type: 'bars', ...chart })
       else if (gallery.length) blocks.push({ type: 'gallery', items: gallery })
+      else if (map?.layers.length) blocks.push({ type: 'architecture', map })
       else if (lang.startsWith('live:') && LIVE_KINDS.includes(lang.slice(5))) blocks.push({ type: 'live', kind: lang.slice(5) })
       else blocks.push({ type: 'code', lang, text: body.join('\n') })
       continue
@@ -203,6 +206,7 @@ export function plainText(source) {
   return String(source ?? '')
     .replace(/```(?:figures|bars)[ \t]*\n([\s\S]*?)```/g, ' $1 ') // the numbers in these are worth finding
     .replace(/```gallery[ \t]*\n([\s\S]*?)```/g, (_, text) => ` ${parseGallery(text).map((item) => item.caption).join(' ')} `) // captions, not paths
+    .replace(/```architecture[ \t]*\n([\s\S]*?)```/g, (_, text) => ` ${parseArchitecture(text).layers.flatMap((layer) => layer.nodes.map((node) => `${node.name} ${node.detail}`)).join(' ')} `)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[`*#>|]/g, ' ')

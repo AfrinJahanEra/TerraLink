@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
+import { ArchitectureMap } from './ArchitectureMap'
 import { Diagram } from './Diagram'
 import { Flow } from './Flow'
 import { Gallery } from './Gallery'
@@ -176,6 +177,8 @@ function Block({ block, context }) {
       return <Bars caption={block.caption} bars={block.bars} />
     case 'gallery':
       return <Gallery items={block.items} />
+    case 'architecture':
+      return <ArchitectureMap map={block.map} status={context.status} live={context.live} />
     case 'flow':
       return <Flow flow={block.flow} />
     case 'diagram':
