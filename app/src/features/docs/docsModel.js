@@ -140,6 +140,52 @@ export function photoUrl(apiUrl, person) {
   return `${apiUrl.replace(/\/+$/, '')}/public/docs/team/${person.id}/photo?v=${person.photo_version}`
 }
 
+// --- service status, checked from the reader's browser ------------------------------------------------------------------
+
+export const SLOW_MS = 1500
+export const CHECK_TIMEOUT_MS = 8000
+
+/** The server's health check sits at its root, next to /api/v1. */
+export function readyUrl(apiUrl) {
+  return apiUrl ? `${apiUrl.replace(/\/+$/, '').replace(/\/api\/v\d+$/, '')}/ready` : null
+}
+
+/**
+ * What the page checks, each time it opens, from the reader's own browser: the services the demo needs. `kind` says how:
+ * fetch (a small request whose answer must be OK), image (a map tile that must load) or off (nothing to check here).
+ */
+export function serviceChecks({ apiUrl, base = '/' } = {}) {
+  const site = base.replace(/\/?$/, '/')
+  const ready = readyUrl(apiUrl)
+  return [
+    { id: 'web', name: 'This website', detail: 'The app and this page, served by Vercel', kind: 'fetch', url: `${site}favicon.svg` },
+    { id: 'atlas', name: 'Water atlas data', detail: 'District and Dhaka files that ship with the app', kind: 'fetch', url: `${site}atlas/country.json`, method: 'HEAD' },
+    { id: 'sat', name: 'Satellite search', detail: 'Earth Search (Element 84), where the browser finds Sentinel-2 scenes', kind: 'fetch', url: 'https://earth-search.aws.element84.com/v1/' },
+    { id: 'imagery', name: 'Map imagery', detail: 'Esri World Imagery, the aerial photos under the maps', kind: 'image', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/12/1769/3076' },
+    ready
+      ? { id: 'api', name: 'TerraLink API', detail: 'The server: database, models, emails', kind: 'fetch', url: ready }
+      : { id: 'api', name: 'TerraLink API', detail: 'Not connected in this build. The demo runs without it.', kind: 'off' },
+  ]
+}
+
+/** A finished check in words: up, slow (answered, but took 1.5 s or more), down (failed or timed out), or off. */
+export function checkState({ ok, ms, off = false }) {
+  if (off) return 'off'
+  if (!ok) return 'down'
+  return ms >= SLOW_MS ? 'slow' : 'up'
+}
+
+/** One line for all the checks, for the header: the worst state wins, and a service that is off does not count against it. */
+export function statusSummary(results) {
+  const list = Object.values(results ?? {})
+  if (!list.length || list.some((r) => r.state === 'checking')) return { state: 'checking', text: 'Checking services…' }
+  const down = list.filter((r) => r.state === 'down')
+  const slow = list.filter((r) => r.state === 'slow')
+  if (down.length) return { state: 'down', text: down.length === 1 ? `${down[0].name} is down` : `${down.length} services down` }
+  if (slow.length) return { state: 'slow', text: slow.length === 1 ? `${slow[0].name} is slow` : `${slow.length} services slow` }
+  return { state: 'up', text: 'All services up' }
+}
+
 const WORDS_PER_MINUTE = 200
 
 /** Minutes to read some Markdown at an ordinary pace, at least 1. Diagrams and live blocks do not count as words. */

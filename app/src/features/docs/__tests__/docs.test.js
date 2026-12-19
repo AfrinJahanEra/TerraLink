@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
 import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
-  assetUrl, builtInDocs, closedNotice, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
+  assetUrl, builtInDocs, checkState, closedNotice, readyUrl, serviceChecks, statusSummary, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
   nextSections, partsSummary, photoUrl, readingMinutes, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
@@ -62,7 +62,7 @@ test('the special blocks: live numbers and diagrams, and nothing else is treated
   const blocks = parseMarkdown('```live:stats\n```\n\n```live:nope\n```\n\n```diagram\nA -> B\n```\n\n```diagramish\nx\n```')
   assert.deepEqual(blocks.map((block) => block.type), ['live', 'code', 'diagram', 'code'])
   assert.equal(blocks[0].kind, 'stats')
-  assert.deepEqual(LIVE_KINDS, ['stats', 'features', 'models', 'api', 'team'])
+  assert.deepEqual(LIVE_KINDS, ['stats', 'features', 'models', 'api', 'team', 'status'])
   assert.equal(blocks[2].rows[0].boxes.length, 2)
 })
 
@@ -427,4 +427,32 @@ test('every screenshot the shipped gallery names is in the app\'s public folder,
     assert.ok(readFileSync(new URL(`../../../../public${item.src}`, import.meta.url)).length > 10000, item.src)
     assert.ok(readFileSync(new URL(`../../../../public${item.src.replace('/docs/screens/', '/docs/screens/thumbs/')}`, import.meta.url)).length > 5000, item.src)
   }
+})
+
+// --- service status ------------------------------------------------------------------------------------------------------
+
+test('the health check is at the server root, and with no server the API row says so instead of failing', () => {
+  assert.equal(readyUrl('https://api.example.org/api/v1'), 'https://api.example.org/ready')
+  assert.equal(readyUrl('http://127.0.0.1:8000/api/v1/'), 'http://127.0.0.1:8000/ready')
+  assert.equal(readyUrl(''), null)
+  const none = serviceChecks({ apiUrl: '', base: '/' })
+  assert.deepEqual(none.map((c) => c.id), ['web', 'atlas', 'sat', 'imagery', 'api'])
+  assert.equal(none.find((c) => c.id === 'api').kind, 'off')
+  assert.equal(none.find((c) => c.id === 'web').url, '/favicon.svg')
+  const withServer = serviceChecks({ apiUrl: 'https://api.example.org/api/v1', base: '/app' })
+  assert.equal(withServer.find((c) => c.id === 'api').url, 'https://api.example.org/ready')
+  assert.equal(withServer.find((c) => c.id === 'atlas').url, '/app/atlas/country.json')
+  assert.ok(withServer.every((c) => c.kind === 'off' || /^(https:\/\/|\/)/.test(c.url)))
+})
+
+test('a check is up, slow from 1.5 s, down when it failed, and the header shows the worst, ignoring what is off', () => {
+  assert.equal(checkState({ ok: true, ms: 200 }), 'up')
+  assert.equal(checkState({ ok: true, ms: 1500 }), 'slow')
+  assert.equal(checkState({ ok: false, ms: 90 }), 'down')
+  assert.equal(checkState({ off: true }), 'off')
+  const r = (name, state) => ({ name, state })
+  assert.equal(statusSummary({ a: r('A', 'up'), b: r('B', 'checking') }).state, 'checking')
+  assert.deepEqual(statusSummary({ a: r('A', 'up'), b: r('API', 'off') }), { state: 'up', text: 'All services up' })
+  assert.deepEqual(statusSummary({ a: r('Map imagery', 'slow'), b: r('B', 'up') }), { state: 'slow', text: 'Map imagery is slow' })
+  assert.deepEqual(statusSummary({ a: r('A', 'down'), b: r('B', 'down'), c: r('C', 'slow') }), { state: 'down', text: '2 services down' })
 })

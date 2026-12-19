@@ -5,10 +5,12 @@ import { Logo } from '@/shared/components/Logo'
 import { API_URL } from '@/shared/services/api'
 import { cn } from '@/shared/utils/cn'
 import { useApp } from '@/store/useApp'
-import { GROUPS, assetUrl, featureSummary, groupSections, nextSections, partsSummary, readingMinutes, searchSections, teamToShow, whenText } from './docsModel'
+import { GROUPS, assetUrl, featureSummary, statusSummary, groupSections, nextSections, partsSummary, readingMinutes, searchSections, teamToShow, whenText } from './docsModel'
 import { buildMarkdown, exportFileName } from './exportMarkdown'
 import { Markdown } from './Markdown'
 import { PresentMode } from './PresentMode'
+import { STATE_STYLE } from './statusStyle'
+import { useServiceStatus } from './useServiceStatus'
 import { useDocsPage } from './useDocsPage'
 
 const REPO = 'https://github.com/AfrinJahanEra/TerraLink'
@@ -232,6 +234,18 @@ function ReadingProgress() {
   )
 }
 
+/** The services the page relies on, in one line, in the header. It links to the full list in the Performance section. */
+function StatusPill({ status }) {
+  const summary = statusSummary(status.results)
+  const style = STATE_STYLE[summary.state]
+  return (
+    <a href="#system-status" title="Checked from your browser when this page opened" className="hidden h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-white/85 transition hover:bg-white/10 hover:text-white md:inline-flex print:hidden">
+      <span aria-hidden="true" className={cn('size-2 rounded-full ring-2 ring-white/30', style.dot)} />
+      <span aria-live="polite">{summary.text}</span>
+    </a>
+  )
+}
+
 function ExportMenu({ onMarkdown, onPrint, onCopy }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -390,7 +404,8 @@ function DocsView({ page, canEdit }) {
   const present = useCallback(() => setSlide('title'), [setSlide])
   const stopPresenting = useCallback(() => setSlide(null), [setSlide])
   const following = useMemo(() => nextSections(groups.flatMap((group) => group.sections)), [groups])
-  const context = { live: data.live, team, apiUrl: API_URL }
+  const status = useServiceStatus({ apiUrl: API_URL })
+  const context = { live: data.live, team, apiUrl: API_URL, status }
 
   useEffect(() => {
     const previous = document.title
@@ -422,6 +437,7 @@ function DocsView({ page, canEdit }) {
             {query && <button type="button" aria-label="Clear the search" onClick={() => setQuery('')} className="absolute right-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-white/70 hover:text-white"><X size={14} /></button>}
           </label>
           <div className="ml-auto flex items-center gap-2 sm:ml-0">
+            <StatusPill status={status} />
             <button type="button" onClick={present} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10 print:hidden">
               <Presentation size={15} aria-hidden="true" /><span className="hidden sm:inline">Present</span>
             </button>

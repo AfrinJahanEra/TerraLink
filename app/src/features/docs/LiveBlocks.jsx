@@ -1,7 +1,9 @@
-import { Briefcase, ChevronRight, ChevronsUpDown, GraduationCap, Mail, Search } from 'lucide-react'
+import { Briefcase, ChevronRight, ChevronsUpDown, GraduationCap, Mail, RefreshCw, Search } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/shared/utils/cn'
-import { STAT_LABELS, endpointList, featureStatus, featureSummary, initialsOf, photoUrl, whenText } from './docsModel'
+import { SLOW_MS, STAT_LABELS, endpointList, featureStatus, featureSummary, initialsOf, photoUrl, statusSummary, whenText } from './docsModel'
+import { STATE_STYLE } from './statusStyle'
+import { useServiceStatus } from './useServiceStatus'
 
 
 function Unavailable({ what, one = false }) {
@@ -263,8 +265,50 @@ export function TeamGrid({ team, apiUrl }) {
   )
 }
 
+function StatusTable({ status }) {
+  const { results, checkedAt, recheck } = status
+  const summary = statusSummary(results)
+  return (
+    <div id="system-status" className="scroll-mt-24 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-slate-500">Checked from your browser when this page opened{checkedAt ? `, at ${checkedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}. Nothing is stored.</p>
+        <button type="button" onClick={recheck} disabled={summary.state === 'checking'} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50 print:hidden">
+          <RefreshCw size={13} aria-hidden="true" className={summary.state === 'checking' ? 'animate-spin' : ''} />Check again
+        </button>
+      </div>
+      <p className={cn('flex items-center gap-2 border-b border-slate-300 pb-2 text-sm font-semibold', STATE_STYLE[summary.state].text)} aria-live="polite">
+        <span aria-hidden="true" className={cn('size-2 rounded-full', STATE_STYLE[summary.state].dot)} />{summary.text}
+      </p>
+      <ul className="divide-y divide-slate-100">
+        {Object.values(results).map((service) => {
+          const style = STATE_STYLE[service.state]
+          return (
+            <li key={service.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-slate-900">{service.name}</span>
+                <span className="block text-xs text-slate-500">{service.detail}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                {service.ms != null && <span className={cn('text-xs tabular-nums', service.ms >= SLOW_MS ? 'font-semibold text-amber-700' : 'text-slate-500')}>{service.ms} ms</span>}
+                <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold', style.text)}><span aria-hidden="true" className={cn('size-1.5 rounded-full', style.dot)} />{style.label}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** In the editor's preview there is no page-wide check to share, so the block runs its own. */
+function SelfCheckingStatus({ apiUrl }) {
+  const status = useServiceStatus({ apiUrl })
+  return <StatusTable status={status} />
+}
+
 /** One of the special ```live:... blocks in a section's text. */
-export function LiveBlock({ kind, live, team, apiUrl }) {
+export function LiveBlock({ kind, live, team, apiUrl, status }) {
+  if (kind === 'status') return status ? <StatusTable status={status} /> : <SelfCheckingStatus apiUrl={apiUrl} />
   if (kind === 'stats') return <Stats live={live} />
   if (kind === 'features') return <Features live={live} />
   if (kind === 'models') return <Models live={live} />

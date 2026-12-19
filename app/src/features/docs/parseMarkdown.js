@@ -7,12 +7,13 @@
  * ```diagram (boxes and arrows), ```figures (big numbers,
  * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top), ```gallery
  * (screenshots, one `image | caption` a line) and ```live:stats,
- * ```live:features, ```live:models, ```live:api, ```live:team (numbers read from the running system).
+ * ```live:features, ```live:models, ```live:api, ```live:team (numbers read from the running system) and ```live:status
+ * (the services the page relies on, checked from the reader's browser).
  */
 import { parseDiagram } from './parseDiagram.js'
 import { parseFlow } from './parseFlow.js'
 
-export const LIVE_KINDS = ['stats', 'features', 'models', 'api', 'team']
+export const LIVE_KINDS = ['stats', 'features', 'models', 'api', 'team', 'status']
 
 const FENCE = /^```\s*([\w:-]*)\s*$/
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/

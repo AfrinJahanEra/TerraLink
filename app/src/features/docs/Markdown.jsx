@@ -188,9 +188,9 @@ function Block({ block, context }) {
 }
 
 /** Draws a section's Markdown. `context` carries the live numbers and the team for the special blocks. */
-export const Markdown = memo(function Markdown({ text, live, team, apiUrl }) {
+export const Markdown = memo(function Markdown({ text, live, team, apiUrl, status }) {
   const blocks = useMemo(() => parseMarkdown(text), [text])
-  const context = { live, team, apiUrl }
+  const context = { live, team, apiUrl, status }
   return (
     <div className="space-y-5">
       {blocks.map((block, index) => <Block key={index} block={block} context={context} />)}

@@ -6,7 +6,7 @@
 import { diagramToText, parseDiagram } from './parseDiagram.js'
 import { flowToText, parseFlow } from './parseFlow.js'
 import { parseBars, parseFigures, parseGallery } from './parseMarkdown.js'
-import { GROUPS, STAT_LABELS, endpointList, featureStatus, whenText } from './docsModel.js'
+import { GROUPS, STAT_LABELS, endpointList, featureStatus, serviceChecks, whenText } from './docsModel.js'
 
 const NOT_HERE = '_These live numbers appear when the page is served with the TerraLink server._'
 const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
@@ -32,6 +32,10 @@ function liveText(kind, live, team) {
     if (!live.models.length) return '_No ONNX models are installed on this server._'
     if (live.models.some((m) => m.size_mb == null)) return table(['Model', 'What it does', 'Measured', 'Licence'], live.models.map((m) => [`${m.name} (${m.folder}/${m.file})`, m.role, m.metrics, m.licence]))
     return table(['Model', 'File', 'Folder', 'Size (MB)'], live.models.map((m) => [m.name, m.file, m.folder, m.size_mb]))
+  }
+  if (kind === 'status') {
+    const rows = serviceChecks({ apiUrl: live?.saved_at ? null : 'server' }).map((check) => [check.name, check.detail])
+    return `_Checked from the reader's browser each time the page opens; a file cannot hold the result. What is checked:_\n\n${table(['Service', 'What it is'], rows)}`
   }
   if (kind === 'api') {
     const list = endpointList(live)

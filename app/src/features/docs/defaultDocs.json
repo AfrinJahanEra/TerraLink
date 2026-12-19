@@ -181,7 +181,10 @@
       "id": "performance",
       "title": "Performance",
       "group": "technical",
-      "body": "Measured numbers, and the limits we put on the public side:\n\n| What | Figure |\n|---|---|\n| Waste detection on a phone photo | About 182 ms on CPU (RF-DETR Nano, 384 px input) |\n| Satellite tile segmentation | About 28 ms per tile (SegFormer-B0), 57 ms (U-Net R34) |\n| Largest upload | 10 MB; photos are checked, turned upright and cut to 1600 px on the long side |\n| Public reads | 120 requests a minute per address |\n| Photo uploads | 15 a minute per address; report submissions 10 a minute |\n| Database pool | 1 to 10 connections, 30 s command timeout |\n\nThe models run on CPU on purpose: a free VM is enough, and the detector is fast enough that a photo is checked while the resident waits.\n"
+      "body": "**Right now**, checked from your browser each time this page opens: the services the page and the demo rely on, and how long each took to answer.\n\n```live:status\n```\n\nMeasured numbers, and the limits we put on the public side:\n\n| What | Figure |\n|---|---|\n| Waste detection on a phone photo | About 182 ms on CPU (RF-DETR Nano, 384 px input) |\n| Satellite tile segmentation | About 28 ms per tile (SegFormer-B0), 57 ms (U-Net R34) |\n| Largest upload | 10 MB; photos are checked, turned upright and cut to 1600 px on the long side |\n| Public reads | 120 requests a minute per address |\n| Photo uploads | 15 a minute per address; report submissions 10 a minute |\n| Database pool | 1 to 10 connections, 30 s command timeout |\n\nThe models run on CPU on purpose: a free VM is enough, and the detector is fast enough that a photo is checked while the resident waits.",
+      "replaces": [
+        "ce45dbb81e83cfb7"
+      ]
     },
     {
       "id": "security",
