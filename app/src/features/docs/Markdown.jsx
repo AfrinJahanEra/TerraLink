@@ -6,6 +6,7 @@ import { Diagram } from './Diagram'
 import { Flow } from './Flow'
 import { Gallery } from './Gallery'
 import { LiveBlock } from './LiveBlocks'
+import { Pipeline } from './Pipelines'
 import { isInternal, parseInline, parseMarkdown } from './parseMarkdown'
 
 function Inline({ pieces }) {
@@ -185,6 +186,8 @@ function Block({ block, context }) {
       return <Diagram rows={block.rows} />
     case 'live':
       return <LiveBlock kind={block.kind} {...context} />
+    case 'pipeline':
+      return <Pipeline kind={block.kind} />
     default:
       return null
   }

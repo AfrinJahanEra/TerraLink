@@ -7,6 +7,7 @@ import { architectureToText, parseArchitecture } from './parseArchitecture.js'
 import { diagramToText, parseDiagram } from './parseDiagram.js'
 import { flowToText, parseFlow } from './parseFlow.js'
 import { parseBars, parseFigures, parseGallery } from './parseMarkdown.js'
+import SAMPLES from './pipelineSamples.json' with { type: 'json' }
 import { GROUPS, STAT_LABELS, endpointList, featureStatus, serviceChecks, whenText } from './docsModel.js'
 
 const NOT_HERE = '_These live numbers appear when the page is served with the TerraLink server._'
@@ -57,10 +58,20 @@ function liveText(kind, live, team) {
   return ''
 }
 
+function pipelineText(kind) {
+  if (kind === 'waste') {
+    const rows = SAMPLES.samples.map((s) => [s.title, s.result.hasWaste ? `${s.result.detections.length} areas, ${s.result.coverage}% of the photo, severity ${s.result.severity}` : 'no waste', `${s.ms} ms`])
+    return `_The photo check, run with the real detector (version ${SAMPLES.model_version}, threshold ${SAMPLES.threshold}) on sample photos from Wikimedia Commons (CC BY-SA):_\n\n${table(['Photo', 'What it found', 'Time'], rows)}`
+  }
+  if (kind === 'satellite') return "_The satellite segmenter's saved monthly results on Hatirjheel and Gulshan–Baridhara Lake: open the page to explore them month by month._"
+  return ''
+}
+
 /** Writes the special blocks of one section's text out as plain Markdown. */
 export function expandBlocks(body, live, team) {
   return String(body ?? '')
     .replace(/```live:(\w+)[ \t]*\n```/g, (_, kind) => liveText(kind, live, team))
+    .replace(/```pipeline:(\w+)[ \t]*\n```/g, (_, kind) => pipelineText(kind))
     .replace(/```diagram[ \t]*\n([\s\S]*?)```/g, (_, text) => `\`\`\`text\n${diagramToText(parseDiagram(text))}\n\`\`\``)
     .replace(/```flow[ \t]*\n([\s\S]*?)```/g, (_, text) => flowToText(parseFlow(text)))
     .replace(/```figures[ \t]*\n([\s\S]*?)```/g, (_, text) => table(['Figure', 'What it is'], parseFigures(text).map((f) => [`**${f.value}**`, f.label])))

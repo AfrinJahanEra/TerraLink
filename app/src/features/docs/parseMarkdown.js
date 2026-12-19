@@ -6,7 +6,8 @@
  * *italic*, `code` and [links](https://...). Special code blocks: ```flow (a process in lanes and steps, see parseFlow.js),
  * ```diagram (boxes and arrows), ```figures (big numbers,
  * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top), ```gallery
- * (screenshots, one `image | caption` a line), ```architecture (a map of the system, see parseArchitecture.js) and ```live:stats,
+ * (screenshots, one `image | caption` a line), ```architecture (a map of the system, see parseArchitecture.js), ```pipeline:waste
+ * and ```pipeline:satellite (the two AI checks, step by step, on saved real output) and ```live:stats,
  * ```live:features, ```live:models, ```live:api, ```live:team, ```live:activity (numbers read from the running system) and ```live:status
  * (the services the page relies on, checked from the reader's browser).
  */
@@ -15,6 +16,7 @@ import { parseDiagram } from './parseDiagram.js'
 import { parseFlow } from './parseFlow.js'
 
 export const LIVE_KINDS = ['stats', 'features', 'models', 'api', 'team', 'status', 'activity']
+export const PIPELINE_KINDS = ['waste', 'satellite']
 
 const FENCE = /^```\s*([\w:-]*)\s*$/
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/
@@ -150,6 +152,7 @@ export function parseMarkdown(source) {
       else if (gallery.length) blocks.push({ type: 'gallery', items: gallery })
       else if (map?.layers.length) blocks.push({ type: 'architecture', map })
       else if (lang.startsWith('live:') && LIVE_KINDS.includes(lang.slice(5))) blocks.push({ type: 'live', kind: lang.slice(5) })
+      else if (lang.startsWith('pipeline:') && PIPELINE_KINDS.includes(lang.slice(9))) blocks.push({ type: 'pipeline', kind: lang.slice(9) })
       else blocks.push({ type: 'code', lang, text: body.join('\n') })
       continue
     }

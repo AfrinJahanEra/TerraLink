@@ -15,6 +15,7 @@ import { LIVE_KINDS, parseBars, parseFigures, parseGallery, parseInline, parseMa
 const defaults = JSON.parse(readFileSync(new URL('../defaultDocs.json', import.meta.url), 'utf8'))
 const apiList = JSON.parse(readFileSync(new URL('../apiList.json', import.meta.url), 'utf8'))
 const snapshot = JSON.parse(readFileSync(new URL('../docsSnapshot.json', import.meta.url), 'utf8'))
+const samples = JSON.parse(readFileSync(new URL('../pipelineSamples.json', import.meta.url), 'utf8'))
 const text = (pieces) => pieces.map((piece) => piece.text ?? text(piece.children ?? [])).join('')
 
 // --- reading Markdown ----------------------------------------------------------------------------------------------------
@@ -579,4 +580,31 @@ test('only a public GET with nothing to fill in can be sent from the page, and o
   assert.equal(canTry(endpoint('GET', '/api/v1/public/reports/{report_id}', 'public'), 'https://x/api/v1'), false)
   assert.equal(canTry(endpoint('GET', '/api/v1/tasks'), 'https://x/api/v1'), false)
   assert.equal(canTry(endpoint('POST', '/api/v1/public/reports', 'public'), 'https://x/api/v1'), false)
+})
+
+// --- the AI pipelines ----------------------------------------------------------------------------------------------------
+
+test('the photo walk-through shows what the real detector returned, with its images and credits, on waste and on a clean shore', () => {
+  assert.equal(samples.threshold, 0.214)
+  assert.match(samples.model_version, /^[0-9a-f]{12}$/)
+  assert.ok(samples.samples.some((s) => s.result.hasWaste) && samples.samples.some((s) => !s.result.hasWaste))
+  for (const sample of samples.samples) {
+    assert.match(sample.credit, /CC BY-SA/)
+    for (const file of [sample.image, sample.input]) assert.ok(readFileSync(new URL(`../../../../public${file}`, import.meta.url)).length > 5000, file)
+    const r = sample.result
+    assert.equal(r.detections.length > 0, r.hasWaste)
+    assert.ok(r.detections.every((d) => d.confidence >= samples.threshold && ['x', 'y', 'w', 'h'].every((k) => d.box[k] >= 0 && d.box[k] <= 1)))
+    assert.ok(sample.ms > 0 && sample.ms < 5000)
+  }
+})
+
+test('pipeline blocks are known kinds, and the export says what the detector found', () => {
+  assert.deepEqual(parseMarkdown('```pipeline:waste\n```\n\n```pipeline:satellite\n```').map((b) => [b.type, b.kind]), [['pipeline', 'waste'], ['pipeline', 'satellite']])
+  assert.equal(parseMarkdown('```pipeline:nope\n```')[0].type, 'code')
+  const out = expandBlocks('```pipeline:waste\n```\n\n```pipeline:satellite\n```', null, [])
+  assert.match(out, /\| Floating plastic, Buriganga River \| \d+ areas/)
+  assert.match(out, /\| Hatirjheel, a clean shore \| no waste \|/)
+  assert.match(out, /segmenter's saved monthly results/)
+  const ai = defaults.sections.find((s) => s.id === 'ai-layer').body
+  assert.ok(ai.includes('```pipeline:waste') && ai.includes('```pipeline:satellite'))
 })
