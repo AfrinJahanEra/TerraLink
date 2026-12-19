@@ -6,7 +6,7 @@ SECTION_COLUMNS = """id, title, group_name as "group", position, body, draft_bod
 TEAM_COLUMNS = """id, name, role, email,
                   case when photo is null then null else extract(epoch from updated_at)::bigint end as photo_version"""
 
-# Counts only: no names, no money, nothing a visitor could not already see on Explore or the water atlas.
+# Counts only, here and in ACTIVITY_SQL: no names, no amounts of money, no text anyone wrote.
 STATS_SQL = """
 select
   (select count(*) from sites) as sites,
@@ -19,6 +19,20 @@ select
   (select count(*) from waste_analyses) as waste_scans,
   (select count(*) from volunteer_profiles where status = 'approved') as volunteers,
   (select count(*) from documents where status = 'ready') as documents
+"""
+
+# How many of each happened in each week from $1 (a Monday, week 0) up to but not including $2. The same records count here
+# as in STATS_SQL: a rejected report and a cancelled task are left out of both.
+ACTIVITY_SQL = """
+select series, floor(extract(epoch from happened - $1::timestamptz) / 604800)::int as week, count(*) as total
+from (
+  select 'reports' as series, created_at as happened from community_reports where status <> 'rejected'
+  union all select 'tasks_created', created_at from tasks where status <> 'cancelled'
+  union all select 'tasks_completed', completed_at from tasks where status = 'completed'
+  union all select 'expenses', created_at from expenses
+) as moments
+where happened >= $1::timestamptz and happened < $2::timestamptz
+group by 1, 2
 """
 
 
@@ -206,3 +220,8 @@ class DocsRepository:
     async def stats(self) -> dict[str, int]:
         row = await self.db.fetchrow(STATS_SQL)
         return {key: int(value) for key, value in row.items()}
+
+    async def activity(self, start: datetime, stop: datetime) -> dict[tuple[str, int], int]:
+        """Counts by (series, week number from `start`). A week with nothing in it has no entry."""
+        rows = await self.db.fetch(ACTIVITY_SQL, start, stop)
+        return {(row["series"], row["week"]): row["total"] for row in rows}

@@ -37,7 +37,7 @@ function liveText(kind, live, team) {
   }
   if (kind === 'activity') {
     const activity = live?.activity
-    if (!activity?.series?.length) return NOT_HERE
+    if (!activity?.series?.length) return '_There was no weekly activity to show._'
     const rows = activity.weeks.map((week, i) => [`Week of ${week}`, ...activity.series.map((series) => series.counts[i])])
     const source = live.saved_at ? 'from the demo workspace in the browser that exported this file' : 'from the database'
     return `_A week at a time, ${source}._\n\n${table(['Week', ...activity.series.map((series) => series.label)], rows)}`
