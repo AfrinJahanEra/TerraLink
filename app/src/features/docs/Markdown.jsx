@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
 import { Diagram } from './Diagram'
 import { Flow } from './Flow'
+import { Gallery } from './Gallery'
 import { LiveBlock } from './LiveBlocks'
 import { isInternal, parseInline, parseMarkdown } from './parseMarkdown'
 
@@ -173,6 +174,8 @@ function Block({ block, context }) {
       return <Figures items={block.items} />
     case 'bars':
       return <Bars caption={block.caption} bars={block.bars} />
+    case 'gallery':
+      return <Gallery items={block.items} />
     case 'flow':
       return <Flow flow={block.flow} />
     case 'diagram':

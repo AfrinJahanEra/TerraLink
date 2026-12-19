@@ -4,11 +4,11 @@ import { test } from 'node:test'
 import { diagramToText, parseBox, parseDiagram } from '../parseDiagram.js'
 import { FLOW_SIZE, flowToText, layoutFlow, parseFlow } from '../parseFlow.js'
 import {
-  builtInDocs, closedNotice, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
+  assetUrl, builtInDocs, closedNotice, describeState, endpointList, featureStatus, featureSummary, fromDateTimeLocal, groupSections, initialsOf,
   nextSections, partsSummary, photoUrl, readingMinutes, searchSections, teamToShow, toDateTimeLocal, windowProblem,
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
-import { LIVE_KINDS, parseBars, parseFigures, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
+import { LIVE_KINDS, parseBars, parseFigures, parseGallery, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
 
 const defaults = JSON.parse(readFileSync(new URL('../defaultDocs.json', import.meta.url), 'utf8'))
 const apiList = JSON.parse(readFileSync(new URL('../apiList.json', import.meta.url), 'utf8'))
@@ -403,4 +403,28 @@ test('the two parts are summed from the shipped text, and each section knows the
   assert.deepEqual(next.problem, { id: 'solution', title: 'The solution', newPart: null })
   assert.deepEqual(next.vision, { id: 'overview', title: 'Overview', newPart: 'Technical documentation' })
   assert.equal(next.changelog, null)
+})
+
+// --- the gallery ---------------------------------------------------------------------------------------------------------
+
+test('a gallery keeps site paths and https images with a caption, and drops anything else', () => {
+  const items = parseGallery('/docs/screens/a.jpg | The A screen\nhttps://example.org/b.png | B\njavascript:alert(1) | bad\n//evil.org/x.jpg | bad\n/no caption.jpg |\nno pipe here')
+  assert.deepEqual(items, [{ src: '/docs/screens/a.jpg', caption: 'The A screen' }, { src: 'https://example.org/b.png', caption: 'B' }])
+  assert.deepEqual(parseMarkdown('```gallery\n/x.jpg | X\n```').map((b) => b.type), ['gallery'])
+  assert.equal(parseMarkdown('```gallery\nnothing usable\n```')[0].type, 'code') // an empty gallery shows what was typed
+  assert.equal(plainText('```gallery\n/docs/screens/a.jpg | Budget per lake\n```'), 'Budget per lake') // search finds captions, not paths
+  assert.equal(expandBlocks('```gallery\n/docs/screens/a.jpg | Budget\n```', null, []), '- **Budget** (`/docs/screens/a.jpg`)')
+  assert.equal(assetUrl('/docs/screens/a.jpg', '/app/'), '/app/docs/screens/a.jpg')
+  assert.equal(assetUrl('https://x.org/a.png', '/app/'), 'https://x.org/a.png')
+})
+
+test('every screenshot the shipped gallery names is in the app\'s public folder, with a thumbnail', () => {
+  const demo = defaults.sections.find((s) => s.id === 'product-demo')
+  const block = /```gallery\n([\s\S]*?)```/.exec(demo.body)
+  const items = parseGallery(block[1])
+  assert.equal(items.length, 8)
+  for (const item of items) {
+    assert.ok(readFileSync(new URL(`../../../../public${item.src}`, import.meta.url)).length > 10000, item.src)
+    assert.ok(readFileSync(new URL(`../../../../public${item.src.replace('/docs/screens/', '/docs/screens/thumbs/')}`, import.meta.url)).length > 5000, item.src)
+  }
 })

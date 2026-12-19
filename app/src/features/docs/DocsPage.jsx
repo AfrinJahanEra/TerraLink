@@ -5,7 +5,7 @@ import { Logo } from '@/shared/components/Logo'
 import { API_URL } from '@/shared/services/api'
 import { cn } from '@/shared/utils/cn'
 import { useApp } from '@/store/useApp'
-import { GROUPS, featureSummary, groupSections, nextSections, partsSummary, readingMinutes, searchSections, teamToShow, whenText } from './docsModel'
+import { GROUPS, assetUrl, featureSummary, groupSections, nextSections, partsSummary, readingMinutes, searchSections, teamToShow, whenText } from './docsModel'
 import { buildMarkdown, exportFileName } from './exportMarkdown'
 import { Markdown } from './Markdown'
 import { useDocsPage } from './useDocsPage'
@@ -286,6 +286,28 @@ function WaysIn({ parts }) {
   )
 }
 
+/** A real screen of the product under the hero, in a browser frame, cut off at the bottom; the rest are in the gallery. */
+function ProductShot() {
+  return (
+    <figure className="mt-10 print:hidden">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_24px_60px_-30px_rgba(15,23,42,0.35)]">
+        <div aria-hidden="true" className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-2">
+          <span className="size-2.5 rounded-full bg-slate-300" /><span className="size-2.5 rounded-full bg-slate-300" /><span className="size-2.5 rounded-full bg-slate-300" />
+          <span className="ml-3 truncate rounded-md bg-white px-3 py-0.5 text-[11px] text-slate-500 ring-1 ring-slate-200">terralink-probah.vercel.app/community</span>
+        </div>
+        <div className="relative max-h-[26rem] overflow-hidden">
+          <img src={assetUrl('/docs/screens/01-reports.jpg')} alt="The Reports page: the project manager's queue of resident reports, with one report open showing its lake photo, place, reporter and review form." width={1600} height={1000} className="block h-auto w-full" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-transparent" />
+        </div>
+      </div>
+      <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>The project manager&rsquo;s queue of resident reports, from the demo.</span>
+        <a href="#product-demo" className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-900">See every screen<ArrowRight size={13} aria-hidden="true" /></a>
+      </figcaption>
+    </figure>
+  )
+}
+
 function Hero({ live, parts }) {
   const features = featureSummary(live)
   const chips = [
@@ -321,6 +343,7 @@ function Hero({ live, parts }) {
           </figcaption>
         </figure>
       </div>
+      <ProductShot />
     </section>
   )
 }

@@ -5,7 +5,7 @@
  */
 import { diagramToText, parseDiagram } from './parseDiagram.js'
 import { flowToText, parseFlow } from './parseFlow.js'
-import { parseBars, parseFigures } from './parseMarkdown.js'
+import { parseBars, parseFigures, parseGallery } from './parseMarkdown.js'
 import { GROUPS, STAT_LABELS, endpointList, featureStatus, whenText } from './docsModel.js'
 
 const NOT_HERE = '_These live numbers appear when the page is served with the TerraLink server._'
@@ -52,6 +52,7 @@ export function expandBlocks(body, live, team) {
     .replace(/```diagram[ \t]*\n([\s\S]*?)```/g, (_, text) => `\`\`\`text\n${diagramToText(parseDiagram(text))}\n\`\`\``)
     .replace(/```flow[ \t]*\n([\s\S]*?)```/g, (_, text) => flowToText(parseFlow(text)))
     .replace(/```figures[ \t]*\n([\s\S]*?)```/g, (_, text) => table(['Figure', 'What it is'], parseFigures(text).map((f) => [`**${f.value}**`, f.label])))
+    .replace(/```gallery[ \t]*\n([\s\S]*?)```/g, (_, text) => parseGallery(text).map((item) => `- **${item.caption}** (\`${item.src}\`)`).join('\n'))
     .replace(/```bars[ \t]*\n([\s\S]*?)```/g, (_, text) => {
       const { caption, bars } = parseBars(text)
       const rows = table(['', 'Value'], bars.map((bar) => [bar.label, bar.text]))

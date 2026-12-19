@@ -118,6 +118,11 @@ export function endpointList(live) {
   return { groups: from.api, total: from.api_total, open: from.api_public, saved: !live?.api }
 }
 
+/** A path on this site works under any base path the app is served from; an https address is used as it is. */
+export function assetUrl(src, base = import.meta.env?.BASE_URL ?? '/') {
+  return src.startsWith('/') ? `${base.replace(/\/?$/, '/')}${src.slice(1)}` : src
+}
+
 export function teamToShow(team, fallback) {
   return team?.length ? team : teamFrom(fallback)
 }
