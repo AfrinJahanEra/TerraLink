@@ -9,6 +9,7 @@ What makes it different from a static page: the numbers and lists that describe 
 | On the page | Where it comes from |
 |---|---|
 | Counts (water bodies, reports, verified reports, tasks, completed tasks, satellite comparisons and observations, waste scans, approved volunteers, documents) | One aggregate SQL query. Only counts: no names, emails or report text. |
+| Weekly charts (reports sent, tasks created and completed, costs recorded) | One SQL query that counts the same records by week, for the 12 weeks (Monday to Sunday, UTC) up to this one. Counts only: how many costs were recorded, never the amounts. |
 | Feature matrix ("4 of 9 running") | Checked from this server's settings: a feature with no key or no model file says **Not set up**. |
 | Installed models | The `.onnx` files found on disk, with their sizes. |
 | API explorer (every endpoint, grouped, searchable) | The server's own OpenAPI document, so a new route appears without anyone editing the page. Each summary is the first paragraph of the route's description. When no server answers, the page shows `app/src/features/docs/apiList.json`, the same list saved from the code by `python -m scripts.export_api_list` (run it in `server/` after changing an endpoint; `tests/test_docs.py` fails until you do). |
@@ -104,7 +105,7 @@ The demo on Vercel has no TerraLink server, so the page shows facts saved from t
 | Photo-check walk-through | `pipelineSamples.json` and `app/public/docs/pipeline/`, written by `python -m scripts.export_docs_samples` in `server/` (needs the model weights) |
 | Service status | Checked live from the browser; the API row says "Not connected" |
 
-Run the scripts again after a change they describe: new endpoints, a merged pull request, new model results. With a server, the counts, features, models and endpoints are read live as before.
+Run the scripts again after a change they describe: new endpoints, a merged pull request, new model results. With a server, the counts, weekly charts, features, models and endpoints are read live.
 
 ## Other parts of the page
 
@@ -128,4 +129,4 @@ The market figures (TAM, SAM, SOM), the prices, the forecast and the ask in thos
 - `server/tests/test_docs.py`: the access rule, slugs, defaults (including the figures and bars blocks), which shipped text is replaced, photo cropping, model file discovery. No database.
 - `server/tests/db/test_docs_api.py`: the whole flow against a real Postgres (switch, schedule, drafts, order, team photos, permissions, validation, and new shipped text reaching untouched sections only).
 - `app/src/features/docs/__tests__/docs.test.js`: the Markdown, diagram, flow (including that no arrow crosses a box), figures, bars, gallery and architecture parsers, search, date handling, export, the saved snapshot, reading time, service checks, weekly counts, request examples, the photo samples and the changelog.
-- `server/tests/test_docs.py` also checks that `apiList.json` holds the current request shapes.
+- `server/tests/test_docs.py` also checks that `apiList.json` holds the current request shapes, and that the weekly series have the same names on the server and in the app.

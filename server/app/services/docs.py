@@ -8,7 +8,7 @@ import hashlib
 import io
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -19,6 +19,8 @@ from PIL import Image, ImageOps
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.repositories.docs import DocsRepository
 from app.schemas.docs import (
+    Activity,
+    ActivitySeries,
     DocsAdmin,
     DocsPublic,
     DocsSettingsIn,
@@ -44,6 +46,14 @@ PHOTO_QUALITY = 85
 REQUIRED_SECTION = (
     "team"  # the pitch deck must have a Team section (the evaluation asks for it), so it cannot be deleted
 )
+ACTIVITY_WEEKS = 12
+# The same series, names and order as ACTIVITY_SERIES in app/src/features/docs/docsModel.js (tests/test_docs.py compares them).
+ACTIVITY_SERIES = {
+    "reports": "Reports sent",
+    "tasks_created": "Tasks created",
+    "tasks_completed": "Tasks completed",
+    "expenses": "Costs recorded",
+}
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MESSAGES = {
     "off": "The documentation page is not available right now.",
@@ -173,6 +183,23 @@ def model_files(model_dir: Path) -> list[ModelFile]:
     return found
 
 
+def activity_window(now: datetime, weeks: int = ACTIVITY_WEEKS) -> tuple[datetime, datetime]:
+    """From the first Monday (00:00 UTC) of the `weeks` weeks that end with this one, to the Monday after it."""
+    today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    monday = today - timedelta(days=today.weekday())
+    return monday - timedelta(weeks=weeks - 1), monday + timedelta(weeks=1)
+
+
+def weekly_activity(counts: dict[tuple[str, int], int], now: datetime, weeks: int = ACTIVITY_WEEKS) -> Activity:
+    """The charts' data from the counts the database returned: every series, every week, zero where nothing happened."""
+    start, _ = activity_window(now, weeks)
+    series = []
+    for key, label in ACTIVITY_SERIES.items():
+        row = [counts.get((key, week), 0) for week in range(weeks)]
+        series.append(ActivitySeries(key=key, label=label, counts=row, total=sum(row)))
+    return Activity(weeks=[(start + timedelta(weeks=week)).date() for week in range(weeks)], end=now, series=series)
+
+
 class DocsService:
     def __init__(self, pool: asyncpg.Pool, app: FastAPI, now: datetime | None = None):
         self.repo = DocsRepository(pool)
@@ -223,7 +250,9 @@ class DocsService:
 
         state = self.app.state
         settings = state.settings
+        now = self.now()
         stats = await self.repo.stats()
+        activity = weekly_activity(await self.repo.activity(*activity_window(now)), now)
         models = model_files(settings.model_dir)
         groups, total, public = api_groups(self.app)
         sat_model = any(model.name == settings.sat_waste_model for model in models)
@@ -267,7 +296,7 @@ class DocsService:
             ),
         ]
         return LiveData(
-            generated_at=self.now(), version=API_VERSION, stats=stats, features=features, models=models,
+            generated_at=now, version=API_VERSION, stats=stats, activity=activity, features=features, models=models,
             api_total=total, api_public=public, api=groups,
         )  # fmt: skip
 

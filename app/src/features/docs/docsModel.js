@@ -158,6 +158,7 @@ export const savedChangelog = () => ({ entries: SNAPSHOT.changelog ?? [], savedA
 
 // --- activity over time ---------------------------------------------------------------------------------------------------
 
+// The server counts the same series under the same names (ACTIVITY_SERIES in server/app/services/docs.py).
 export const ACTIVITY_SERIES = [
   { key: 'reports', label: 'Reports sent' },
   { key: 'tasks_created', label: 'Tasks created' },

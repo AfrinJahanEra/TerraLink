@@ -70,7 +70,9 @@ function WeekColumns({ series, weeks }) {
 /** Weekly activity: from the server's database when there is one, otherwise from the demo workspace in this browser. */
 function Activity({ live }) {
   const activity = live?.activity
-  if (!activity?.series?.length) return <Unavailable what="The weekly activity" one />
+  if (!activity?.series?.length) {
+    return <p className="text-sm italic text-slate-500">{live?.saved_at ? 'There are no dated records in your browser to count yet.' : 'This TerraLink server does not send the weekly activity. Update it to see the charts.'}</p>
+  }
   return (
     <div className="space-y-3">
       <p className="text-xs font-medium text-slate-500">
