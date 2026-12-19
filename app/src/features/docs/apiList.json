@@ -764,5 +764,1421 @@
         }
       ]
     }
-  ]
+  ],
+  "requests": {
+    "POST /api/v1/admin/accounts": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "job_title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "delivery",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/admin/accounts/{member_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "role",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "can_sign_in",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "deactivated",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "manager_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/accounts/{member_id}/password": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "GET /api/v1/admin/certificates": {
+      "query": [
+        {
+          "name": "status",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/admin/docs/sections": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "group",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/admin/docs/sections/{section_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "visible",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "draft_body",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/docs/sections/{section_id}/move": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "direction",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PUT /api/v1/admin/docs/settings": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "name": "visible_from",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "visible_until",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/docs/team": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/admin/docs/team/{team_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/docs/team/{team_id}/photo": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "file",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/documents": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "file",
+            "type": "file",
+            "required": true
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "publisher",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "source_url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "licence",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "language",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/admin/volunteers": {
+      "query": [
+        {
+          "name": "status",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/admin/volunteers/{volunteer_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "decision",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/assistant/ask": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "question",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "conversation_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/communications": {
+      "query": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "meeting",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "report",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "GET /api/v1/expenses": {
+      "query": [
+        {
+          "name": "task_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "site_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/expenses": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "task_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "amount",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "receipt_media_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "receipt_note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "top_up",
+            "type": "object",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/expenses/{expense_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "decision",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/me/access-keys": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "expires_in_days",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/me/volunteer": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "phone",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "district",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "area",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "has_experience",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "experience",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/me/volunteer/assignments/{assignment_id}/respond": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "accept",
+            "type": "boolean",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PUT /api/v1/me/volunteer/sites": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "sites",
+            "type": "array",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/media": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "kind",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "file",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/meetings": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "agenda",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "start_time",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "duration_minutes",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "task_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "guests",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "meet_url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "calendar_url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "google_event_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/public/reports": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "location",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "observed_at",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "reporter_name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_contact",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_email",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "possible_duplicate_of",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/public/reports/mine": {
+      "query": [
+        {
+          "name": "tokens",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/public/reports/photos": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "photo",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/public/reports/{report_id}/join": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "location",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_contact",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_email",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/public/volunteers/signup": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "agree",
+            "type": "boolean",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "location",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "observed_at",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "reporter_name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_contact",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_email",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "possible_duplicate_of",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/photos": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "photo",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/merge": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "into",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "task",
+            "type": "object",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/tasks": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "assignee_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "due_date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "priority",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "notify_calendar",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/whatsapp": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/satellite-waste/{detection_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/satellite/comparisons": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "earlier_obs_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "later_obs_id",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/satellite/observations": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "window_days",
+            "type": "integer",
+            "required": false
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "force_refresh",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/sites": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "name_bn",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "location",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "authority",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "outline",
+            "type": "array",
+            "required": true
+          },
+          {
+            "name": "holes",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "review_note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "planned_budget",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "baseline_media_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PUT /api/v1/sites/{site_id}/budget": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "planned",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/sites/{site_id}/decisions": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "GET /api/v1/sites/{site_id}/satellite-waste": {
+      "query": [
+        {
+          "name": "include_oil",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/tasks": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "report_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "satellite_detection_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "origin",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "assignee_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "due_date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "priority",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "notify_calendar",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/budget": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/comments": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "body",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/tasks/{task_id}/plan": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "assignee_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "due_date",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "priority",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "notify_calendar",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "decision",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "outcome",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/status": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/submissions": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "summary",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "completed_on",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "follow_up",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "expenses_status",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "location",
+            "type": "object",
+            "required": false
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/team": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "job_title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "availability",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/team/{member_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "job_title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "availability",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/volunteer-assignments": {
+      "query": [
+        {
+          "name": "site_id",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/volunteer-assignments": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "volunteer_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "task_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/volunteer-assignments/{assignment_id}/complete": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "contributed",
+            "type": "boolean",
+            "required": true
+          }
+        ]
+      }
+    }
+  }
 }

@@ -2,6 +2,7 @@ import { Briefcase, ChevronRight, ChevronsUpDown, GraduationCap, Mail, RefreshCw
 import { useState } from 'react'
 import { cn } from '@/shared/utils/cn'
 import { SLOW_MS, STAT_LABELS, endpointList, featureStatus, featureSummary, initialsOf, photoUrl, statusSummary, whenText } from './docsModel'
+import { EndpointDetail } from './EndpointDetail'
 import { STATE_STYLE } from './statusStyle'
 import { useServiceStatus } from './useServiceStatus'
 
@@ -175,7 +176,7 @@ function Summary({ text }) {
   return text.split(/`([^`]+)`/).map((part, i) => (i % 2 ? <code key={i} className="rounded bg-slate-100 px-1 py-px font-mono text-[12px] text-slate-800">{part}</code> : part))
 }
 
-function ApiGroup({ group, shown, onToggle }) {
+function ApiGroup({ group, shown, onToggle, openKey, onOpen, apiUrl }) {
   const count = group.endpoints.length
   return (
     <section className="border-b border-slate-200 print:break-inside-avoid-page">
@@ -192,24 +193,35 @@ function ApiGroup({ group, shown, onToggle }) {
         </button>
       </h4>
       <ul className={cn('divide-y divide-slate-100 pb-3 pl-[26px] print:pl-0', shown ? 'block' : 'hidden', 'print:block')}>
-        {group.endpoints.map((endpoint) => (
-          <li key={`${endpoint.method} ${endpoint.path}`} className="py-2.5">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className={cn('inline-flex w-14 justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold', METHOD[endpoint.method] ?? 'bg-slate-100 text-slate-700')}>{endpoint.method}</span>
-              <code className="min-w-0 break-all font-mono text-[12.5px] text-slate-800">{endpoint.path}</code>
-              <span className={cn('ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', endpoint.access === 'public' ? 'bg-brand-50 text-brand-800 ring-brand-200' : 'bg-white text-slate-500 ring-slate-200')}>{ACCESS[endpoint.access] ?? endpoint.access}</span>
-            </div>
-            {endpoint.summary && <p className="mt-1 pl-0 text-[13px] leading-5 text-slate-600 sm:pl-[4.1rem]"><Summary text={endpoint.summary} /></p>}
-          </li>
-        ))}
+        {group.endpoints.map((endpoint) => {
+          const key = `${endpoint.method} ${endpoint.path}`
+          const open = openKey === key
+          return (
+            <li key={key} className="py-2.5">
+              <button type="button" aria-expanded={open} onClick={() => onOpen(open ? null : key)} className="-mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600 print:pointer-events-none">
+                <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className={cn('inline-flex w-14 justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold', METHOD[endpoint.method] ?? 'bg-slate-100 text-slate-700')}>{endpoint.method}</span>
+                  <code className="min-w-0 break-all font-mono text-[12.5px] text-slate-800">{endpoint.path}</code>
+                  <span className="ml-auto flex items-center gap-2">
+                    <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', endpoint.access === 'public' ? 'bg-brand-50 text-brand-800 ring-brand-200' : 'bg-white text-slate-500 ring-slate-200')}>{ACCESS[endpoint.access] ?? endpoint.access}</span>
+                    <span className="text-[11px] font-semibold text-brand-700 print:hidden">{open ? 'Hide example' : 'Example'}</span>
+                  </span>
+                </span>
+                {endpoint.summary && <span className="mt-1 block pl-0 text-[13px] leading-5 text-slate-600 sm:pl-[4.1rem]"><Summary text={endpoint.summary} /></span>}
+              </button>
+              {open && <EndpointDetail endpoint={endpoint} apiUrl={apiUrl} />}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
 }
 
 /** Every endpoint the server really serves, from its own OpenAPI description, searchable. The public group starts open. */
-function Api({ live }) {
+function Api({ live, apiUrl }) {
   const [query, setQuery] = useState('')
+  const [openKey, setOpenKey] = useState(null)
   const [openTags, setOpenTags] = useState(() => new Set(['public']))
   const list = endpointList(live)
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -227,7 +239,7 @@ function Api({ live }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600">
-        <strong className="font-semibold text-slate-900">{list.total}</strong> endpoints in {list.groups.length} groups, <strong className="font-semibold text-slate-900">{list.open}</strong> of them open to anyone. Open a group to see its endpoints.
+        <strong className="font-semibold text-slate-900">{list.total}</strong> endpoints in {list.groups.length} groups, <strong className="font-semibold text-slate-900">{list.open}</strong> of them open to anyone. Open a group to see its endpoints, and an endpoint for a request example in curl, JavaScript or Python.
         {list.saved && <span className="text-slate-500"> Listed from the server&rsquo;s code, as this copy of the page has no server to ask.</span>}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -245,7 +257,7 @@ function Api({ live }) {
       </div>
       <div className="border-t border-slate-200">
         {groups.length
-          ? groups.map((group) => <ApiGroup key={group.tag} group={group} shown={searching || openTags.has(group.tag)} onToggle={() => toggle(group.tag)} />)
+          ? groups.map((group) => <ApiGroup key={group.tag} group={group} shown={searching || openTags.has(group.tag)} onToggle={() => toggle(group.tag)} openKey={openKey} onOpen={setOpenKey} apiUrl={apiUrl} />)
           : <p className="px-1 py-3 text-sm text-slate-500">No endpoint matches “{query}”.</p>}
       </div>
     </div>
@@ -355,7 +367,7 @@ export function LiveBlock({ kind, live, team, apiUrl, status }) {
   if (kind === 'activity') return <Activity live={live} />
   if (kind === 'features') return <Features live={live} />
   if (kind === 'models') return <Models live={live} />
-  if (kind === 'api') return <Api live={live} />
+  if (kind === 'api') return <Api live={live} apiUrl={apiUrl} />
   if (kind === 'team') return <TeamGrid team={team} apiUrl={apiUrl} />
   return null
 }

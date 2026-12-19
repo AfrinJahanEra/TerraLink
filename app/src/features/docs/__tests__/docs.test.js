@@ -9,6 +9,7 @@ import {
 } from '../docsModel.js'
 import { buildMarkdown, exportFileName, expandBlocks } from '../exportMarkdown.js'
 import { architectureToText, connectionsOf, parseArchitecture } from '../parseArchitecture.js'
+import { PLACEHOLDER_ORIGIN, apiOrigin, canTry, pathParams, requestExamples, requestShape } from '../apiExamples.js'
 import { LIVE_KINDS, parseBars, parseFigures, parseGallery, parseInline, parseMarkdown, plainText, safeHref } from '../parseMarkdown.js'
 
 const defaults = JSON.parse(readFileSync(new URL('../defaultDocs.json', import.meta.url), 'utf8'))
@@ -530,4 +531,52 @@ test('the shipped architecture map has every part linked, real sections and know
   }
   assert.equal(nodes.filter((n) => n.endpoints).length, 1)
   assert.ok(!section.body.includes('```flow')) // the map replaced the static picture of the same parts
+})
+
+// --- request examples ----------------------------------------------------------------------------------------------------
+
+const endpoint = (method, path, access = 'signed in') => ({ method, path, access, summary: '' })
+
+test('every endpoint that takes input has its saved shape, and the shapes name real types', () => {
+  const all = apiList.api.flatMap((g) => g.endpoints)
+  const keys = new Set(all.map((e) => `${e.method} ${e.path}`))
+  assert.ok(Object.keys(apiList.requests).length >= 40)
+  for (const [key, shape] of Object.entries(apiList.requests)) {
+    assert.ok(keys.has(key), `${key} is not an endpoint`)
+    for (const field of [...shape.query, ...(shape.body?.fields ?? [])]) assert.ok(['string', 'integer', 'number', 'boolean', 'array', 'object', 'file'].includes(field.type), `${key} ${field.name}`)
+  }
+  assert.deepEqual(requestShape(endpoint('GET', '/nope')), { query: [], body: null })
+})
+
+test('a public JSON request sends its required fields and no token; the address works with or without a server', () => {
+  const ex = requestExamples(endpoint('POST', '/api/v1/public/reports', 'public'))
+  assert.ok(ex.url.startsWith(`${PLACEHOLDER_ORIGIN}/api/v1/public/reports`))
+  assert.ok(!ex.curl.includes('Authorization') && ex.curl.includes("-H 'Content-Type: application/json'"))
+  assert.match(ex.curl, /"description":"text"/)
+  assert.ok(!ex.curl.includes('reporter_name')) // optional fields stay out of the example
+  assert.match(ex.javascript, /method: 'POST'/)
+  assert.match(ex.python, /httpx\.post\(\n {4}"https:\/\/YOUR-TERRALINK-SERVER\/api\/v1\/public\/reports",\n {4}json=\{/)
+  assert.equal(apiOrigin('https://api.example.org/api/v1/'), 'https://api.example.org')
+  assert.equal(requestExamples(endpoint('GET', '/api/v1/public/sites', 'public'), { apiUrl: 'https://api.example.org/api/v1' }).url, 'https://api.example.org/api/v1/public/sites')
+})
+
+test('a photo upload sends a form with the file, a staff call sends the token, and a path parameter is a placeholder', () => {
+  const upload = requestExamples(endpoint('POST', '/api/v1/public/reports/photos', 'public'))
+  assert.match(upload.curl, /-F 'photo=@photo\.jpg'/)
+  assert.match(upload.javascript, /form\.append\('photo', fileInput\.files\[0\]\)/)
+  assert.match(upload.python, /files=\{"photo": open\("photo\.jpg", "rb"\)\}/)
+  const staff = requestExamples(endpoint('GET', '/api/v1/media/{media_id}'))
+  assert.ok(staff.url.endsWith('/api/v1/media/MEDIA_ID') && staff.curl.includes('Bearer $TERRALINK_TOKEN'))
+  assert.match(staff.python, /headers=\{"Authorization": f"Bearer \{token\}"\}/)
+  assert.deepEqual(pathParams('/a/{x}/b/{y_z}'), ['x', 'y_z'])
+  const del = requestExamples(endpoint('DELETE', '/api/v1/admin/docs/team/{team_id}', 'admin'))
+  assert.ok(!del.javascript.includes('response.json()') && !del.python.includes('response.json()')) // a delete answers with no body
+})
+
+test('only a public GET with nothing to fill in can be sent from the page, and only when there is a server', () => {
+  assert.equal(canTry(endpoint('GET', '/api/v1/public/sites', 'public'), 'https://x/api/v1'), true)
+  assert.equal(canTry(endpoint('GET', '/api/v1/public/sites', 'public'), ''), false)
+  assert.equal(canTry(endpoint('GET', '/api/v1/public/reports/{report_id}', 'public'), 'https://x/api/v1'), false)
+  assert.equal(canTry(endpoint('GET', '/api/v1/tasks'), 'https://x/api/v1'), false)
+  assert.equal(canTry(endpoint('POST', '/api/v1/public/reports', 'public'), 'https://x/api/v1'), false)
 })

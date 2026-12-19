@@ -337,6 +337,21 @@ def test_the_app_ships_the_apis_real_endpoint_list_for_when_there_is_no_server()
     ), "The endpoints changed: run `python -m scripts.export_api_list` in server/ to update the page's copy."
 
 
+def test_the_app_ships_the_shape_of_each_request_for_the_examples_on_the_page():
+    from app.main import create_app
+    from scripts.export_api_list import request_shapes
+
+    shipped = json.loads((ROOT / "app" / "src" / "features" / "docs" / "apiList.json").read_text(encoding="utf-8"))
+    shapes = request_shapes(create_app())
+    assert shipped["requests"] == shapes, "A request changed: run `python -m scripts.export_api_list` in server/."
+    report = shapes["POST /api/v1/public/reports"]["body"]
+    assert report["kind"] == "json" and {"name": "description", "type": "string", "required": True} in report["fields"]
+    assert shapes["POST /api/v1/public/reports/photos"]["body"] == {
+        "kind": "form",
+        "fields": [{"name": "photo", "type": "file", "required": True}],
+    }
+
+
 def test_the_models_are_the_onnx_files_actually_on_disk(tmp_path):
     (tmp_path / "waste" / "rfdetr").mkdir(parents=True)
     (tmp_path / "waste" / "rfdetr" / "model.onnx").write_bytes(b"x" * 2_500_000)
