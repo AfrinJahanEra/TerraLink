@@ -75,7 +75,8 @@ def main() -> None:
         shown = image.copy()
         shown.thumbnail((960, 960), Image.LANCZOS)
         shown.save(IMAGES / f"{sample['id']}.jpg", "JPEG", quality=82)
-        image.resize((INPUT_EDGE, INPUT_EDGE), Image.BILINEAR).save(IMAGES / f"{sample['id']}-input.jpg", "JPEG", quality=82)
+        squared = image.resize((INPUT_EDGE, INPUT_EDGE), Image.BILINEAR)
+        squared.save(IMAGES / f"{sample['id']}-input.jpg", "JPEG", quality=82)
         samples.append(
             {
                 "id": sample["id"],
@@ -89,7 +90,8 @@ def main() -> None:
                 "result": {key: result[key] for key in KEEP},
             }
         )
-        print(f"{sample['id']}: {'waste' if result['hasWaste'] else 'no waste'}, {len(result['detections'])} boxes, {ms} ms")
+        found = "waste" if result["hasWaste"] else "no waste"
+        print(f"{sample['id']}: {found}, {len(result['detections'])} boxes, {ms} ms")
 
     out = {
         "about": "Written by server/scripts/export_docs_samples.py from the real waste detector. Do not edit.",
