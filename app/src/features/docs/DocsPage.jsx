@@ -513,7 +513,7 @@ function DocsView({ page, canEdit }) {
         <div className="border-t border-slate-100">
           <p className="px-4 py-4 text-xs leading-5 text-slate-500 sm:px-6 print:px-0">
             {data.live.saved_at
-              ? <>This is the demo build, with no TerraLink server behind it. Counts come from the demo workspace in your browser; the feature status, models and endpoints were saved from the code {whenText(data.live.saved_at)}{data.live.commit ? <> (commit <code className="font-mono">{data.live.commit}</code>)</> : null}.</>
+              ? <>{page.reason === 'offline' ? 'The TerraLink server could not be reached.' : 'This is the demo build, with no TerraLink server behind it.'} Counts come from the demo workspace in your browser; the feature status, models and endpoints were saved from the code {whenText(data.live.saved_at)}{data.live.commit ? <> (commit <code className="font-mono">{data.live.commit}</code>)</> : null}.</>
               : <>Live numbers read {whenText(data.live.generated_at)}. Everything marked live on this page comes from the running system, not from text.</>}
           </p>
         </div>

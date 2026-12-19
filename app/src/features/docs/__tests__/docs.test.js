@@ -624,3 +624,11 @@ test('the changelog is every merged pull request, with a GitHub link, grouped by
   assert.equal(parseMarkdown('```changelog\n```')[0].type, 'changelog')
   assert.match(expandBlocks('```changelog\n```', null, []), /\| \d{4}-\d{2}-\d{2} \| \[#\d+\]\(https:\/\/github\.com\/AfrinJahanEra\/TerraLink\/pull\/\d+\) /)
 })
+
+test('activity sent by a server exports as from the database, and a server that sends none is not called missing', () => {
+  const sent = { activity: { weeks: ['2026-12-07', '2026-12-14'], end: '2026-12-15T12:00:00Z', series: [{ key: 'reports', label: 'Reports sent', counts: [0, 4], total: 4 }] } }
+  const out = expandBlocks('```live:activity\n```', sent, [])
+  assert.match(out, /from the database/)
+  assert.match(out, /\| Week of 2026-12-14 \| 4 \|/)
+  assert.equal(expandBlocks('```live:activity\n```', { stats: {} }, []), '_There was no weekly activity to show._')
+})

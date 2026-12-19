@@ -1,6 +1,6 @@
 """The live /docs page: a pitch deck and the technical documentation in one public page (docs/DOCS_MODULE.md)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -104,12 +104,28 @@ class ModelFile(BaseModel):
     size_mb: float
 
 
+class ActivitySeries(BaseModel):
+    key: str
+    label: str
+    counts: list[int]  # one a week, in the order of Activity.weeks
+    total: int
+
+
+class Activity(BaseModel):
+    """What happened a week at a time, as counts only. The page draws it as small column charts."""
+
+    weeks: list[date]  # the Monday each week starts on, oldest first
+    end: datetime
+    series: list[ActivitySeries]
+
+
 class LiveData(BaseModel):
     """What the running system says about itself, read when the page is opened. Nothing here is typed in by hand."""
 
     generated_at: datetime
     version: str
     stats: dict[str, int]
+    activity: Activity
     features: list[Feature]
     models: list[ModelFile]
     api_total: int

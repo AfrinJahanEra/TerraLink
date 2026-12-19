@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 
 from PIL import Image
 
+from tests.db.conftest import make_task
+
 PUBLIC = "/api/v1/public/docs"
 ADMIN = "/api/v1/admin/docs"
 HOUR = timedelta(hours=1)
@@ -85,6 +87,51 @@ async def test_the_page_starts_open_with_the_written_defaults_and_numbers_from_t
     assert "Satellite waste segmentation" in names and all(
         f["status"] in ("live", "not_set_up") for f in live["features"]
     )
+
+
+async def test_the_weekly_activity_counts_each_record_in_the_week_it_happened(api):
+    async def activity():
+        live = (await api.client.get(PUBLIC)).json()["live"]
+        return live["activity"], {series["key"]: series["counts"] for series in live["activity"]["series"]}
+
+    page, before = await activity()
+    assert len(page["weeks"]) == 12 and all(datetime.fromisoformat(week).weekday() == 0 for week in page["weeks"])
+    site = await api.add_site("zz-activity-lake", "Activity Lake")
+    first = datetime.fromisoformat(page["weeks"][0]).replace(tzinfo=UTC)
+    second = timedelta(seconds=1)
+    moments = {
+        "the first moment of week 0": first,
+        "the last second of week 0": first + timedelta(weeks=1) - second,
+        "the first moment of week 1": first + timedelta(weeks=1),
+        "just before the window": first - second,
+    }
+    for moment in moments.values():
+        await make_task(api.db, site, created_at=moment)
+        await api.db.execute(
+            """insert into community_reports (site_id, category, description, location, observed_at, created_at)
+               values ($1, 'waste_dumping', 'Plastic waste along the bank', ST_GeogFromText('POINT(90.405 23.805)'),
+                       current_date, $2)""",
+            site, moment,
+        )  # fmt: skip
+    # Created before the window and completed in week 2: counted once, as completed.
+    await make_task(
+        api.db, site, created_at=first - HOUR, status="completed", completed_at=first + timedelta(weeks=2, hours=1)
+    )
+    # Left out of the totals on the page, so left out here too.
+    await make_task(api.db, site, created_at=first, status="cancelled", cancel_reason="Not needed any more")
+    await api.db.execute(
+        """insert into expenses (site_id, category, amount, date, description, created_at)
+           values ($1, 'other', 500, current_date, 'Boat hire', $2)""",
+        site, first + timedelta(weeks=3),
+    )  # fmt: skip
+
+    page, after = await activity()
+    grew = {key: [b - a for a, b in zip(before[key], after[key], strict=True)] for key in before}
+    assert grew["reports"] == [2, 1] + [0] * 10
+    assert grew["tasks_created"] == [2, 1] + [0] * 10
+    assert grew["tasks_completed"] == [0, 0, 1] + [0] * 9
+    assert grew["expenses"] == [0, 0, 0, 1] + [0] * 8
+    assert all(series["total"] == sum(series["counts"]) for series in page["series"])
 
 
 async def test_what_the_app_holds_shows_up_on_the_page(api):

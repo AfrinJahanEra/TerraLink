@@ -3,7 +3,7 @@
 import io
 import json
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from fastapi import APIRouter, FastAPI
@@ -11,10 +11,12 @@ from PIL import Image
 
 from app.core.errors import Invalid
 from app.services.docs import (
+    ACTIVITY_SERIES,
     DEFAULTS_FILE,
     PHOTO_EDGE,
     REQUIRED_SECTION,
     access_state,
+    activity_window,
     api_groups,
     load_defaults,
     model_files,
@@ -22,6 +24,7 @@ from app.services.docs import (
     slug,
     team_photo,
     text_fingerprint,
+    weekly_activity,
 )
 
 ROOT = DEFAULTS_FILE.parents[3]  # the repository
@@ -367,3 +370,40 @@ def test_the_models_are_the_onnx_files_actually_on_disk(tmp_path):
     )
     assert (found["segformer_b0.onnx"].name, found["segformer_b0.onnx"].folder) == ("segformer_b0", "sat")
     assert model_files(tmp_path / "missing") == []  # a server with no models still serves the page
+
+
+# --- the weekly activity -------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        datetime(2026, 12, 14, 0, 0, tzinfo=UTC),  # Monday, its first moment
+        NOW,  # a Tuesday
+        datetime(2026, 12, 20, 23, 59, 59, tzinfo=UTC),  # Sunday, its last second
+        datetime(2026, 12, 21, 3, 0, tzinfo=timezone(timedelta(hours=6))),  # Monday in Dhaka, still Sunday in UTC
+    ],
+)
+def test_the_window_is_twelve_weeks_from_a_monday_to_the_end_of_this_week(now):
+    start, stop = activity_window(now)
+    assert (start, stop) == (datetime(2026, 9, 28, tzinfo=UTC), datetime(2026, 12, 21, tzinfo=UTC))
+    assert start.weekday() == 0 and stop - start == timedelta(weeks=12)
+
+
+def test_every_series_has_every_week_with_zero_where_nothing_happened():
+    activity = weekly_activity({("reports", 0): 2, ("reports", 11): 1, ("expenses", 4): 3}, NOW).model_dump(mode="json")
+    assert (
+        activity["weeks"][0] == "2026-09-28" and activity["weeks"][-1] == "2026-12-14" and len(activity["weeks"]) == 12
+    )
+    series = {item["key"]: item for item in activity["series"]}
+    assert series["reports"]["counts"] == [2] + [0] * 10 + [1] and series["reports"]["total"] == 3
+    assert series["expenses"]["counts"][4] == 3 and series["tasks_created"]["counts"] == [0] * 12
+    assert all(
+        len(item["counts"]) == 12 and set(item) == {"key", "label", "counts", "total"} for item in series.values()
+    )
+
+
+def test_the_server_and_the_app_chart_the_same_series_under_the_same_names():
+    model = (ROOT / "app" / "src" / "features" / "docs" / "docsModel.js").read_text(encoding="utf-8")
+    block = re.search(r"export const ACTIVITY_SERIES = \[(.*?)\n\]", model, flags=re.S).group(1)
+    assert re.findall(r"key: '(\w+)', label: '([^']+)'", block) == list(ACTIVITY_SERIES.items())
