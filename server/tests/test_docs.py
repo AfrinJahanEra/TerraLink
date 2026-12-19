@@ -28,7 +28,7 @@ ROOT = DEFAULTS_FILE.parents[3]  # the repository
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
 ID = re.compile(r"^[a-z][a-z0-9-]{1,40}$")  # the same rule as the table's check constraint
-LIVE_BLOCKS = {"stats", "features", "models", "api", "team"}
+LIVE_BLOCKS = {"stats", "features", "models", "api", "team", "status", "activity"}
 
 
 # --- who may read it, and when -----------------------------------------------------------------------------------------
@@ -153,7 +153,7 @@ def test_every_diagram_is_boxes_and_arrows_the_page_can_draw():
                 elif kind == "arrow":
                     arrows.append(FLOW_LINE["arrow"].match(line).group(1, 2))
             assert boxes and all(a in boxes and b in boxes and a != b for a, b in arrows), section["id"]
-    assert flows >= 5  # how it works, the go-to-market plan, the architecture, and the two data flows
+    assert flows >= 4  # how it works, the go-to-market plan and the two data flows; the architecture is a clickable map
 
 
 def test_the_app_ships_the_same_defaults_for_when_there_is_no_server():
@@ -335,6 +335,21 @@ def test_the_app_ships_the_apis_real_endpoint_list_for_when_there_is_no_server()
         total,
         public,
     ), "The endpoints changed: run `python -m scripts.export_api_list` in server/ to update the page's copy."
+
+
+def test_the_app_ships_the_shape_of_each_request_for_the_examples_on_the_page():
+    from app.main import create_app
+    from scripts.export_api_list import request_shapes
+
+    shipped = json.loads((ROOT / "app" / "src" / "features" / "docs" / "apiList.json").read_text(encoding="utf-8"))
+    shapes = request_shapes(create_app())
+    assert shipped["requests"] == shapes, "A request changed: run `python -m scripts.export_api_list` in server/."
+    report = shapes["POST /api/v1/public/reports"]["body"]
+    assert report["kind"] == "json" and {"name": "description", "type": "string", "required": True} in report["fields"]
+    assert shapes["POST /api/v1/public/reports/photos"]["body"] == {
+        "kind": "form",
+        "fields": [{"name": "photo", "type": "file", "required": True}],
+    }
 
 
 def test_the_models_are_the_onnx_files_actually_on_disk(tmp_path):

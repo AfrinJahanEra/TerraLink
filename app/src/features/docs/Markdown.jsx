@@ -1,9 +1,13 @@
 import { memo, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
+import { ArchitectureMap } from './ArchitectureMap'
+import { Changelog } from './Changelog'
 import { Diagram } from './Diagram'
 import { Flow } from './Flow'
+import { Gallery } from './Gallery'
 import { LiveBlock } from './LiveBlocks'
+import { Pipeline } from './Pipelines'
 import { isInternal, parseInline, parseMarkdown } from './parseMarkdown'
 
 function Inline({ pieces }) {
@@ -173,21 +177,29 @@ function Block({ block, context }) {
       return <Figures items={block.items} />
     case 'bars':
       return <Bars caption={block.caption} bars={block.bars} />
+    case 'gallery':
+      return <Gallery items={block.items} />
+    case 'architecture':
+      return <ArchitectureMap map={block.map} status={context.status} live={context.live} />
     case 'flow':
       return <Flow flow={block.flow} />
     case 'diagram':
       return <Diagram rows={block.rows} />
     case 'live':
       return <LiveBlock kind={block.kind} {...context} />
+    case 'pipeline':
+      return <Pipeline kind={block.kind} />
+    case 'changelog':
+      return <Changelog />
     default:
       return null
   }
 }
 
 /** Draws a section's Markdown. `context` carries the live numbers and the team for the special blocks. */
-export const Markdown = memo(function Markdown({ text, live, team, apiUrl }) {
+export const Markdown = memo(function Markdown({ text, live, team, apiUrl, status }) {
   const blocks = useMemo(() => parseMarkdown(text), [text])
-  const context = { live, team, apiUrl }
+  const context = { live, team, apiUrl, status }
   return (
     <div className="space-y-5">
       {blocks.map((block, index) => <Block key={index} block={block} context={context} />)}

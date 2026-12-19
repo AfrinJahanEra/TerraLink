@@ -5,13 +5,19 @@
  * What it understands: headings, paragraphs, bullet and numbered lists, tables, quotes, rules, code blocks, **bold**,
  * *italic*, `code` and [links](https://...). Special code blocks: ```flow (a process in lanes and steps, see parseFlow.js),
  * ```diagram (boxes and arrows), ```figures (big numbers,
- * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top) and ```live:stats,
- * ```live:features, ```live:models, ```live:api, ```live:team (numbers read from the running system).
+ * one `value | label` a line), ```bars (a bar chart, one `label | value` a line, `# caption` on top), ```gallery
+ * (screenshots, one `image | caption` a line), ```architecture (a map of the system, see parseArchitecture.js), ```pipeline:waste
+ * and ```pipeline:satellite (the two AI checks, step by step, on saved real output), ```changelog (every merged pull
+ * request, from the saved history) and ```live:stats,
+ * ```live:features, ```live:models, ```live:api, ```live:team, ```live:activity (numbers read from the running system) and ```live:status
+ * (the services the page relies on, checked from the reader's browser).
  */
+import { parseArchitecture } from './parseArchitecture.js'
 import { parseDiagram } from './parseDiagram.js'
 import { parseFlow } from './parseFlow.js'
 
-export const LIVE_KINDS = ['stats', 'features', 'models', 'api', 'team']
+export const LIVE_KINDS = ['stats', 'features', 'models', 'api', 'team', 'status', 'activity']
+export const PIPELINE_KINDS = ['waste', 'satellite']
 
 const FENCE = /^```\s*([\w:-]*)\s*$/
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/
@@ -79,6 +85,21 @@ export function parseFigures(text) {
     .filter((figure) => figure.value && figure.label)
 }
 
+/**
+ * A ```gallery block: one `image | caption` a line. The image is a path on this site (/docs/screens/01-reports.jpg) or an
+ * https address; anything else is dropped, like an unsafe link.
+ */
+export function parseGallery(text) {
+  return String(text ?? '').split('\n').map((line) => {
+    const split = line.indexOf('|')
+    if (split < 0) return null
+    const src = line.slice(0, split).trim()
+    const caption = line.slice(split + 1).trim()
+    const safe = /^(https:\/\/|\/(?!\/))/i.test(src) && !/\s/.test(src)
+    return safe && caption ? { src, caption } : null
+  }).filter(Boolean)
+}
+
 const NUMBER = /\d[\d,]*(?:\.\d+)?/
 
 /**
@@ -122,12 +143,18 @@ export function parseMarkdown(source) {
       const lang = fence[1].toLowerCase()
       const figures = lang === 'figures' ? parseFigures(body.join('\n')) : []
       const chart = lang === 'bars' ? parseBars(body.join('\n')) : null
+      const gallery = lang === 'gallery' ? parseGallery(body.join('\n')) : []
+      const map = lang === 'architecture' ? parseArchitecture(body.join('\n')) : null
       const flow = lang === 'flow' ? parseFlow(body.join('\n')) : null
       if (flow?.nodes.length) blocks.push({ type: 'flow', flow })
       else if (lang === 'diagram') blocks.push({ type: 'diagram', rows: parseDiagram(body.join('\n')) })
       else if (figures.length) blocks.push({ type: 'figures', items: figures })
       else if (chart?.bars.length) blocks.push({ type: 'bars', ...chart })
+      else if (gallery.length) blocks.push({ type: 'gallery', items: gallery })
+      else if (map?.layers.length) blocks.push({ type: 'architecture', map })
+      else if (lang === 'changelog') blocks.push({ type: 'changelog' })
       else if (lang.startsWith('live:') && LIVE_KINDS.includes(lang.slice(5))) blocks.push({ type: 'live', kind: lang.slice(5) })
+      else if (lang.startsWith('pipeline:') && PIPELINE_KINDS.includes(lang.slice(9))) blocks.push({ type: 'pipeline', kind: lang.slice(9) })
       else blocks.push({ type: 'code', lang, text: body.join('\n') })
       continue
     }
@@ -183,6 +210,8 @@ export function parseMarkdown(source) {
 export function plainText(source) {
   return String(source ?? '')
     .replace(/```(?:figures|bars)[ \t]*\n([\s\S]*?)```/g, ' $1 ') // the numbers in these are worth finding
+    .replace(/```gallery[ \t]*\n([\s\S]*?)```/g, (_, text) => ` ${parseGallery(text).map((item) => item.caption).join(' ')} `) // captions, not paths
+    .replace(/```architecture[ \t]*\n([\s\S]*?)```/g, (_, text) => ` ${parseArchitecture(text).layers.flatMap((layer) => layer.nodes.map((node) => `${node.name} ${node.detail}`)).join(' ')} `)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[`*#>|]/g, ' ')

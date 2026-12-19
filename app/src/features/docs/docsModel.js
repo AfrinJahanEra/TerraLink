@@ -4,6 +4,7 @@
  * Plain functions with no React and no imports of the app's aliases, so the Node tests run them.
  */
 import API_LIST from './apiList.json' with { type: 'json' }
+import SNAPSHOT from './docsSnapshot.json' with { type: 'json' }
 import { plainText } from './parseMarkdown.js'
 
 export const GROUPS = [
@@ -26,6 +27,27 @@ export const STAT_LABELS = {
 }
 
 const CLOSED = { docs_off: 'off', docs_not_yet: 'not_yet', docs_ended: 'ended' }
+
+/**
+ * What a feature's status means. From the server: live or not_set_up. From the saved snapshot (no server): demo (works in
+ * the demo build), saved (the demo shows results the server saved) or server (needs the server).
+ */
+export const FEATURE_STATUS = {
+  live: { label: 'Live', on: true },
+  not_set_up: { label: 'Not set up', on: false },
+  demo: { label: 'Works in this demo', on: true },
+  saved: { label: 'Saved results', on: true },
+  server: { label: 'Needs the server', on: false },
+}
+
+export const featureStatus = (status) => FEATURE_STATUS[status] ?? FEATURE_STATUS.not_set_up
+
+/** How many features are on, and the words for it: "4 of 9 running" from the server, "6 of 11 work in this demo" without. */
+export function featureSummary(live) {
+  if (!live?.features?.length) return null
+  const on = live.features.filter((feature) => featureStatus(feature.status).on).length
+  return { on, total: live.features.length, text: `${on} of ${live.features.length} ${live.saved_at ? 'work in this demo' : 'running'}` }
+}
 
 export function groupSections(sections) {
   return GROUPS.map((group) => ({ ...group, sections: sections.filter((section) => section.group === group.id) })).filter((group) => group.sections.length)
@@ -58,14 +80,27 @@ export function describeState(settings) {
 
 /**
  * The page as it is when there is no server to ask (the demo on a static host, or the server is unreachable): the text
- * that ships with the app, and whatever counts the app can work out for itself.
+ * that ships with the app, the counts the app can work out for itself, and the facts saved from the repository
+ * (docsSnapshot.json, written by app/scripts/docs-data.mjs), marked with the date they were saved.
  */
-export function builtInDocs(defaults, counts = {}, now = new Date()) {
+export function builtInDocs(defaults, counts = {}, now = new Date(), snapshot = SNAPSHOT, activity = null) {
   return {
     builtIn: true,
     sections: defaults.sections.map(({ id, title, group, body }) => ({ id, title, group, body })),
     team: teamFrom(defaults.team),
-    live: { generated_at: now.toISOString(), version: null, stats: counts, features: null, models: null, api: null, api_total: null, api_public: null },
+    live: {
+      generated_at: now.toISOString(),
+      saved_at: snapshot?.generated_at ?? null,
+      commit: snapshot?.commit ?? null,
+      version: API_LIST.version ?? null,
+      stats: counts,
+      activity,
+      features: snapshot?.features ?? null,
+      models: snapshot?.models ?? null,
+      api: null,
+      api_total: API_LIST.api_total ?? null,
+      api_public: API_LIST.api_public ?? null,
+    },
     settings: { enabled: true, state: 'open', visible_from: null, visible_until: null },
   }
 }
@@ -84,6 +119,11 @@ export function endpointList(live) {
   return { groups: from.api, total: from.api_total, open: from.api_public, saved: !live?.api }
 }
 
+/** A path on this site works under any base path the app is served from; an https address is used as it is. */
+export function assetUrl(src, base = import.meta.env?.BASE_URL ?? '/') {
+  return src.startsWith('/') ? `${base.replace(/\/?$/, '/')}${src.slice(1)}` : src
+}
+
 export function teamToShow(team, fallback) {
   return team?.length ? team : teamFrom(fallback)
 }
@@ -99,6 +139,144 @@ export function photoUrl(apiUrl, person) {
   if (person.photo) return person.photo
   if (!person.photo_version || !apiUrl) return null
   return `${apiUrl.replace(/\/+$/, '')}/public/docs/team/${person.id}/photo?v=${person.photo_version}`
+}
+
+// --- the changelog -------------------------------------------------------------------------------------------------------
+
+/** The merged pull requests from the saved snapshot, newest first, grouped by the day they were merged. */
+export function changelogByDay(entries = SNAPSHOT.changelog ?? []) {
+  const days = []
+  for (const entry of [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.number - a.number)) {
+    const day = days.at(-1)
+    if (day?.date === entry.date) day.entries.push(entry)
+    else days.push({ date: entry.date, entries: [entry] })
+  }
+  return days
+}
+
+export const savedChangelog = () => ({ entries: SNAPSHOT.changelog ?? [], savedAt: SNAPSHOT.generated_at })
+
+// --- activity over time ---------------------------------------------------------------------------------------------------
+
+export const ACTIVITY_SERIES = [
+  { key: 'reports', label: 'Reports sent' },
+  { key: 'tasks_created', label: 'Tasks created' },
+  { key: 'tasks_completed', label: 'Tasks completed' },
+  { key: 'expenses', label: 'Costs recorded' },
+]
+const DAY = 86400000
+const WEEK = 7 * DAY
+
+/** Monday 00:00 UTC of the week a moment falls in. */
+function weekStart(ms) {
+  const date = new Date(ms)
+  const sinceMonday = (date.getUTCDay() + 6) % 7
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - sinceMonday * DAY
+}
+
+/**
+ * Counts per week (Monday to Sunday, UTC) for the `weeks` weeks that end with the week of `end`, or of the latest date
+ * given. `dates` maps each series key to a list of ISO moments; bad dates and dates outside the window are left out.
+ * Returns null when there is nothing to count.
+ */
+export function weeklyActivity(dates, { weeks = 12, end = null } = {}) {
+  const all = Object.values(dates ?? {}).flat().map((value) => Date.parse(value)).filter(Number.isFinite)
+  if (!all.length) return null
+  const last = end ? Date.parse(end) : Math.max(...all)
+  const first = weekStart(last) - (weeks - 1) * WEEK
+  const stop = weekStart(last) + WEEK
+  const series = ACTIVITY_SERIES.map(({ key, label }) => {
+    const counts = Array(weeks).fill(0)
+    for (const value of dates[key] ?? []) {
+      const ms = Date.parse(value)
+      if (Number.isFinite(ms) && ms >= first && ms < stop) counts[Math.floor((ms - first) / WEEK)] += 1
+    }
+    return { key, label, counts, total: counts.reduce((sum, n) => sum + n, 0) }
+  })
+  return { weeks: Array.from({ length: weeks }, (_, i) => new Date(first + i * WEEK).toISOString().slice(0, 10)), end: new Date(last).toISOString(), series }
+}
+
+/** The moments each series counts, read from the demo workspace the browser holds. */
+export function activityDates({ reports = [], tasks = [], expenses = [] } = {}) {
+  return {
+    reports: reports.map((report) => report.createdAt).filter(Boolean),
+    tasks_created: tasks.map((task) => task.createdAt).filter(Boolean),
+    tasks_completed: tasks.filter((task) => task.status === 'completed').map((task) => task.completedAt ?? task.resolution?.at).filter(Boolean),
+    expenses: expenses.map((expense) => expense.createdAt ?? expense.date).filter(Boolean),
+  }
+}
+
+// --- service status, checked from the reader's browser ------------------------------------------------------------------
+
+export const SLOW_MS = 1500
+export const CHECK_TIMEOUT_MS = 8000
+
+/** The server's health check sits at its root, next to /api/v1. */
+export function readyUrl(apiUrl) {
+  return apiUrl ? `${apiUrl.replace(/\/+$/, '').replace(/\/api\/v\d+$/, '')}/ready` : null
+}
+
+/**
+ * What the page checks, each time it opens, from the reader's own browser: the services the demo needs. `kind` says how:
+ * fetch (a small request whose answer must be OK), image (a map tile that must load) or off (nothing to check here).
+ */
+export function serviceChecks({ apiUrl, base = '/' } = {}) {
+  const site = base.replace(/\/?$/, '/')
+  const ready = readyUrl(apiUrl)
+  return [
+    { id: 'web', name: 'This website', detail: 'The app and this page, served by Vercel', kind: 'fetch', url: `${site}favicon.svg` },
+    { id: 'atlas', name: 'Water atlas data', detail: 'District and Dhaka files that ship with the app', kind: 'fetch', url: `${site}atlas/country.json`, method: 'HEAD' },
+    { id: 'sat', name: 'Satellite search', detail: 'Earth Search (Element 84), where the browser finds Sentinel-2 scenes', kind: 'fetch', url: 'https://earth-search.aws.element84.com/v1/' },
+    { id: 'imagery', name: 'Map imagery', detail: 'Esri World Imagery, the aerial photos under the maps', kind: 'image', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/12/1769/3076' },
+    ready
+      ? { id: 'api', name: 'TerraLink API', detail: 'The server: database, models, emails', kind: 'fetch', url: ready }
+      : { id: 'api', name: 'TerraLink API', detail: 'Not connected in this build. The demo runs without it.', kind: 'off' },
+  ]
+}
+
+/** A finished check in words: up, slow (answered, but took 1.5 s or more), down (failed or timed out), or off. */
+export function checkState({ ok, ms, off = false }) {
+  if (off) return 'off'
+  if (!ok) return 'down'
+  return ms >= SLOW_MS ? 'slow' : 'up'
+}
+
+/** One line for all the checks, for the header: the worst state wins, and a service that is off does not count against it. */
+export function statusSummary(results) {
+  const list = Object.values(results ?? {})
+  if (!list.length || list.some((r) => r.state === 'checking')) return { state: 'checking', text: 'Checking services…' }
+  const down = list.filter((r) => r.state === 'down')
+  const slow = list.filter((r) => r.state === 'slow')
+  if (down.length) return { state: 'down', text: down.length === 1 ? `${down[0].name} is down` : `${down.length} services down` }
+  if (slow.length) return { state: 'slow', text: slow.length === 1 ? `${slow[0].name} is slow` : `${slow.length} services slow` }
+  return { state: 'up', text: 'All services up' }
+}
+
+const WORDS_PER_MINUTE = 200
+
+/** Minutes to read some Markdown at an ordinary pace, at least 1. Diagrams and live blocks do not count as words. */
+export function readingMinutes(markdown) {
+  const words = plainText(markdown).split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / WORDS_PER_MINUTE))
+}
+
+/** Each part of the page with how many sections it has and how long it takes to read, for the two ways in at the top. */
+export function partsSummary(sections) {
+  return GROUPS.map((group) => {
+    const inGroup = sections.filter((section) => section.group === group.id)
+    const words = inGroup.map((section) => section.body).join('\n\n')
+    return { ...group, count: inGroup.length, minutes: inGroup.length ? readingMinutes(words) : 0, first: inGroup[0]?.id ?? null }
+  }).filter((part) => part.count)
+}
+
+/** For each section, the one to read next in page order (null for the last), and whether that one starts a new part. */
+export function nextSections(sections) {
+  const out = {}
+  sections.forEach((section, index) => {
+    const next = sections[index + 1]
+    out[section.id] = next ? { id: next.id, title: next.title, newPart: next.group !== section.group ? GROUPS.find((g) => g.id === next.group)?.label ?? null : null } : null
+  })
+  return out
 }
 
 /** Sections whose title or text contains every word typed, in page order, each with a short line around the first hit. */
