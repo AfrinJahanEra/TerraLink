@@ -12,7 +12,12 @@ import { PhotoPicker } from '@/shared/components/PhotoPicker'
 const inputClass = 'mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400 disabled:bg-slate-50 disabled:text-slate-400'
 
 /** Records one expense against an open task. `lockTask` fixes the task when the form is opened from that task. */
-export function ExpenseFormModal({ open, tasks, initialTaskId, lockTask = false, onClose, onCreate }) {
+export function ExpenseFormModal({ open, ...props }) {
+  // Mounted only while open, so every opening starts with a clean form: no old values or half-finished save.
+  return open ? <ExpenseForm {...props} /> : null
+}
+
+function ExpenseForm({ tasks, initialTaskId, lockTask = false, onClose, onCreate }) {
   const { role } = useApp()
   const openTasks = tasks.filter((task) => task.status !== 'completed' && task.status !== 'cancelled')
   const [date, setDate] = useState(todayInDhaka())
@@ -37,15 +42,12 @@ export function ExpenseFormModal({ open, tasks, initialTaskId, lockTask = false,
   const requested = Number(topUpAmount || over)
 
   useEffect(() => {
-    if (!open) return undefined
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
-
-  if (!open) return null
+  }, [onClose])
 
   async function submit(event) {
     event.preventDefault()
