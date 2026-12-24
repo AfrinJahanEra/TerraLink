@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { isTaskClosed } from '@/domain/status'
 import { can as roleCan } from '@/domain/access'
+import { sanitizeDemoMembers } from '@/domain/demoEmail'
 import { ROLES } from '@/domain/roles'
 import { initialCommunityReports } from '@/data/communityReports'
 import { dashboardSites, dashboardTasks } from '@/data/pilotSites'
@@ -66,13 +67,6 @@ function normalizeTask(task) {
   }
 }
 
-/** Contact details changed since a workspace was saved; applied on load so old copies pick them up. */
-const MEMBER_EMAIL_UPDATES = { 'member-rahim': { from: 'afrinera@iut-dhaka.edu', to: 'afrinjahanera04@gmail.com' } }
-
-function updateMemberEmails(members) {
-  return members.map((member) => (MEMBER_EMAIL_UPDATES[member.id]?.from === member.email ? { ...member, email: MEMBER_EMAIL_UPDATES[member.id].to } : member))
-}
-
 /** Fills a saved workspace (from this browser or the shared server copy) with defaults for anything missing. */
 function parseWorkspace(parsed) {
   const savedTasks = Array.isArray(parsed.tasks) ? parsed.tasks.map(normalizeTask) : dashboardTasks
@@ -81,7 +75,7 @@ function parseWorkspace(parsed) {
     siteUpdates: parsed.siteUpdates ?? {},
     decisions: parsed.decisions ?? {},
     tasks: [...savedTasks, ...missingDemoTasks],
-    teamMembers: Array.isArray(parsed.teamMembers) ? updateMemberEmails(parsed.teamMembers) : initialTeamMembers,
+    teamMembers: Array.isArray(parsed.teamMembers) ? sanitizeDemoMembers(parsed.teamMembers, initialTeamMembers) : initialTeamMembers,
     siteBudgets: { ...initialSiteBudgets, ...parsed.siteBudgets },
     expenses: Array.isArray(parsed.expenses) ? parsed.expenses : initialExpenses,
     meetings: Array.isArray(parsed.meetings) ? parsed.meetings : initialMeetings,
