@@ -8,7 +8,7 @@
  */
 import { fromUrl } from 'geotiff'
 import proj4 from 'proj4'
-import { MAX_SEASON_GAP_DAYS, METHOD, MIN_RELIABLE_AREA_HA, QUALITY } from '@/domain/observations'
+import { MAX_SEASON_GAP_DAYS, METHOD, MIN_RELIABLE_AREA_HA, QUALITY } from '../../../domain/observations.js'
 
 const STAC_URL = 'https://earth-search.aws.element84.com/v1/search'
 const PIXEL_AREA_M2 = 100

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { findNearbyOpenReports } from '../duplicates.js'
-import { categoryRequiresWaste, validateReportForm } from '../reportRules.js'
+import { categoryRequiresWaste, priorityForReport, validateReportForm } from '../reportRules.js'
 
 const cleanPhoto = { url: 'blob:1', analysis: { hasWaste: false, types: [] } }
 const wastePhoto = { url: 'blob:2', analysis: { hasWaste: true, types: ['Plastic'] } }
@@ -60,4 +60,21 @@ test('nearby duplicate matching still includes open water_pollution reports with
   )
   assert.equal(matches.length, 1)
   assert.equal(matches[0].report.id, 'RPT-50')
+})
+
+test('priorityForReport maps photo-check severity to task priority instead of always defaulting to High', () => {
+  assert.equal(priorityForReport({ aiAnalysis: { severity: 'low' } }), 'Low')
+  assert.equal(priorityForReport({ aiAnalysis: { severity: 'medium' } }), 'Medium')
+  assert.equal(priorityForReport({ aiAnalysis: { severity: 'high' } }), 'High')
+  assert.equal(priorityForReport({ aiAnalysis: { severity: 'MEDIUM' } }), 'Medium')
+  assert.equal(priorityForReport({ aiAnalysis: null }), 'Medium')
+  assert.equal(priorityForReport(null), 'Medium')
+})
+
+test('validateReportForm requires an explicit map pin even after selecting a lake', () => {
+  const noPinWithLake = validateReportForm({ ...baseForm, siteId: 'dhanmondi-lake', location: null })
+  assert.match(noPinWithLake.location, /Tap the map to place the pin at the exact spot/i)
+
+  const noPinNoLake = validateReportForm({ ...baseForm, siteId: '', location: null })
+  assert.match(noPinNoLake.location, /Tap the map/i)
 })
