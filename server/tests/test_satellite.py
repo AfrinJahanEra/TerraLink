@@ -279,12 +279,12 @@ def test_analyse_scene_handles_holes_invalid_scl_zero_dn_and_agreement_downgrade
     # 60 m x 60 m hole removes ~36 pixels from the study area
     assert with_hole.study_pixels < without_hole.study_pixels - 20
 
-    # Mark SCL as vegetation (4) everywhere while NDWI still sees water -> agreement = 0.0 -> downgrades to 'limited'
+    # Mark SCL as vegetation (4) everywhere while NDWI still sees water -> agreement = 0.0 -> downgrades to 'unavailable'
     raster_disagree = _make_raster(green_val=900, nir_val=200, scl_val=4)
     disagree = analyse_scene(raster_disagree, site_no_hole.outline)
     assert disagree.valid_percent == 100.0
     assert disagree.agreement == 0.0
-    assert disagree.quality == "limited"
+    assert disagree.quality == "unavailable"
 
     # Mark half the raster as cloud (SCL=9) and zero DN -> valid_percent < 60 -> 'unavailable'
     raster_cloudy = _make_raster(green_val=900, nir_val=200, scl_val=6)

@@ -5,7 +5,8 @@ import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { SITE_STATUS } from '@/domain/status'
 import { useApp } from '@/store/useApp'
-import { DEFAULT_DATES, SCENE_WINDOWS, useComparison } from '@/features/compare/hooks/useComparison'
+import { useComparison } from '@/features/compare/hooks/useComparison'
+import { resolveComparisonDates } from '@/features/compare/hooks/comparisonDates'
 
 const inputClass = 'mt-1.5 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100'
 
@@ -15,12 +16,7 @@ export function ComparePage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const site = sites.find((item) => item.id === siteId)
-  const windowParam = Number(searchParams.get('w'))
-  const dates = {
-    from: searchParams.get('from') ?? DEFAULT_DATES.from,
-    to: searchParams.get('to') ?? DEFAULT_DATES.to,
-    windowDays: SCENE_WINDOWS.includes(windowParam) ? windowParam : DEFAULT_DATES.windowDays,
-  }
+  const dates = resolveComparisonDates(site, searchParams)
   const comparison = useComparison(site, dates)
   const { result, siteReport } = comparison
 

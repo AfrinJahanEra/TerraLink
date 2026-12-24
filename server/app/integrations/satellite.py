@@ -33,6 +33,8 @@ REFLECTANCE_SCALE = 0.0001
 
 QUALITY_SUITABLE_MIN = 90.0
 QUALITY_LIMITED_MIN = 60.0
+MIN_SUITABLE_AGREEMENT = 0.75
+MIN_USABLE_AGREEMENT = 0.5
 MIN_RELIABLE_AREA_HA = 1.0
 MAX_SEASON_GAP_DAYS = 45
 
@@ -495,7 +497,9 @@ def analyse_scene(
     agreement_raw = (min(water, scl_water) / larger) if larger else 1.0
 
     quality = quality_for(valid_percent_raw)
-    if quality == "suitable" and agreement_raw < 0.75:
+    if larger > 0 and agreement_raw < MIN_USABLE_AGREEMENT:
+        quality = "unavailable"
+    elif quality == "suitable" and agreement_raw < MIN_SUITABLE_AGREEMENT:
         quality = "limited"
 
     return SceneAnalysis(
@@ -651,7 +655,11 @@ def compare_observations(
 ) -> ComparisonResult:
     """Turn two observations into a measured difference with an honest verdict, matching sentinel.js."""
     too_small = area_ha < MIN_RELIABLE_AREA_HA
-    both_usable = earlier["quality"] != "unavailable" and later["quality"] != "unavailable"
+    severe_disagreement = (
+        (earlier.get("agreement") is not None and float(earlier["agreement"]) < MIN_USABLE_AGREEMENT)
+        or (later.get("agreement") is not None and float(later["agreement"]) < MIN_USABLE_AGREEMENT)
+    )
+    both_usable = earlier["quality"] != "unavailable" and later["quality"] != "unavailable" and not severe_disagreement
     delta_m2 = float(later["water_area_m2"]) - float(earlier["water_area_m2"])
     uncertainty_m2 = _js_round(math.hypot(float(earlier["uncertainty_m2"]), float(later["uncertainty_m2"])))
     earlier_area = float(earlier["water_area_m2"])
@@ -664,12 +672,17 @@ def compare_observations(
             "This water body is under one hectare, so only a few 10 m pixels fall inside it. "
             "The numbers are not reliable."
         )
+    if severe_disagreement:
+        warnings.append(
+            "NDWI and ESA's water layer strongly disagree on at least one image (under 50% agreement), "
+            "which happens on narrow tree-lined or algae-covered lakes. The change is not reported."
+        )
     if gap_days > MAX_SEASON_GAP_DAYS:
         warnings.append(
             f"The two dates are {gap_days} days apart in the seasonal cycle. "
             "Water level changes with the monsoon, so this is not a like-for-like comparison."
         )
-    if earlier["quality"] == "limited" or later["quality"] == "limited":
+    if not severe_disagreement and (earlier["quality"] == "limited" or later["quality"] == "limited"):
         warnings.append(
             "At least one image is of limited quality: a share of pixels is unusable because of cloud "
             "or missing data, or the two water estimates disagree."
