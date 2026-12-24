@@ -1,7 +1,39 @@
-import { isTaskClosed } from './status'
+import { isTaskClosed } from './status.js'
 
 /** The money given for a task: the amount set when it was assigned plus any extra the manager approved. */
 export const taskBudget = (task) => Number(task.budget ?? task.estimatedCost ?? 0)
+
+/**
+ * Portion of existing task budget already claimed by pending expenses (each pending expense's amount
+ * minus the extra budget it requested). Prevents a second expense from auto-approving against budget
+ * that a pending over-budget request already depends on.
+ */
+export function pendingReservedBudget(taskId, expenses = []) {
+  if (!taskId) return 0
+  return expenses
+    .filter((expense) => expense.taskId === taskId && expense.approvalStatus === 'pending')
+    .reduce((sum, expense) => sum + Math.max(0, Number(expense.amount || 0) - Number(expense.topUp?.amount || 0)), 0)
+}
+
+/** Remaining unreserved budget available for auto-approving a new coordinator expense on a task. */
+export function availableTaskBudget(task, expenses) {
+  if (!task) return 0
+  if (expenses === undefined && Number.isFinite(task.availableBudget)) return Math.max(0, task.availableBudget)
+  const reserved = expenses === undefined ? Number(task.pendingReserved || 0) : pendingReservedBudget(task.id, expenses)
+  return Math.max(0, taskBudget(task) - Number(task.actualCost || 0) - reserved)
+}
+
+/**
+ * Budget top-up applied when the manager approves a pending expense that carries an extra-budget request.
+ * At least the requested top-up, and always enough to cover any shortfall if other spending happened first.
+ */
+export function approvedTopUpAmount(task, expense) {
+  if (!expense?.topUp) return 0
+  const requested = Number(expense.topUp.amount || 0)
+  if (!task) return requested
+  const shortfall = Math.max(0, Number(task.actualCost || 0) + Number(expense.amount || 0) - taskBudget(task))
+  return Math.max(requested, shortfall)
+}
 
 export function getDirectSiteExpenses(siteId, tasks, expenses) {
   const taskIds = new Set(tasks.filter((task) => task.siteId === siteId).map((task) => task.id))

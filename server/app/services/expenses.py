@@ -48,7 +48,8 @@ class ExpensesService:
                 if not is_manager and task["assignee_id"] != by.id:
                     raise Forbidden("You cannot record expenses for this task.")
                 w.no_new_spending(task["status"])
-                site_id, remaining = task["site_id"], task["remaining"]
+                site_id = task["site_id"]
+                remaining = max(0.0, round(task["remaining"] - task["pending_reserved"], 2))
             else:
                 if not is_manager:
                     raise Invalid("Choose an open task for this expense.", code="task_needed")
@@ -119,8 +120,7 @@ class ExpensesService:
             amount = float(expense["amount"])
             lake_added = 0.0
             if approved:
-                if expense["task_id"]:
-                    await repo.task(expense["task_id"])  # task before lake, the same lock order as adding an expense
+                task = await repo.task(expense["task_id"]) if expense["task_id"] else None  # task before lake, same lock order as adding an expense
                 sites = SitesRepository(connection)
                 # Lock the lake's plan first, then read its position, so two approvals cannot both think there is room.
                 planned = await sites.planned_for_update(expense["site_id"])
@@ -133,8 +133,10 @@ class ExpensesService:
                         kind="topup_approved", expense_id=expense_id,
                     )  # fmt: skip
                 if expense["topup_amount"] and expense["task_id"]:
+                    shortfall = max(0.0, round(task["actual_cost"] + amount - task["budget"], 2)) if task else 0.0
+                    approved_topup = round(max(float(expense["topup_amount"]), shortfall), 2)
                     await TasksRepository(connection).add_top_up(
-                        expense["task_id"], float(expense["topup_amount"]), expense["topup_reason"], expense_id
+                        expense["task_id"], approved_topup, expense["topup_reason"], expense_id
                     )
             await repo.decide(expense_id, data.decision, by.id, note or None, lake_added)
             if expense["task_id"]:

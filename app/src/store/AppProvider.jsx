@@ -22,7 +22,7 @@ import {
   emailReportToRecipients,
   emailTaskReminder as sendTaskReminderEmail,
 } from '@/store/automation/automations'
-import { buildSiteBudgetRows, calculateBudgetSummary } from '@/domain/budget'
+import { approvedTopUpAmount, availableTaskBudget, buildSiteBudgetRows, calculateBudgetSummary } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
 import { deriveReports, deriveSites, deriveTasks } from '@/domain/siteState'
 import { beforeReportFor, createActivity, isAssignedTo, isFieldCoordinator } from '@/domain/tasks'
@@ -519,7 +519,7 @@ export function AppProvider({ children }) {
     // Within the money given for the task an expense is accepted at once. Above it, the field coordinator asks for
     // extra budget and the expense waits for the manager. The manager's own entries are always accepted.
     const amount = Number(expense.amount || 0)
-    const available = task ? task.budget - task.actualCost : Infinity
+    const available = task ? availableTaskBudget(task, workspace.expenses) : Infinity
     const withinBudget = amount <= available
     const { topUp, ...rest } = expense
     if (!isManager && !withinBudget) {
@@ -541,7 +541,7 @@ export function AppProvider({ children }) {
     dispatch({ type: 'ADD_EXPENSE', payload: { expense: entry, activity } })
     if (approved) warnIfOverBudget(entry.siteId, Number(entry.amount || 0))
     return entry
-  }, [dispatch, role, tasks, warnIfOverBudget])
+  }, [dispatch, role, tasks, warnIfOverBudget, workspace.expenses])
 
   /** The project manager gives a task more money directly; it needs no approval and no receipt. */
   const addTaskBudget = useCallback((taskId, amount, reason = '') => {
@@ -565,8 +565,10 @@ export function AppProvider({ children }) {
     if (!expense) return
     const approved = decision === 'approved'
     const at = new Date().toISOString()
-    // Approving an expense that came with an extra-budget request also raises the task's budget by that amount.
-    const topUp = approved && expense.topUp ? { amount: expense.topUp.amount, reason: expense.topUp.reason, expenseId, approvedBy: role.user.name, at } : null
+    const task = tasks.find((item) => item.id === expense.taskId)
+    // Approving an expense that came with an extra-budget request raises the task's budget by at least the shortfall.
+    const extraAmount = approved ? approvedTopUpAmount(task, expense) : 0
+    const topUp = approved && extraAmount > 0 ? { amount: extraAmount, reason: expense.topUp.reason, expenseId, approvedBy: role.user.name, at } : null
     // A request the lake's budget can no longer cover: approving it gives the lake the missing money.
     const lake = siteBudgetRows.find((item) => item.id === expense.siteId)
     const lakeBudgetAdded = approved && expense.approvalStatus !== 'approved' && lake ? Math.max(0, lake.actual + Number(expense.amount || 0) - lake.planned) : 0
@@ -583,7 +585,7 @@ export function AppProvider({ children }) {
           : `Expense ${expenseId} ${approved ? 'approved' : 'rejected'}${expense.topUp && !approved ? ` with its extra-budget request` : ''}${note ? `: ${note}` : ''}`, role.user.name),
       },
     })
-  }, [dispatch, role, siteBudgetRows, workspace.expenses])
+  }, [dispatch, role, siteBudgetRows, tasks, workspace.expenses])
 
   /** Moves a task between workflow stages. Reasons are required to block or cancel. */
   const setTaskStatus = useCallback((taskId, status, reason = '') => {

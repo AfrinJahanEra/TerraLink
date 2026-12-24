@@ -53,7 +53,15 @@ class ExpensesRepository:
         """The task with its money position, locked so two expenses cannot both spend the last of its budget."""
         await self.db.execute("select 1 from tasks where id = $1 for update", task_id)
         return await self.db.fetchrow(
-            "select id, site_id, assignee_id, status, remaining_budget::float8 as remaining from v_tasks where id = $1",
+            """select t.id, t.site_id, t.assignee_id, t.status,
+                      t.budget::float8 as budget, t.actual_cost::float8 as actual_cost,
+                      t.remaining_budget::float8 as remaining,
+                      coalesce((
+                        select sum(greatest(e.amount - coalesce(e.topup_amount, 0), 0))
+                        from expenses e
+                        where e.task_id = t.id and e.approval_status = 'pending'
+                      ), 0)::float8 as pending_reserved
+               from v_tasks t where t.id = $1""",
             task_id,
         )
 

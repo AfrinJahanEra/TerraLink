@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { EXPENSE_CATEGORIES } from '@/domain/expenses'
 import { useApp } from '@/store/useApp'
 import { storePhotos } from '@/shared/services/photoStore'
-import { taskBudget } from '@/domain/budget'
+import { availableTaskBudget, taskBudget } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
 import { todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
@@ -29,8 +29,10 @@ function ExpenseForm({ tasks, initialTaskId, lockTask = false, onClose, onCreate
   const selected = openTasks.find((task) => task.id === taskId)
   const budget = selected ? taskBudget(selected) : 0
   const spent = Number(selected?.actualCost ?? 0)
-  const available = budget - spent
-  const over = selected && Number(amount) > 0 ? Math.max(0, Number(amount) - Math.max(available, 0)) : 0
+  const pendingReserved = Number(selected?.pendingReserved ?? 0)
+  const remaining = budget - spent
+  const available = selected ? availableTaskBudget(selected) : 0
+  const over = selected && Number(amount) > 0 ? Math.max(0, Number(amount) - available) : 0
   // A field coordinator going over the money given must ask for at least the difference.
   const needsTopUp = !isManager && over > 0
   const requested = Number(topUpAmount || over)
@@ -95,11 +97,16 @@ function ExpenseForm({ tasks, initialTaskId, lockTask = false, onClose, onCreate
         <form onSubmit={submit} className="space-y-4 p-5">
           <label className="block"><span className="text-xs font-semibold text-slate-700">Linked task</span><select value={taskId} onChange={(event) => setField('taskId')(event.target.value)} disabled={lockTask} required className={inputClass}>{openTasks.map((task) => <option key={task.id} value={task.id}>{task.id} · {task.title}</option>)}</select></label>
           {selected && (
-            <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 text-center">
-              {[['Budget given', formatBdt(budget)], ['Spent', formatBdt(spent)], [available < 0 ? 'Over by' : 'Remaining', formatBdt(Math.abs(available))]].map(([label, value]) => (
-                <div key={label} className="px-3 py-2"><dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{value}</dd></div>
-              ))}
-            </dl>
+            <div className="space-y-1.5">
+              <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 text-center">
+                {[['Budget given', formatBdt(budget)], ['Spent', formatBdt(spent)], [remaining < 0 ? 'Over by' : 'Available', formatBdt(remaining < 0 ? Math.abs(remaining) : available)]].map(([label, value]) => (
+                  <div key={label} className="px-3 py-2"><dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</dt><dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{value}</dd></div>
+                ))}
+              </dl>
+              {!isManager && pendingReserved > 0 && (
+                <p className="text-[11px] text-amber-700">{formatBdt(pendingReserved)} of the remaining budget is already reserved by a pending request.</p>
+              )}
+            </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className="text-xs font-semibold text-slate-700">Category</span><select value={category} onChange={(event) => setField('category')(event.target.value)} className={inputClass}>{Object.entries(EXPENSE_CATEGORIES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
