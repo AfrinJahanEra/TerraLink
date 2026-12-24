@@ -8,7 +8,7 @@
  */
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const demoExactDomains = new Set(['example.com', 'example.org', 'example.net', 'localhost'])
-const demoDomainSuffixes = ['.demo', '.example', '.invalid', '.test', '.localhost']
+const demoDomainSuffixes = ['.demo', '.example', '.example.com', '.example.org', '.example.net', '.invalid', '.test', '.localhost']
 
 function isDemoRecipient(address) {
   const value = String(address ?? '').trim().toLowerCase()

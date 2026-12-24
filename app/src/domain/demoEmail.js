@@ -1,5 +1,5 @@
 const RESERVED_EXACT = new Set(['example.com', 'example.org', 'example.net', 'localhost'])
-const RESERVED_SUFFIXES = ['.demo', '.example', '.invalid', '.test', '.localhost']
+const RESERVED_SUFFIXES = ['.demo', '.example', '.example.com', '.example.org', '.example.net', '.invalid', '.test', '.localhost']
 
 /**
  * Returns true when an email address uses a reserved or demo domain that should never receive real mail.
