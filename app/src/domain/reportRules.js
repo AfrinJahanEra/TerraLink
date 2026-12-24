@@ -16,7 +16,7 @@ export function priorityForReport(report) {
 }
 
 /** Pure form validator for the public community report form. */
-export function validateReportForm({ photos = [], category = '', observedAt = '', today = '', description = '', location = null }) {
+export function validateReportForm({ photos = [], category = '', observedAt = '', today = '', description = '', location = null, siteId = '' }) {
   const errors = {}
   const allScanned = photos.every((photo) => photo.analysis)
   const wasteFound = photos.some((photo) => photo.analysis?.hasWaste)
@@ -30,7 +30,11 @@ export function validateReportForm({ photos = [], category = '', observedAt = ''
   else if (today && observedAt > today) errors.observedAt = 'The date cannot be in the future.'
   if (!String(description ?? '').trim()) errors.description = REQUIRED
   else if (String(description ?? '').trim().length < 10) errors.description = 'Please write a few more words.'
-  if (!location) errors.location = REQUIRED
+  if (!location) {
+    errors.location = siteId && siteId !== 'other'
+      ? 'Tap the map to place the pin at the exact spot.'
+      : 'Tap the map (or use "I\'m here") to place the pin where you saw the problem.'
+  }
 
   return errors
 }

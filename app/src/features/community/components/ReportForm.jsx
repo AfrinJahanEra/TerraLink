@@ -45,7 +45,8 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const [photos, setPhotos] = useState([])
   const [category, setCategory] = useState('')
   const [siteId, setSiteId] = useState(initialSite?.id ?? '')
-  const [location, setLocation] = useState(initialSite ? initialSite.coordinates : null)
+  // Never auto-drop a pin at a lake's centroid: zoom to the chosen lake and let the reporter tap the actual spot.
+  const [location, setLocation] = useState(null)
   const [observedAt, setObservedAt] = useState(todayInDhaka())
   const [description, setDescription] = useState('')
   const [reporterName, setReporterName] = useState('')
@@ -118,8 +119,11 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   function chooseSite(id) {
     setSiteId(id)
     setErrors((current) => ({ ...current, location: '' }))
-    const site = sites.find((item) => item.id === id)
-    if (site) setLocation(site.coordinates)
+    // Selecting a lake focuses the map on it without silently placing a pin at the lake's centre.
+    if (location && id !== 'other') {
+      const matched = findSiteForPoint(location, sites)
+      if (matched?.id !== id) setLocation(null)
+    }
   }
 
   function pickLocation(point) {
@@ -142,7 +146,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   }
 
   function validate() {
-    return validateReportForm({ photos, category, observedAt, today: todayInDhaka(), description, location })
+    return validateReportForm({ photos, category, observedAt, today: todayInDhaka(), description, location, siteId })
   }
 
   async function handleSubmit(event) {
