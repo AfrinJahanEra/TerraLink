@@ -1,4 +1,5 @@
 import { Ban, Biohazard, Fence, Ruler, Trash2 } from 'lucide-react'
+export { categoryRequiresWaste, validateReportForm } from './reportRules'
 
 export const REPORT_CATEGORIES = {
   waste_dumping: { label: 'Waste dumping', icon: Trash2 },

@@ -2,6 +2,7 @@ import { Circle, CircleCheck, FileText, LoaderCircle, ScanSearch, ShieldAlert, T
 import { useEffect, useRef, useState } from 'react'
 import { analyzePhoto } from '@/features/community/services/photoCheck'
 import { apiMode } from '@/shared/services/api'
+import { categoryRequiresWaste } from '@/domain/reports'
 import { SEVERITY } from '@/domain/waste'
 import { cn } from '@/shared/utils/cn'
 import { Button } from '@/shared/components/Button'
@@ -60,7 +61,7 @@ function useScan(url, file, onResult, onFailed) {
   return { step, preview }
 }
 
-export function WasteScanModal({ items, onResult, onRemove, onClose }) {
+export function WasteScanModal({ items, category = '', onResult, onRemove, onClose }) {
   const [index, setIndex] = useState(0)
   const [failure, setFailure] = useState({ url: '', message: '' })
   const item = items[Math.min(index, items.length - 1)]
@@ -89,7 +90,7 @@ export function WasteScanModal({ items, onResult, onRemove, onClose }) {
         </header>
 
         {result || failed
-          ? <ResultView item={item} result={result} failed={failed} last={last} onNext={next} onRemove={() => onRemove(item.url)} />
+          ? <ResultView item={item} category={category} result={result} failed={failed} last={last} onNext={next} onRemove={() => onRemove(item.url)} />
           : <ScanningView key={item.url} item={item} onResult={onResult} onFailed={(message) => setFailure({ url: item.url, message })} />}
       </div>
     </div>
@@ -144,8 +145,9 @@ function ScanningView({ item, onResult, onFailed }) {
   )
 }
 
-function ResultView({ item, result, failed, last, onNext, onRemove }) {
+function ResultView({ item, category, result, failed, last, onNext, onRemove }) {
   const found = result?.hasWaste
+  const nonWasteCategory = Boolean(category) && !categoryRequiresWaste(category)
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
       <ImageFrame url={item.url}>{found && <DetectionBoxes detections={result.detections} />}</ImageFrame>
@@ -176,13 +178,20 @@ function ResultView({ item, result, failed, last, onNext, onRemove }) {
         ) : (
           <>
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600"><ShieldAlert size={13} />No waste detected</span>
-            <p className="text-xs leading-5 text-slate-600">{result.summary} {result.recommendation}</p>
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium leading-4 text-amber-800">The report can be submitted only when at least one photo shows waste.</p>
+            <p className="text-xs leading-5 text-slate-600">{result.summary} {!nonWasteCategory && result.recommendation}</p>
+            <p className={cn('rounded-lg px-3 py-2 text-[11px] font-medium leading-4', nonWasteCategory ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800')}>
+              {nonWasteCategory
+                ? 'Visible solid waste is not required for this report type. Keep the photo to submit for team review.'
+                : 'Waste dumping reports need at least one photo showing visible waste. For water pollution, encroachment, or water-level issues, you can keep this photo and choose that report type.'}
+            </p>
           </>
         )}
         <div className="mt-auto flex flex-col gap-2">
-          {found
-            ? <Button type="button" onClick={onNext}>{last ? 'Continue to form' : 'Next photo'}</Button>
+          {found || (nonWasteCategory && !failed)
+            ? <>
+                <Button type="button" onClick={onNext}>{last ? 'Continue to form' : 'Next photo'}</Button>
+                {!found && <Button type="button" variant="secondary" onClick={onRemove}><Trash2 size={15} />Remove photo</Button>}
+              </>
             : <>
                 <Button type="button" onClick={onRemove}><Trash2 size={15} />Remove photo</Button>
                 {!failed && <Button type="button" variant="secondary" onClick={onNext}>{last ? 'Keep photo and close' : 'Keep photo, next'}</Button>}

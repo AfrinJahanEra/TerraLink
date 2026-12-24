@@ -1,0 +1,29 @@
+const REQUIRED = 'This field is required.'
+
+/**
+ * Only solid-waste dumping reports require the automated waste detector to confirm visible trash.
+ * Water pollution, encroachment, water-level, and other concerns often have no solid waste on camera.
+ */
+export function categoryRequiresWaste(category) {
+  return category === 'waste_dumping'
+}
+
+/** Pure form validator for the public community report form. */
+export function validateReportForm({ photos = [], category = '', observedAt = '', today = '', description = '', location = null }) {
+  const errors = {}
+  const allScanned = photos.every((photo) => photo.analysis)
+  const wasteFound = photos.some((photo) => photo.analysis?.hasWaste)
+
+  if (!photos.length) errors.photos = REQUIRED
+  else if (!allScanned) errors.photos = 'Wait a moment, your photo is still being checked.'
+  else if (categoryRequiresWaste(category) && !wasteFound) errors.photos = 'No waste found in your photo. Try a closer one.'
+
+  if (!category) errors.category = REQUIRED
+  if (!observedAt) errors.observedAt = REQUIRED
+  else if (today && observedAt > today) errors.observedAt = 'The date cannot be in the future.'
+  if (!String(description ?? '').trim()) errors.description = REQUIRED
+  else if (String(description ?? '').trim().length < 10) errors.description = 'Please write a few more words.'
+  if (!location) errors.location = REQUIRED
+
+  return errors
+}

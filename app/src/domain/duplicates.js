@@ -4,6 +4,7 @@
  * adds their photo to one of these reports, because GPS drifts.
  */
 import { distanceMeters } from '../shared/utils/geo.js'
+import { categoryRequiresWaste } from './reportRules.js'
 
 export const DUPLICATE_RADIUS_M = 50
 export const DUPLICATE_WINDOW_DAYS = 30
@@ -33,7 +34,7 @@ export function findNearbyOpenReports({ latitude, longitude, category, types = [
   const wanted = new Set(types.map(lower))
   const matches = []
   for (const report of reports ?? []) {
-    if (report.category !== category || !isOpen(report) || report.aiAnalysis?.hasWaste === false) continue
+    if (report.category !== category || !isOpen(report) || (categoryRequiresWaste(category) && report.aiAnalysis?.hasWaste === false)) continue
     const point = [coordinate(report.latitude), coordinate(report.longitude)]
     if (!point.every(Number.isFinite)) continue
     const metres = distanceMeters([lat, lon], point)
