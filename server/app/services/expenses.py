@@ -120,7 +120,9 @@ class ExpensesService:
             amount = float(expense["amount"])
             lake_added = 0.0
             if approved:
-                task = await repo.task(expense["task_id"]) if expense["task_id"] else None  # task before lake, same lock order as adding an expense
+                task = (
+                    await repo.task(expense["task_id"]) if expense["task_id"] else None
+                )  # task before lake, same lock order as adding an expense
                 sites = SitesRepository(connection)
                 # Lock the lake's plan first, then read its position, so two approvals cannot both think there is room.
                 planned = await sites.planned_for_update(expense["site_id"])

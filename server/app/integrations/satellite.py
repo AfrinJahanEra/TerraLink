@@ -656,9 +656,8 @@ def compare_observations(
     """Turn two observations into a measured difference with an honest verdict, matching sentinel.js."""
     too_small = area_ha < MIN_RELIABLE_AREA_HA
     severe_disagreement = (
-        (earlier.get("agreement") is not None and float(earlier["agreement"]) < MIN_USABLE_AGREEMENT)
-        or (later.get("agreement") is not None and float(later["agreement"]) < MIN_USABLE_AGREEMENT)
-    )
+        earlier.get("agreement") is not None and float(earlier["agreement"]) < MIN_USABLE_AGREEMENT
+    ) or (later.get("agreement") is not None and float(later["agreement"]) < MIN_USABLE_AGREEMENT)
     both_usable = earlier["quality"] != "unavailable" and later["quality"] != "unavailable" and not severe_disagreement
     delta_m2 = float(later["water_area_m2"]) - float(earlier["water_area_m2"])
     uncertainty_m2 = _js_round(math.hypot(float(earlier["uncertainty_m2"]), float(later["uncertainty_m2"])))
