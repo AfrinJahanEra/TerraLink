@@ -11,5 +11,8 @@ export default function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' })
   }
   res.setHeader('Cache-Control', 'no-store')
+  if (String(process.env.ALLOW_PUBLIC_DEMO_EMAIL ?? '').trim().toLowerCase() !== 'true') {
+    return res.status(200).json({ configured: false, demoMode: true, from: '', missing: [] })
+  }
   res.status(200).json(createEmailHandler(process.env, nodemailer).status())
 }

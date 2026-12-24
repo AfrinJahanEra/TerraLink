@@ -29,6 +29,7 @@ export function CommunicationHistory({ logs, emptyText = 'No calendar events, em
               <p className="truncate text-xs font-medium text-slate-700">{log.message || `${log.channel} action`}</p>
               <p className="mt-0.5 truncate text-[10px] text-slate-400">{log.recipient} · {formatLogTimestamp(log.createdAt)}</p>
               {log.status === 'Failed' && log.detail && <p className="mt-1 text-[10px] leading-4 text-rose-600">{log.detail}</p>}
+              {log.status === 'Simulated' && log.detail && <p className="mt-1 text-[10px] leading-4 text-amber-800">{log.detail}</p>}
               {log.status === 'Failed' && log.meetingId && onResend && (asked[log.id]
                 ? <p role="status" className="mt-1 text-[10px] text-slate-500">{asked[log.id]}</p>
                 : <button type="button" onClick={() => sendAgain(log)} className="mt-1 text-[10px] font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-900">Send again</button>)}
