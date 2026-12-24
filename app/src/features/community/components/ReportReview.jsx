@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { REPORT_CATEGORIES } from '@/domain/reports'
+import { priorityForReport, REPORT_CATEGORIES } from '@/domain/reports'
+import { TASK_PRIORITIES } from '@/domain/expenses'
 import { useApp } from '@/store/useApp'
 import { cn } from '@/shared/utils/cn'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
@@ -37,6 +38,7 @@ export function ReportReview({ report, site, onDone }) {
   const [assignee, setAssignee] = useState(members[0]?.name ?? '')
   const [dueDate, setDueDate] = useState(addDays(todayInDhaka(), 7))
   const [budget, setBudget] = useState('')
+  const [priority, setPriority] = useState(() => priorityForReport(report))
   const [addingTask, setAddingTask] = useState(false)
   const [errors, setErrors] = useState({})
 
@@ -77,7 +79,7 @@ export function ReportReview({ report, site, onDone }) {
       dueDate,
       due: formatTaskDate(dueDate),
       estimatedCost: Number(budget),
-      priority: 'High',
+      priority,
       notifications: { email: true, calendar: true },
       reportId: report.id,
       status: 'open',
@@ -135,14 +137,19 @@ export function ReportReview({ report, site, onDone }) {
       )}
 
       {showTask && (
-        <fieldset className="grid gap-3 sm:grid-cols-3">
+        <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 text-xs font-semibold text-slate-500">Field task</legend>
-          <Label text="Task" required error={errors.title} className="sm:col-span-3">
+          <Label text="Task" required error={errors.title} className="sm:col-span-2">
             <input value={title} onChange={(event) => setTitle(event.target.value)} className={field(errors.title)} />
           </Label>
           <Label text="Assign to" required error={errors.assignee}>
             <select value={assignee} onChange={(event) => setAssignee(event.target.value)} className={field(errors.assignee)}>
               {members.map((member) => <option key={member.name} value={member.name}>{member.name}</option>)}
+            </select>
+          </Label>
+          <Label text="Priority">
+            <select value={priority} onChange={(event) => setPriority(event.target.value)} className={field()}>
+              {TASK_PRIORITIES.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </Label>
           <Label text="Deadline" required error={errors.dueDate}>

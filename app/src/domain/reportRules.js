@@ -1,4 +1,5 @@
 const REQUIRED = 'This field is required.'
+const SEVERITY_PRIORITY = { low: 'Low', medium: 'Medium', high: 'High' }
 
 /**
  * Only solid-waste dumping reports require the automated waste detector to confirm visible trash.
@@ -6,6 +7,12 @@ const REQUIRED = 'This field is required.'
  */
 export function categoryRequiresWaste(category) {
   return category === 'waste_dumping'
+}
+
+/** Maps a report's photo-check severity to the default task priority (defaults to Medium when unscanned). */
+export function priorityForReport(report) {
+  const severity = String(report?.aiAnalysis?.severity ?? '').trim().toLowerCase()
+  return SEVERITY_PRIORITY[severity] ?? 'Medium'
 }
 
 /** Pure form validator for the public community report form. */

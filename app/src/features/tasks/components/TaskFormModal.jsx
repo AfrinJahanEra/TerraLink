@@ -1,6 +1,6 @@
 import { CalendarDays, ClipboardPlus, FileText, Mail, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { REPORT_CATEGORIES } from '@/domain/reports'
+import { priorityForReport, REPORT_CATEGORIES } from '@/domain/reports'
 import { TASK_PRIORITIES } from '@/domain/expenses'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
@@ -13,7 +13,7 @@ export function TaskFormModal({ open, sites, members, initialSiteId, initialAssi
   const [assignee, setAssignee] = useState((members.some((member) => member.name === initialAssignee) ? initialAssignee : members[0]?.name) ?? '')
   const [dueDate, setDueDate] = useState(addDays(todayInDhaka(), 7))
   const [estimatedCost, setEstimatedCost] = useState('')
-  const [priority, setPriority] = useState(report ? 'High' : 'Medium')
+  const [priority, setPriority] = useState(() => priorityForReport(report))
 
   useEffect(() => {
     if (!open) return undefined
