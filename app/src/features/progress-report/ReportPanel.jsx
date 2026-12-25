@@ -6,6 +6,7 @@ import { resolveEmailSetup } from '@/shared/services/email'
 import { getReportsLink } from '@/shared/utils/links'
 import { downloadReportPdf, reportPdfAttachment } from '@/features/progress-report/services/reportPdf'
 import { buildReportData, buildReportEmailSummary } from '@/features/progress-report/utils/reportData'
+import { apiMode } from '@/shared/services/api'
 import { reportPeriod, reportScope } from '@/features/progress-report/utils/reportDocument'
 import { buildReportEmailHtml, reportEmailSubject } from '@/features/progress-report/utils/reportEmail'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
@@ -39,7 +40,7 @@ export function ReportPanel() {
   }, [])
 
   const valid = Boolean(siteId && from && to && from <= to)
-  const report = useMemo(() => (valid ? buildReportData({ sites, tasks, decisions, expenses, siteBudgets, communityReports, siteId, from, to }) : null), [communityReports, decisions, expenses, from, siteBudgets, siteId, sites, tasks, to, valid])
+  const report = useMemo(() => (valid ? buildReportData({ sites, tasks, decisions, expenses, siteBudgets, communityReports, siteId, from, to, sample: !apiMode }) : null), [communityReports, decisions, expenses, from, siteBudgets, siteId, sites, tasks, to, valid])
   const title = report ? `${reportScope(report)}, ${reportPeriod(report)}` : ''
 
   async function download() {

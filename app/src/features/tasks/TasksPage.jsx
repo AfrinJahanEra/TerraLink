@@ -120,14 +120,19 @@ export function TasksPage() {
     return guarded(() => updateTaskPlan(selectedTask.id, { ...changes, due: formatTaskDate(changes.dueDate) }, createActivity(action, role.user.name)), `${selectedTask.id} updated.`)()
   }
 
-  /** Runs a change that may be refused (by a local rule, or by the server) and says so in the notice instead of throwing. */
+  /**
+   * Runs a change that may be refused (by a local rule, or by the server) and says so in the notice instead of throwing.
+   * Resolves true when it worked and false when it did not, so a form can stay open with what the person typed.
+   */
   function guarded(action, success) {
     return async (...args) => {
       try {
         await action(...args)
         if (success) showNotice(success)
+        return true
       } catch (error) {
         showNotice(error instanceof Error ? error.message : 'That change was not allowed.', 'error')
+        return false
       }
     }
   }

@@ -71,7 +71,7 @@ export function notificationGroups(roleId, scope) {
         },
         {
           id: 'decide', label: 'Lakes to decide', to: '/sites',
-          items: scope.sites.filter((site) => site.status === 'needs_review').map((site) => ({ id: `decide:${site.id}`, title: site.name, detail: 'Satellite change to review', to: `/sites/${site.id}` })),
+          items: scope.sites.filter((site) => site.status === 'needs_review').map((site) => ({ id: `decide:${site.id}`, title: site.name, detail: site.measured ? 'Satellite change to review' : 'New lake: waiting for its first satellite comparison', to: `/sites/${site.id}` })),
         },
       ]
 

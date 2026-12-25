@@ -1,4 +1,4 @@
-import { CalendarPlus, Check, ClipboardPlus, ShieldCheck } from 'lucide-react'
+import { CalendarPlus, Check, ClipboardPlus, ShieldCheck, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { SITE_STATUS } from '@/domain/status'
 import { Button } from '@/shared/components/Button'
@@ -6,17 +6,31 @@ import { cn } from '@/shared/utils/cn'
 
 const decisionOptions = ['needs_review', 'confirmed', 'inconclusive']
 
-export function DecisionPanel({ site, existingDecision, onSave, onCreateTask, onScheduleVisit }) {
+export function DecisionPanel({ site, existingDecision, onSave, onRevoke, onCreateTask, onScheduleVisit }) {
   const savedStatus = existingDecision?.status ?? site.status
   const initialStatus = decisionOptions.includes(savedStatus) ? savedStatus : 'needs_review'
   const [status, setStatus] = useState(initialStatus)
   const [explanation, setExplanation] = useState(existingDecision?.note ?? '')
   const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
+  const [withdrawReason, setWithdrawReason] = useState('')
 
-  function submitDecision(event) {
+  // "Saved" is shown only once the save has really worked: onSave answers true or false (a failure is explained in a toast).
+  async function submitDecision(event) {
     event.preventDefault()
-    onSave({ status, note: explanation.trim() })
-    setSaved(true)
+    setSaving(true)
+    const worked = await onSave({ status, note: explanation.trim() })
+    setSaved(worked !== false)
+    setSaving(false)
+  }
+
+  async function withdraw(event) {
+    event.preventDefault()
+    setSaving(true)
+    const worked = await onRevoke(withdrawReason.trim())
+    setSaving(false)
+    if (worked !== false) { setWithdrawing(false); setWithdrawReason(''); setSaved(false) }
   }
 
   return (
@@ -58,14 +72,26 @@ export function DecisionPanel({ site, existingDecision, onSave, onCreateTask, on
         {saved && <p role="status" className="mt-3 flex items-center gap-2 text-xs font-medium text-brand-700"><Check size={14} className="text-slate-600" />Decision saved across the workspace.</p>}
 
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" className="flex-1">Save decision <Check size={15} /></Button>
+          <Button type="submit" disabled={saving} className="flex-1">{saving ? 'Saving…' : <>Save decision <Check size={15} /></>}</Button>
           <Button type="button" variant="secondary" onClick={onCreateTask} className="flex-1"><ClipboardPlus size={15} className="text-slate-600" />Create review task</Button>
         </div>
         {onScheduleVisit && <Button type="button" onClick={onScheduleVisit} variant="ghost" className="mt-2 w-full"><CalendarPlus size={15} className="text-slate-600" />Schedule field verification visit</Button>}
       </form>
 
       {existingDecision && (
-        <div className="mt-4 border-t border-slate-100 pt-4 text-[10px] leading-4 text-slate-400">Last saved by {existingDecision.decidedBy} on {existingDecision.displayDate}.</div>
+        <div className="mt-4 border-t border-slate-100 pt-4 text-[10px] leading-4 text-slate-500">
+          Last saved by {existingDecision.decidedBy} on {existingDecision.displayDate}.
+          {onRevoke && !withdrawing && (
+            <button type="button" onClick={() => setWithdrawing(true)} className="ml-2 inline-flex items-center gap-1 font-semibold text-slate-700 underline-offset-2 hover:underline"><Undo2 size={11} />Withdraw this decision</button>
+          )}
+          {onRevoke && withdrawing && (
+            <form onSubmit={withdraw} className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <input value={withdrawReason} onChange={(event) => setWithdrawReason(event.target.value)} required minLength={3} maxLength={300} aria-label="Why withdraw the decision" placeholder="Why? (for example: clicked the wrong lake)" className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" />
+              <Button type="submit" disabled={saving} variant="secondary">Withdraw</Button>
+              <Button type="button" variant="ghost" onClick={() => setWithdrawing(false)}>Keep it</Button>
+            </form>
+          )}
+        </div>
       )}
     </section>
   )

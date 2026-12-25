@@ -109,6 +109,14 @@ function workspaceReducer(state, action) {
           [action.payload.siteId]: action.payload,
         },
       }
+    case 'REVOKE_DECISION': {
+      // Withdrawing a decision removes it and the status it set, so the lake shows what its measurements and reports say.
+      const decisions = { ...state.decisions }
+      const siteUpdates = { ...state.siteUpdates }
+      delete decisions[action.payload.siteId]
+      delete siteUpdates[action.payload.siteId]
+      return { ...state, decisions, siteUpdates }
+    }
     case 'ADD_SITE':
       return { ...state, customSites: [...state.customSites, action.payload] }
     case 'ADD_TASK_BUDGET':
@@ -342,6 +350,12 @@ export function AppProvider({ children }) {
   const recordDecision = useCallback((decision) => {
     guard('sites.decide', 'Only the project manager can record a review decision.')
     dispatch({ type: 'RECORD_DECISION', payload: decision })
+  }, [dispatch, guard])
+
+  /** Undoes the lake's decision (a wrong click). The reason is kept with the history on the server. */
+  const revokeDecision = useCallback((siteId) => {
+    guard('sites.decide', 'Only the project manager can withdraw a review decision.')
+    dispatch({ type: 'REVOKE_DECISION', payload: { siteId } })
   }, [dispatch, guard])
 
   /** Adds a water body from a drawn outline. Returns the new site id. */
@@ -754,6 +768,7 @@ export function AppProvider({ children }) {
       addNotificationLog: recordNotification,
       budgetSummary,
       recordDecision,
+      revokeDecision,
       addSite,
       addTaskBudget,
       scheduleMeeting,
@@ -774,7 +789,7 @@ export function AppProvider({ children }) {
       ...live,
       reportTokens,
     }),
-    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, revokeDecision, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

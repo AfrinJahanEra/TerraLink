@@ -44,7 +44,7 @@ export function ComparePage() {
         )}
         <label className="block">
           <span className="text-xs font-semibold text-slate-600">Water body</span>
-          <select value={site.id} onChange={(event) => navigate(`/compare/${event.target.value}?${searchParams.toString()}`)} className={`${inputClass} lg:w-64`}>
+          <select value={site.id} onChange={(event) => navigate(`/compare/${event.target.value}`)} className={`${inputClass} lg:w-64`}>
             {sites.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>

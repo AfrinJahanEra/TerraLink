@@ -11,6 +11,8 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ReportCard } from '@/features/community/ReportCard'
 import { DecisionPanel } from '@/features/sites/components/DecisionPanel'
+import { SatelliteFindingsPanel } from '@/features/sites/components/SatelliteFindingsPanel'
+import { apiMode } from '@/shared/services/api'
 import { MeasuredComparison } from '@/features/sites/components/MeasuredComparison'
 import { TaskCreationModal } from '@/features/sites/components/TaskCreationModal'
 import { Badge } from '@/shared/components/Badge'
@@ -74,11 +76,12 @@ function SiteReports({ site, reports, onOpen }) {
 
 export function SiteDetailsPage() {
   const { siteId } = useParams()
-  const { role, can, scope, tasks, teamMembers, decisions, recordDecision, createTask } = useApp()
+  const { role, can, scope, tasks, teamMembers, decisions, recordDecision, revokeDecision, createTask } = useApp()
   const navigate = useNavigate()
   // A coordinator can open only the sites they have a task at.
   const site = scope.sites.find((item) => item.id === siteId)
   const [taskOpen, setTaskOpen] = useState(false)
+  const [taskFinding, setTaskFinding] = useState(null) // the satellite finding a task is being made from, if any
   const [notice, showNotice, noticeTone] = useNotice(3000)
   const { openMeeting } = useMeeting()
 
@@ -105,8 +108,21 @@ export function SiteDetailsPage() {
       displayDate: new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(now),
       })
       showNotice('Decision saved and workspace status updated.')
+      return true
     } catch (error) {
       showNotice(error instanceof Error ? error.message : 'The decision could not be saved.', 'error')
+      return false
+    }
+  }
+
+  async function handleRevoke(reason) {
+    try {
+      await revokeDecision(site.id, reason)
+      showNotice('Decision withdrawn. The lake shows what its measurements and reports say.')
+      return true
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The decision could not be withdrawn.', 'error')
+      return false
     }
   }
 
@@ -121,7 +137,8 @@ export function SiteDetailsPage() {
       siteId: site.id,
       due: formatTaskDate(task.dueDate),
       status: 'open',
-      source: 'site_review',
+      source: taskFinding ? 'satellite_waste' : 'site_review',
+      satelliteDetectionId: taskFinding?.id ?? null,
       assignedBy: role.user.name,
       notifications: { email: true, calendar: true },
       comments: [],
@@ -129,6 +146,7 @@ export function SiteDetailsPage() {
       createdAt: new Date().toISOString(),
       })
       setTaskOpen(false)
+      setTaskFinding(null)
       showNotice(`${taskId} created and added to the task list.`)
     } catch (error) {
       showNotice(error instanceof Error ? error.message : 'The task could not be created.', 'error')
@@ -149,10 +167,14 @@ export function SiteDetailsPage() {
 
       <MeasuredComparison site={site} showActions={can('measurement.run')} />
 
+      {apiMode && can('sites.view') && (
+        <SatelliteFindingsPanel site={site} canReview={can('satellite_waste.review')} onCreateTask={(finding) => { setTaskFinding(finding); setTaskOpen(true) }} />
+      )}
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
         <SourcePanel site={site} />
         {can('sites.decide') ? (
-          <DecisionPanel key={site.id} site={site} existingDecision={existingDecision} onSave={handleDecision} onCreateTask={() => setTaskOpen(true)} onScheduleVisit={scheduleVisit} />
+          <DecisionPanel key={site.id} site={site} existingDecision={existingDecision} onSave={handleDecision} onRevoke={can('sites.decide') ? handleRevoke : undefined} onCreateTask={() => setTaskOpen(true)} onScheduleVisit={scheduleVisit} />
         ) : (
           <ReadOnlyReview role={role} decision={existingDecision} siteId={site.id} onScheduleVisit={scheduleVisit} />
         )}

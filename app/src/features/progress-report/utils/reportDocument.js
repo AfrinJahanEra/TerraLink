@@ -102,7 +102,9 @@ export function buildReportTables(report) {
       ['Reference layer', 'Water-body outlines from OpenStreetMap contributors (community-mapped, unverified).'],
       ['Resolution', plain(report.sources.resolution)],
     ],
-    disclaimer: 'Sample-data disclaimer. TerraLink is a frontend demonstration. Site classifications, decisions, tasks, people, contacts and costs are illustrative. Water-body outlines and satellite imagery are real third-party data and keep their provider attribution.',
+    disclaimer: report.sample
+      ? 'Sample-data disclaimer. TerraLink is a frontend demonstration. Site classifications, decisions, tasks, people, contacts and costs are illustrative. Water-body outlines and satellite imagery are real third-party data and keep their provider attribution.'
+      : 'Decisions, tasks, reports and costs are the records of this TerraLink workspace on the day the report was made. Water-body outlines and satellite imagery are third-party data and keep their provider attribution.',
   }
 }
 

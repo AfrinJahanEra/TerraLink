@@ -10,7 +10,7 @@ const vite = await createServer({
   resolve: { alias: { '@': fileURLToPath(new URL('../../../../', import.meta.url)) } },
 })
 after(() => vite.close())
-const { buildSiteSummary } = await vite.ssrLoadModule('@/features/compare/utils/siteSummary')
+const { buildSiteSummary, wasteReportsFor } = await vite.ssrLoadModule('@/features/compare/utils/siteSummary')
 const { deriveSites } = await vite.ssrLoadModule('@/domain/siteState')
 
 const image = (acquiredAt, waterAreaM2, agreement = 0.9) => ({ acquiredAt, waterAreaM2, agreement, cloudCover: 1, validPercent: 100, quality: 'suitable' })
@@ -51,4 +51,17 @@ test('a saved loss that rests on disagreeing layers no longer flags the lake', (
   assert.equal(site(0.9).status, 'needs_review')
   assert.notEqual(site(0.2).status, 'needs_review')
   assert.equal(site(0.2).measured.result.verdict, 'not_reliable')
+})
+
+test('only reports that are still open count as waste on the ground at a lake', () => {
+  const found = (id, extra = {}) => ({ id, siteId: 'hatirjheel', createdAt: `2026-01-1${id}`, status: 'verified', aiAnalysis: { hasWaste: true }, ...extra })
+  const reports = [
+    found('1'),
+    found('2', { status: 'pending' }),
+    found('3', { status: 'rejected' }), // rejected, or a duplicate merged into another report
+    found('4', { resolved: true }), // fixed already
+    found('5', { siteId: 'ramna-lake' }),
+    found('6', { aiAnalysis: { hasWaste: false } }),
+  ]
+  assert.deepEqual(wasteReportsFor(reports, 'hatirjheel').map((report) => report.id), ['2', '1'])
 })
