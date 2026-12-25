@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.schemas.limits import LONG_MAX, NOTE_MAX, TITLE_MAX, Money, PositiveMoney, RecordDate
+from app.schemas.limits import LONG_MAX, NOTE_MAX, TITLE_MAX, EstimateMoney, PositiveMoney, RecordDate
 
 Priority = Literal["Low", "Medium", "High", "Urgent"]
 TaskStatus = Literal["open", "in_progress", "blocked", "awaiting_verification", "completed", "cancelled"]
@@ -24,7 +24,7 @@ class TaskIn(BaseModel):
     assignee_id: UUID
     due_date: RecordDate
     priority: Priority = "Medium"
-    estimated_cost: Money = 0
+    estimated_cost: EstimateMoney = 0
     notify_email: bool = True
     notify_calendar: bool = True
 
@@ -38,7 +38,7 @@ class TaskDraft(BaseModel):
     assignee_id: UUID
     due_date: RecordDate
     priority: Priority = "Medium"
-    estimated_cost: Money = 0
+    estimated_cost: EstimateMoney = 0
     notify_email: bool = True
     notify_calendar: bool = True
 
@@ -51,7 +51,7 @@ class PlanIn(BaseModel):
     assignee_id: UUID | None = None
     due_date: RecordDate | None = None
     priority: Priority | None = None
-    estimated_cost: Money | None = None
+    estimated_cost: EstimateMoney | None = None
     notify_email: bool | None = None
     notify_calendar: bool | None = None
 

@@ -9,6 +9,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic_core import PydanticCustomError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger("terralink")
@@ -75,6 +76,12 @@ def error_body(code: str, message: str, details=None) -> dict:
     return {"error": body}
 
 
+def plain_refusal(code: str, message: str) -> PydanticCustomError:
+    """For a schema rule that has its own words. Raised in a validator, it reaches the person as this code and message
+    instead of "Some fields are not valid."."""
+    return PydanticCustomError(code, message, {"plain": True})
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def app_error(_: Request, error: AppError):
@@ -88,7 +95,11 @@ def register_error_handlers(app: FastAPI) -> None:
             {"field": ".".join(str(part) for part in item["loc"][1:]) or str(item["loc"][0]), "message": item["msg"]}
             for item in error.errors()
         ]
-        return JSONResponse(error_body("validation_error", "Some fields are not valid.", problems), status_code=422)
+        code, message = "validation_error", "Some fields are not valid."
+        only = error.errors()[0] if len(problems) == 1 else {}
+        if only.get("ctx", {}).get("plain"):
+            code, message = only["type"], only["msg"]
+        return JSONResponse(error_body(code, message, problems), status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, error: StarletteHTTPException):

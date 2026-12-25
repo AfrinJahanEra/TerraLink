@@ -498,8 +498,11 @@ async def test_anyone_can_check_a_certificate_code_and_sees_only_who_and_what_fo
 
     checked = await api.client.get(f"/api/v1/public/certificates/{code}")  # no sign-in
     assert checked.status_code == 200
-    assert set(checked.json()) == {"code", "volunteer_name", "title", "kind", "tasks_count", "issued_at"}
+    assert set(checked.json()) == {
+        "code", "volunteer_name", "title", "kind", "tasks_count", "issued_at", "status", "revoked_at",
+    }  # fmt: skip
     assert checked.json()["volunteer_name"] == "Rina Akter"
+    assert (checked.json()["status"], checked.json()["revoked_at"]) == ("issued", None)
     assert (
         await api.client.get(f"/api/v1/public/certificates/{code.lower()}")
     ).status_code == 200  # typed in lower case

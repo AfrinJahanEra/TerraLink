@@ -8,13 +8,35 @@ and Infinity (which Python's JSON parser accepts and Postgres numeric stores) ar
 from datetime import date
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field
+
+from app.core.errors import plain_refusal
 
 # Money: finite, never negative, never more than the column can hold.
 MAX_AMOUNT = 1_000_000_000
 Money = Annotated[float, Field(ge=0, le=MAX_AMOUNT, allow_inf_nan=False)]
+
+
+def _too_low(code: str, message: str, *, zero_too: bool = False) -> BeforeValidator:
+    """The amount a person is most likely to get wrong, answered in the form's own words. It runs before the bounds
+    above, which stay the rule: anything this lets through (text, NaN, too much) still has to pass them."""
+
+    def check(value):
+        if isinstance(value, int | float) and (value < 0 or (zero_too and value == 0)):
+            raise plain_refusal(code, message)
+        return value
+
+    return BeforeValidator(check)
+
+
+EstimateMoney = Annotated[Money, _too_low("estimate_negative", "The estimate cannot be negative.")]
+BudgetMoney = Annotated[Money, _too_low("budget_negative", "The budget cannot be negative.")]
 # A request to add money (a top-up, a budget change) must be more than nothing.
-PositiveMoney = Annotated[float, Field(gt=0, le=MAX_AMOUNT, allow_inf_nan=False)]
+PositiveMoney = Annotated[
+    float,
+    Field(gt=0, le=MAX_AMOUNT, allow_inf_nan=False),
+    _too_low("amount_needed", "Enter an amount above zero.", zero_too=True),
+]
 
 # Dates people type: a sighting or a deadline outside these years is a typo (1950, 9999), not a record.
 MIN_DATE = date(2000, 1, 1)
