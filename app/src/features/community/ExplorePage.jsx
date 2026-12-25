@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Lightbox } from '@/shared/components/Lightbox'
 import { PhotoImage } from '@/shared/components/PhotoImage'
 import { ReportThumb } from './ReportCard'
+import { ReportDescriptions } from '@/features/community/components/ReportDescriptions'
 import { ReportProgress } from '@/features/community/components/ReportProgress'
 import { WasteAnalysis } from '@/features/community/components/WasteAnalysis'
 import { Badge } from '@/shared/components/Badge'
@@ -57,7 +58,7 @@ function ReportEvidence({ report, siteName }) {
         <div className="grid aspect-[16/10] place-items-center rounded-xl bg-slate-200 text-xs text-slate-500">No photo</div>
       )}
 
-      <p className="mt-3 text-sm leading-6 text-slate-700">{report.description}</p>
+      <ReportDescriptions report={report} className="mt-3" />
       <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 text-xs">
         <dt className="text-slate-400">Place</dt>
         <dd className="text-slate-700">{siteName ?? 'Outside the monitored water bodies'}</dd>
@@ -153,13 +154,18 @@ function ReportRow({ report, siteName, mine, open, onToggle }) {
 export function ExplorePage() {
   const { sites, communityReports, myReportIds } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const mine = useMemo(() => new Set(myReportIds), [myReportIds])
+  // Yours: sent or joined from this device. A report merged into another is followed through that one, which the server marks.
+  const mine = useMemo(() => {
+    const mergedInto = new Map(communityReports.filter((report) => report.mergedInto).map((report) => [report.id, report.mergedInto]))
+    const followed = communityReports.filter((report) => report.yours).map((report) => report.id)
+    return new Set([...myReportIds.map((id) => mergedInto.get(id) ?? id), ...followed])
+  }, [communityReports, myReportIds])
   const filters = FILTERS.filter(([id]) => id !== 'mine' || mine.size > 0)
   const filter = filters.find(([id]) => id === searchParams.get('show')) ?? filters[0]
   const openId = searchParams.get('report')
   const siteName = (id) => sites.find((site) => site.id === id)?.name
 
-  const reports = useMemo(() => [...communityReports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [communityReports])
+  const reports = useMemo(() => communityReports.filter((report) => !report.mergedInto).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [communityReports])
   const shown = reports.filter((report) => filter[2](report, mine))
 
   function setParam(key, value) {

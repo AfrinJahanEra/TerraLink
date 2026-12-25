@@ -34,8 +34,20 @@ def test_every_permission_has_the_same_roles_here_and_in_the_frontend():
 
 
 def test_admin_runs_accounts_and_nothing_of_the_programme():
-    # The assistant is on the list for questions about team members only.
-    assert permissions_for("admin") == ["accounts.manage", "assistant.use", "team.manage", "team.view"]
+    # The assistant is on the list for questions about team members and about the public documents; the admin also
+    # keeps the document library.
+    assert permissions_for("admin") == [
+        "accounts.manage",
+        "assistant.use",
+        "atlas.view",
+        "certificates.issue",
+        "docs.manage",
+        "documents.manage",
+        "team.manage",
+        "team.view",
+        "volunteer.review",
+        "volunteer.view",
+    ]
 
 
 def test_only_the_admin_manages_accounts():
@@ -72,6 +84,22 @@ def test_unknown_roles_and_permissions_grant_nothing():
     assert permissions_for(None) == []
 
 
-def test_roles_are_the_three_sign_in_roles():
-    assert {role.value for role in Role} == {"admin", "manager", "coordinator"}
+def test_roles_are_the_four_sign_in_roles():
+    assert {role.value for role in Role} == {"admin", "manager", "coordinator", "volunteer"}
     assert all(isinstance(roles, frozenset) and roles for roles in PERMISSIONS.values())
+
+
+def test_a_volunteer_reaches_only_their_own_things_and_the_atlas():
+    assert permissions_for("volunteer") == ["atlas.view", "volunteer.profile"]
+    for permission in ("tasks.view", "budget.view", "sites.view", "team.view", "community.view", "assistant.use"):
+        assert not can("volunteer", permission), permission
+
+
+def test_volunteers_are_reviewed_by_the_admin_and_assigned_by_the_manager():
+    assert can("admin", "volunteer.review") and not can("manager", "volunteer.review")
+    assert can("manager", "volunteer.assign") and not can("admin", "volunteer.assign")
+    assert (
+        can("admin", "volunteer.view") and can("manager", "volunteer.view") and not can("coordinator", "volunteer.view")
+    )
+    assert can("admin", "certificates.issue") and not can("manager", "certificates.issue")
+    assert not can("coordinator", "volunteer.profile") and not can("manager", "volunteer.profile")

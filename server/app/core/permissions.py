@@ -14,9 +14,10 @@ class Role(StrEnum):
     ADMIN = "admin"
     MANAGER = "manager"
     COORDINATOR = "coordinator"
+    VOLUNTEER = "volunteer"
 
 
-ADMIN, MANAGER, COORDINATOR = Role.ADMIN, Role.MANAGER, Role.COORDINATOR
+ADMIN, MANAGER, COORDINATOR, VOLUNTEER = Role.ADMIN, Role.MANAGER, Role.COORDINATOR, Role.VOLUNTEER
 
 PERMISSIONS: dict[str, frozenset[Role]] = {
     permission: frozenset(roles)
@@ -32,6 +33,17 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
         "team.view": [ADMIN, MANAGER],  # the admin keeps the team list, never the programme
         "reports.view": [MANAGER],
         "assistant.use": [ADMIN, MANAGER, COORDINATOR],  # the admin asks about members only
+        "atlas.view": [ADMIN, MANAGER, COORDINATOR, VOLUNTEER],  # the water atlas; visitors see it without an account
+        # Volunteers (docs/VOLUNTEERS.md): a volunteer works only on their own form, sites, assignments, certificates.
+        "volunteer.profile": [VOLUNTEER],
+        "volunteer.review": [ADMIN],  # approve or reject a volunteer, suspend them
+        "volunteer.view": [ADMIN, MANAGER],  # see approved volunteers and where they can work
+        "volunteer.assign": [MANAGER],  # put an approved volunteer on a lake they are available or interested at
+        "certificates.issue": [ADMIN],
+        # The document library the assistant answers from (docs/DOCUMENT_SEARCH.md): public PDFs only.
+        # The live /docs page (docs/DOCS_MODULE.md): switch it on or off, schedule it, edit its sections and team.
+        "docs.manage": [ADMIN],
+        "documents.manage": [ADMIN],  # add, retry and remove documents. Anyone who may ask the assistant may read them.
         # Actions
         "tasks.create": [MANAGER],
         "tasks.assign": [MANAGER],

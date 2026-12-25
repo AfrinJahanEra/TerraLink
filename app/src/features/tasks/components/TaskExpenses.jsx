@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { taskBudget } from '@/domain/budget'
+import { approvedTopUpAmount, taskBudget } from '@/domain/budget'
 import { cn } from '@/shared/utils/cn'
 import { formatBdt } from '@/shared/utils/currency'
 import { formatShortDate } from '@/shared/utils/dates'
@@ -67,7 +67,21 @@ export function TaskExpenses({ task, expenses, canAdd, canReview, canAddBudget =
 
       {own.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-100">
-          {own.map((expense) => <ExpenseRow key={expense.id} expense={expense} showAuthor={!simple} canReview={canReview} onReview={onReview} onOpenPhoto={setLightbox} className="py-3" />)}
+          {own.map((expense) => {
+            const extra = expense.approvalStatus === 'pending' && expense.topUp ? approvedTopUpAmount(task, expense) : 0
+            return (
+              <ExpenseRow
+                key={expense.id}
+                expense={expense}
+                approveLabel={extra > 0 ? `Approve + ${formatBdt(extra)}` : undefined}
+                showAuthor={!simple}
+                canReview={canReview}
+                onReview={onReview}
+                onOpenPhoto={setLightbox}
+                className="py-3"
+              />
+            )
+          })}
         </ul>
       )}
 

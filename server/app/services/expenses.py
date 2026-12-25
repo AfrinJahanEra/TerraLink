@@ -48,7 +48,8 @@ class ExpensesService:
                 if not is_manager and task["assignee_id"] != by.id:
                     raise Forbidden("You cannot record expenses for this task.")
                 w.no_new_spending(task["status"])
-                site_id, remaining = task["site_id"], task["remaining"]
+                site_id = task["site_id"]
+                remaining = max(0.0, round(task["remaining"] - task["pending_reserved"], 2))
             else:
                 if not is_manager:
                     raise Invalid("Choose an open task for this expense.", code="task_needed")
@@ -118,9 +119,11 @@ class ExpensesService:
                 raise Conflict(f"This expense is already {expense['approval_status']}.", code="already_decided")
             amount = float(expense["amount"])
             lake_added = 0.0
+            approved_topup = 0.0
             if approved:
-                if expense["task_id"]:
-                    await repo.task(expense["task_id"])  # task before lake, the same lock order as adding an expense
+                task = (
+                    await repo.task(expense["task_id"]) if expense["task_id"] else None
+                )  # task before lake, same lock order as adding an expense
                 sites = SitesRepository(connection)
                 # Lock the lake's plan first, then read its position, so two approvals cannot both think there is room.
                 planned = await sites.planned_for_update(expense["site_id"])
@@ -133,21 +136,23 @@ class ExpensesService:
                         kind="topup_approved", expense_id=expense_id,
                     )  # fmt: skip
                 if expense["topup_amount"] and expense["task_id"]:
+                    shortfall = max(0.0, round(task["actual_cost"] + amount - task["budget"], 2)) if task else 0.0
+                    approved_topup = round(max(float(expense["topup_amount"]), shortfall), 2)
                     await TasksRepository(connection).add_top_up(
-                        expense["task_id"], float(expense["topup_amount"]), expense["topup_reason"], expense_id
+                        expense["task_id"], approved_topup, expense["topup_reason"], expense_id
                     )
             await repo.decide(expense_id, data.decision, by.id, note or None, lake_added)
             if expense["task_id"]:
-                text = self._activity(expense, approved, note)
+                text = self._activity(expense, approved, note, approved_topup)
                 await TasksRepository(connection).add_activity(expense["task_id"], "expense", by.id, text)
             await notify.expense_decided(connection, expense_id, by.id)
         return await self.get(expense_id)
 
     @staticmethod
-    def _activity(expense, approved: bool, note: str) -> str:
+    def _activity(expense, approved: bool, note: str, granted: float) -> str:
         suffix = f": {note}" if note else ""
-        if approved and expense["topup_amount"]:
-            return f"Extra budget of {float(expense['topup_amount']):g} approved with expense {expense['id']}{suffix}"
+        if approved and granted:
+            return f"Extra budget of {granted:g} approved with expense {expense['id']}{suffix}"
         extra = " with its extra-budget request" if expense["topup_amount"] and not approved else ""
         return f"Expense {expense['id']} {'approved' if approved else 'rejected'}{extra}{suffix}"
 

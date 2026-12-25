@@ -1,3 +1,4 @@
+import { approvedTopUpAmount } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
 import { cn } from '@/shared/utils/cn'
 import { formatShortDate } from '@/shared/utils/dates'
@@ -6,12 +7,15 @@ import { ReviewButtons } from '@/features/budget/ExpenseRow'
 
 /**
  * A request for money, drawn as a ticket: the amount on the stub; what it is for, the lake, who asked and what the lake has
- * left on the body; then Approve or Reject. When the lake cannot cover it, approving also gives the lake the missing money.
+ * left on the body; then Approve or Reject. Approving can also raise the task's budget (the extra it asked for, or more when
+ * the task has spent more since) and the lake's when it cannot cover the amount, so both are said before the click.
  */
-export function RequestTicket({ expense, lake, onReview, onOpenPhoto }) {
+export function RequestTicket({ expense, lake, task, onReview, onOpenPhoto }) {
   const amount = Number(expense.amount || 0)
   const after = lake ? lake.remaining - amount : 0
   const short = after < 0 ? -after : 0
+  const extra = approvedTopUpAmount(task, expense)
+  const asked = Number(expense.topUp?.amount || 0)
   const photo = expense.receiptPhotos?.[0]
 
   return (
@@ -30,8 +34,9 @@ export function RequestTicket({ expense, lake, onReview, onOpenPhoto }) {
             {photo && <span className="block size-11 shrink-0 overflow-hidden rounded-md bg-slate-100"><PhotoImage photoId={photo.id} alt="Receipt" onClick={onOpenPhoto} /></span>}
           </div>
           {expense.topUp?.reason && <p className="mt-1.5 text-xs text-slate-600">{expense.topUp.reason}</p>}
-          {lake && <p className={cn('mt-1.5 text-xs', short ? 'font-semibold text-amber-700' : 'text-slate-500')}>{short ? `Lake budget short by ${formatBdt(short)}` : `${formatBdt(after)} left at the lake after this`}</p>}
-          <ReviewButtons expense={expense} onReview={onReview} approveLabel={short ? `Approve + ${formatBdt(short)} budget` : 'Approve'} large />
+          {lake && <p className={cn('mt-1.5 text-xs', short ? 'font-semibold text-amber-700' : 'text-slate-500')}>{short ? `Lake budget short by ${formatBdt(short)}, added when you approve` : `${formatBdt(after)} left at the lake after this`}</p>}
+          {extra > 0 && <p className="mt-1 text-xs text-slate-500">Approving adds {formatBdt(extra)} to the task budget{extra > asked ? `; ${formatBdt(asked)} was asked for, but the task has spent more since` : ''}</p>}
+          <ReviewButtons expense={expense} onReview={onReview} approveLabel={extra > 0 ? `Approve + ${formatBdt(extra)}` : short ? `Approve + ${formatBdt(short)} budget` : 'Approve'} large />
         </div>
       </div>
     </li>

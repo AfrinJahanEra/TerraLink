@@ -1,0 +1,2184 @@
+{
+  "about": "Written by server/scripts/export_api_list.py from the API's OpenAPI description. Do not edit.",
+  "version": "0.1.0",
+  "api_total": 110,
+  "api_public": 14,
+  "api": [
+    {
+      "tag": "access-keys",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/me/access-keys",
+          "summary": "Your keys, newest first, with when each was last used. The keys themselves are never shown again.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/me/access-keys",
+          "summary": "Makes a read-only key that acts as you. The answer holds the only copy of the key: show it once.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/me/access-keys/{key_id}/revoke",
+          "summary": "Cancels one of your keys. It stops working at once.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "accounts",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/accounts",
+          "summary": "Everyone on the team and whether they can sign in.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/accounts",
+          "summary": "Give someone a sign-in, with a temporary password or an invite link. There is no public sign-up.",
+          "access": "admin"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/admin/accounts/{member_id}",
+          "summary": "Change a role, turn sign-in on or off, or deactivate. 409 if it strands open tasks or removes the last admin.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/accounts/{member_id}/invite",
+          "summary": "Email the person a link to choose a new password.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/accounts/{member_id}/password",
+          "summary": "Set Password",
+          "access": "admin"
+        }
+      ]
+    },
+    {
+      "tag": "assistant",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/v1/assistant/ask",
+          "summary": "Answer a question from TerraLink's database within the caller's role (English, Bangla or Banglish).",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/assistant/conversations/{conversation_id}",
+          "summary": "Return one of the caller's own assistant conversations.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "budget",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/budget/summary",
+          "summary": "Every lake's plan, spending and what is left, with the totals.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "docs",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/docs",
+          "summary": "Everything, including drafts and hidden sections, whether or not the page is open.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/docs/sections",
+          "summary": "A new, empty section at the end of its group. The public does not see it until it is published.",
+          "access": "admin"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/admin/docs/sections/{section_id}",
+          "summary": "Rename a section, show or hide it, or save a draft of its text. The draft is not public until it is published.",
+          "access": "admin"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/admin/docs/sections/{section_id}",
+          "summary": "Removes a section for good. The Team section cannot be removed (hide it instead).",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/docs/sections/{section_id}/discard",
+          "summary": "Throws the draft away. The published text stays as it was.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/docs/sections/{section_id}/move",
+          "summary": "Moves a section one place up or down within its group. Answers with all the sections in their new order.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/docs/sections/{section_id}/publish",
+          "summary": "Makes the saved draft the text the public reads.",
+          "access": "admin"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/admin/docs/settings",
+          "summary": "Switch the page on or off, and optionally the window in which it is visible. Takes effect at once.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/docs/team",
+          "summary": "Adds a person to the Team section. Their email is published on the page.",
+          "access": "admin"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/admin/docs/team/{team_id}",
+          "summary": "Changes a team member's name, role or email.",
+          "access": "admin"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/admin/docs/team/{team_id}",
+          "summary": "Removes a person from the Team section.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/docs/team/{team_id}/photo",
+          "summary": "Sets a team member's photo (JPG, PNG or WebP). It is cut to a square and shrunk, so every card looks alike.",
+          "access": "admin"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/docs",
+          "summary": "The sections, team and live numbers. If closed, answers 403 with why: docs_off, docs_not_yet or docs_ended.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/docs/team/{team_id}/photo",
+          "summary": "One team member's photo, already cut to a square. Cached by the browser; the page's address carries a version.",
+          "access": "public"
+        }
+      ]
+    },
+    {
+      "tag": "documents",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/documents",
+          "summary": "Adds a public PDF. It is read in the background: its status goes queued, processing, then ready or failed.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/documents/graph",
+          "summary": "Queues the reading of links for every ready document that has none. Needs DOCS_GRAPH_ENABLED.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/documents/retag",
+          "summary": "Tags every document again with today's lakes and organisations. Quick: it reads no PDF and calls no Gemini.",
+          "access": "admin"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/admin/documents/{document_id}",
+          "summary": "Removes a document, its passages and the stored file.",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/documents/{document_id}/retry",
+          "summary": "Reads a failed document again, for example after the file was fixed or the quota came back.",
+          "access": "admin"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/documents",
+          "summary": "The documents the assistant can answer from. The admin also sees the ones that are waiting or failed.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/documents/{document_id}/file",
+          "summary": "The PDF itself, so a citation can open it at the right page.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "expenses",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/expenses",
+          "summary": "The manager sees every expense; a coordinator sees those on their own tasks.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/expenses",
+          "summary": "Within the task's budget it is accepted at once; above it the coordinator asks for extra, the manager decides.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/expenses/{expense_id}",
+          "summary": "Get Expense",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/expenses/{expense_id}/review",
+          "summary": "Review Expense",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "health",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/health",
+          "summary": "Is the process up? Does not touch the database; /ready does.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/ready",
+          "summary": "Can it reach the database? Used by Docker's health check, so the worker starts after the API is usable.",
+          "access": "public"
+        }
+      ]
+    },
+    {
+      "tag": "me",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/me",
+          "summary": "The signed-in member's profile and permissions. There is no register endpoint: the admin makes accounts.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "media",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/v1/media",
+          "summary": "Stores a photo for proof of work, a receipt or a lake's baseline. It stays unattached until a record uses it.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/media/{media_id}",
+          "summary": "A stored photo: a manager may open any; a coordinator their own uploads, proof, receipts and report photos.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "meetings",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/meetings",
+          "summary": "The manager sees every meeting; a coordinator sees those they were invited to.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/meetings",
+          "summary": "Store a meeting the manager created in Google Calendar. The same Google event twice returns the first (200).",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/meetings/{meeting_id}",
+          "summary": "Get Meeting",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/meetings/{meeting_id}/resend",
+          "summary": "Resend Invitations",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "public",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/public/certificates/{code}",
+          "summary": "Check a certificate by its code: who it is for and what for. Nothing else about the volunteer is shown.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/media/{media_id}",
+          "summary": "A report photo or its marked-up copy. Photos of rejected reports are not served.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/reports",
+          "summary": "Public Reports",
+          "access": "public"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/public/reports",
+          "summary": "Report a problem. At least one uploaded photo must show waste. The answer carries the tracking token.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/reports/mine",
+          "summary": "The stage and the reviewer's latest note, for the person who holds the tracking token.",
+          "access": "public"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/public/reports/photos",
+          "summary": "Upload one photo for a report. It is checked for waste on the spot and the result comes back with its id; send the id in `photo_ids` when submitting the report.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/reports/{report_id}",
+          "summary": "Public Report",
+          "access": "public"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/public/reports/{report_id}/join",
+          "summary": "Add your photos to a report of the same problem and follow it. The answer carries your own tracking token.",
+          "access": "public"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/public/sites",
+          "summary": "Every lake's outline and its public group (stable, needs attention, not enough data).",
+          "access": "public"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/public/volunteers/signup",
+          "summary": "Sign up to volunteer. This only makes the account and an empty form: the admin adds a volunteer to the system after they have filled the form and asked.",
+          "access": "public"
+        }
+      ]
+    },
+    {
+      "tag": "reports",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/reports",
+          "summary": "Pending and under-review reports first, then the rest, newest first. Includes who reported.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports",
+          "summary": "Enter a report for a resident without a smartphone. The photo is optional.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports/photos",
+          "summary": "A photo a resident handed over at the office: checked like any other. Its id goes in the report's `photo_ids`.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports/{report_id}/merge",
+          "summary": "Fold a duplicate into the report it repeats. Its photos, followers and tracking link move there.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports/{report_id}/reporter-message",
+          "summary": "An AI-written Bangla + English update for the resident, about their lake and report, to send on WhatsApp.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports/{report_id}/review",
+          "summary": "Move a report through review: under_review, verified, rejected (with a reason) or back to under_review.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports/{report_id}/tasks",
+          "summary": "Create a task from a report under review or verified, such as a field check of a report with no photo.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/reports/{report_id}/whatsapp",
+          "summary": "Hand the update the manager has read to n8n, which sends it on WhatsApp (n8n/README.md). The worker reads the resident's number from the report when it sends…",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "satellite",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/v1/satellite/comparisons",
+          "summary": "Compute and save a water-area comparison between two observations of the same site.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/satellite/jobs/{job_id}",
+          "summary": "Poll the status and result of a queued satellite job.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/satellite/observations",
+          "summary": "Returns a cached Sentinel-2 observation if available, otherwise enqueues a background job.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/satellite/observations/{observation_id}",
+          "summary": "Fetch a stored satellite observation by ID.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sites/{site_id}/comparisons",
+          "summary": "Every saved satellite comparison for one water body, newest first.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "satellite-waste",
+      "endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/v1/satellite-waste/{detection_id}/review",
+          "summary": "Confirm or dismiss a satellite waste finding. Dismissing requires a note.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sites/{site_id}/satellite-waste",
+          "summary": "Satellite waste findings and latest per-class summary for a lake. Oil is hidden unless asked for.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "sites",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/sites",
+          "summary": "Every water body with its shown status, open reports and latest decision.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/sites",
+          "summary": "Add a water body from an outline drawn on the map. The server works out the area, centre and starting status.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sites/{site_id}",
+          "summary": "Get Site",
+          "access": "signed in"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/sites/{site_id}/budget",
+          "summary": "Set Budget",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/sites/{site_id}/decisions",
+          "summary": "The manager's call on a lake: needs review, confirmed for follow-up, or inconclusive. Kept as history.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "tasks",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks",
+          "summary": "The manager sees every task; a coordinator sees only their own. Open work by deadline, finished work last.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks",
+          "summary": "Create and assign a task. The assignee must be a field coordinator who can sign in.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_id}",
+          "summary": "Get Task",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_id}/budget",
+          "summary": "Give the task more money directly.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_id}/comments",
+          "summary": "Add Comment",
+          "access": "signed in"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/tasks/{task_id}/plan",
+          "summary": "Reassign, move the deadline, change the estimate or the notification choices.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_id}/reminder",
+          "summary": "Email the assignee a deadline reminder. The result appears in the communication history once sent.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_id}/review",
+          "summary": "Approve with an outcome, or send back with a reason. The reviewer cannot be the person who submitted.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_id}/status",
+          "summary": "The assignee starts, blocks and resumes; the manager cancels and reopens. Blocking or cancelling needs why.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_id}/submissions",
+          "summary": "The assignee submits 1 to 3 new photos and a summary. The task waits for the manager's review.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "team",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/team",
+          "summary": "List Team",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/team",
+          "summary": "Add a person to the roster. Only the admin adds and invites people; sign-in is off until they have an account.",
+          "access": "signed in"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/team/{member_id}",
+          "summary": "Edit Member",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "volunteers",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/certificates",
+          "summary": "List Certificates",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/certificates/{certificate_id}/issue",
+          "summary": "Give the certificate its code and email the volunteer.",
+          "access": "admin"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/volunteers",
+          "summary": "Everyone who signed up, requests waiting first.",
+          "access": "admin"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/volunteers/{volunteer_id}",
+          "summary": "Volunteer Detail",
+          "access": "admin"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/volunteers/{volunteer_id}/review",
+          "summary": "approve or reject a pending request (rejecting needs a note), suspend an approved volunteer, or reinstate one.",
+          "access": "admin"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/me/volunteer",
+          "summary": "The volunteer's form, where they are in the process, and what is still missing before they can ask the admin.",
+          "access": "signed in"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/me/volunteer",
+          "summary": "Update My Form",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/me/volunteer/assignments",
+          "summary": "My Assignments",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/me/volunteer/assignments/{assignment_id}/respond",
+          "summary": "Respond",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/me/volunteer/certificates",
+          "summary": "Only issued certificates: one the admin has not issued yet is not shown.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/me/volunteer/request",
+          "summary": "Send the form to the admin. 422 `profile_incomplete` (with `missing`) until the form is complete.",
+          "access": "signed in"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/me/volunteer/sites",
+          "summary": "Replace the list of lakes they are available or interested at. Allowed at any time, also once approved.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sites/{site_id}/volunteers",
+          "summary": "Approved volunteers who marked this lake as available or interested, available ones first.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/volunteer-assignments",
+          "summary": "List Assignments",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/volunteer-assignments",
+          "summary": "409 `not_available_here` unless the volunteer marked this lake, `not_approved` unless the admin approved them.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/volunteer-assignments/{assignment_id}/cancel",
+          "summary": "Cancel Assignment",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/volunteer-assignments/{assignment_id}/complete",
+          "summary": "Say whether the volunteer contributed. If so, their certificates are made for the admin to issue.",
+          "access": "signed in"
+        }
+      ]
+    },
+    {
+      "tag": "workspace",
+      "endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/communications",
+          "summary": "Emails, invites, Meet links and Discord posts, newest first. A coordinator sees those about their own work.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/inbox",
+          "summary": "What waits for you, in groups, with how many items are new since you last opened the bell.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/inbox/opened",
+          "summary": "Opening the bell marks everything in it as seen.",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/service/workspace",
+          "summary": "For the Discord bot on this machine: a read-only view, opened with WORKSPACE_SERVICE_TOKEN instead of a sign-in. Off (404) until a token of at least 24…",
+          "access": "signed in"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workspace",
+          "summary": "Everything this person may see, in the shape the frontend loads. Send If-None-Match to poll cheaply (304).",
+          "access": "signed in"
+        }
+      ]
+    }
+  ],
+  "requests": {
+    "POST /api/v1/admin/accounts": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "job_title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "delivery",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/admin/accounts/{member_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "role",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "can_sign_in",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "deactivated",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "manager_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/accounts/{member_id}/password": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "GET /api/v1/admin/certificates": {
+      "query": [
+        {
+          "name": "status",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/admin/docs/sections": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "group",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/admin/docs/sections/{section_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "visible",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "draft_body",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/docs/sections/{section_id}/move": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "direction",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PUT /api/v1/admin/docs/settings": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "boolean",
+            "required": true
+          },
+          {
+            "name": "visible_from",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "visible_until",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/docs/team": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/admin/docs/team/{team_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "role",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/docs/team/{team_id}/photo": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "file",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/admin/documents": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "file",
+            "type": "file",
+            "required": true
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "publisher",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "source_url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "licence",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "language",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/admin/volunteers": {
+      "query": [
+        {
+          "name": "status",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/admin/volunteers/{volunteer_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "decision",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/assistant/ask": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "question",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "conversation_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/communications": {
+      "query": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "meeting",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "report",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "GET /api/v1/expenses": {
+      "query": [
+        {
+          "name": "task_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "site_id",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/expenses": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "task_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "amount",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "receipt_media_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "receipt_note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "top_up",
+            "type": "object",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/expenses/{expense_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "decision",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/me/access-keys": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "expires_in_days",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/me/volunteer": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "phone",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "district",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "area",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "has_experience",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "experience",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/me/volunteer/assignments/{assignment_id}/respond": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "accept",
+            "type": "boolean",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PUT /api/v1/me/volunteer/sites": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "sites",
+            "type": "array",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/media": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "kind",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "file",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/meetings": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "agenda",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "start_time",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "duration_minutes",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "task_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "guests",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "meet_url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "calendar_url",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "google_event_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/public/reports": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "location",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "observed_at",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "reporter_name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_contact",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_email",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "possible_duplicate_of",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/public/reports/mine": {
+      "query": [
+        {
+          "name": "tokens",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/public/reports/photos": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "photo",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/public/reports/{report_id}/join": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "location",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_contact",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_email",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/public/volunteers/signup": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "agree",
+            "type": "boolean",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "category",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "location",
+            "type": "object",
+            "required": true
+          },
+          {
+            "name": "observed_at",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "reporter_name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_contact",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "reporter_email",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "possible_duplicate_of",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/photos": {
+      "query": [],
+      "body": {
+        "kind": "form",
+        "fields": [
+          {
+            "name": "photo",
+            "type": "file",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/merge": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "into",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "task",
+            "type": "object",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/tasks": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "assignee_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "due_date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "priority",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "notify_calendar",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/reports/{report_id}/whatsapp": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "message",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/satellite-waste/{detection_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/satellite/comparisons": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "earlier_obs_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "later_obs_id",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/satellite/observations": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "window_days",
+            "type": "integer",
+            "required": false
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "force_refresh",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/sites": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "name_bn",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "location",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "authority",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "outline",
+            "type": "array",
+            "required": true
+          },
+          {
+            "name": "holes",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "review_note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "planned_budget",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "baseline_media_id",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PUT /api/v1/sites/{site_id}/budget": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "planned",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/sites/{site_id}/decisions": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "GET /api/v1/sites/{site_id}/satellite-waste": {
+      "query": [
+        {
+          "name": "include_oil",
+          "type": "boolean",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/tasks": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "report_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "satellite_detection_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "origin",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "assignee_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "due_date",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "priority",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "notify_calendar",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/budget": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/comments": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "body",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/tasks/{task_id}/plan": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "assignee_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "due_date",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "priority",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "estimated_cost",
+            "type": "number",
+            "required": false
+          },
+          {
+            "name": "notify_email",
+            "type": "boolean",
+            "required": false
+          },
+          {
+            "name": "notify_calendar",
+            "type": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/review": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "decision",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "outcome",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/status": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "status",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/tasks/{task_id}/submissions": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "summary",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "completed_on",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "follow_up",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "expenses_status",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "location",
+            "type": "object",
+            "required": false
+          },
+          {
+            "name": "photo_ids",
+            "type": "array",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/team": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "job_title",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "availability",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": false
+          }
+        ]
+      }
+    },
+    "PATCH /api/v1/team/{member_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "email",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "job_title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "availability",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": false
+          }
+        ]
+      }
+    },
+    "GET /api/v1/volunteer-assignments": {
+      "query": [
+        {
+          "name": "site_id",
+          "type": "string",
+          "required": false
+        }
+      ],
+      "body": null
+    },
+    "POST /api/v1/volunteer-assignments": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "volunteer_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "site_id",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "task_id",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/volunteer-assignments/{assignment_id}/complete": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "contributed",
+            "type": "boolean",
+            "required": true
+          }
+        ]
+      }
+    }
+  }
+}

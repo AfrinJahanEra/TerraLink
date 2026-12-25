@@ -1,0 +1,73 @@
+{
+  "id": "terralinkWhatsAp",
+  "name": "TerraLink · WhatsApp update to a resident",
+  "nodes": [
+    {
+      "id": "c86ff92c-0922-4c3d-9f6f-9b3618992e31",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, -280],
+      "parameters": {
+        "width": 760,
+        "height": 220,
+        "content": "## TerraLink · WhatsApp update to a resident\nTerraLink's worker posts `{to, text, report_id}` here after a manager has read the update and pressed **Send**. The header `X-TerraLink-Secret` must match `N8N_WEBHOOK_SECRET`.\n\nThe resident has not written to you first, so WhatsApp only accepts an approved **template**: `terralink_report_update` (n8n/README.md). Put your phone number ID in the URL of **Send on WhatsApp**.\n\nThe answer tells TerraLink what to do: 200 sent · 422 refused, do not retry · 502 try again later."
+      }
+    },
+    {
+      "id": "99306613-74cd-4e5d-ab4f-a9ccbcd748a1",
+      "name": "From TerraLink",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "7ae8865f-dbb3-458e-aa7b-e922eb6f2187",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "terralink-whatsapp",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": { "httpHeaderAuth": { "id": "terralinkHookKey", "name": "TerraLink webhook secret" } }
+    },
+    {
+      "id": "50b125ad-96fa-4d75-a17f-81ce8165d760",
+      "name": "Send on WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v26.0/YOUR_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.body.to, type: 'template', template: { name: 'terralink_report_update', language: { code: 'en' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.body.report_id }, { type: 'text', text: $json.body.text.replace(/\\s+/g, ' ').trim() }] }] } }) }}",
+        "options": { "response": { "response": { "fullResponse": true, "neverError": true } }, "timeout": 15000 }
+      },
+      "credentials": { "httpHeaderAuth": { "id": "whatsappCloudKey", "name": "WhatsApp Cloud API token" } }
+    },
+    {
+      "id": "c5bcd645-feda-49ec-84b8-6d7408f34342",
+      "name": "Answer TerraLink",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [560, 0],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ sent: $json.statusCode < 300, whatsapp_status: $json.statusCode, message_id: $json.body?.messages?.[0]?.id ?? null }) }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode < 300 ? 200 : ($json.statusCode === 429 || $json.statusCode >= 500 ? 502 : 422) }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "From TerraLink": { "main": [[{ "node": "Send on WhatsApp", "type": "main", "index": 0 }]] },
+    "Send on WhatsApp": { "main": [[{ "node": "Answer TerraLink", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Dhaka" },
+  "pinData": {},
+  "active": false
+}

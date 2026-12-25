@@ -1,0 +1,443 @@
+{
+  "about": "Written by app/scripts/docs-data.mjs from this repository. Do not edit; run npm run docs:data.",
+  "generated_at": "2026-12-19T04:05:11.008Z",
+  "commit": "20f97dc",
+  "features": [
+    {
+      "name": "Database and sign-in",
+      "status": "server",
+      "detail": "PostgreSQL with PostGIS and Supabase Auth on the server. The demo keeps sample records in your browser."
+    },
+    {
+      "name": "Reports, tasks and budgets",
+      "status": "demo",
+      "detail": "The whole workflow, with sample data, in your browser."
+    },
+    {
+      "name": "Waste detection on phone photos",
+      "status": "demo",
+      "detail": "A simpler check runs in the browser here. The server runs RF-DETR Nano."
+    },
+    {
+      "name": "Satellite waste segmentation",
+      "status": "saved",
+      "detail": "Monthly results for four lakes are saved in the atlas. New runs need the server."
+    },
+    {
+      "name": "Satellite water measurement",
+      "status": "demo",
+      "detail": "Sentinel-2 NDWI, read from Earth Search by your browser."
+    },
+    {
+      "name": "Dynamic World cross-check",
+      "status": "server",
+      "detail": "Google Earth Engine, a second opinion on water area."
+    },
+    {
+      "name": "Copilot answers from the database",
+      "status": "demo",
+      "detail": "Rule-based answers in the browser here. The server uses Gemini text-to-SQL."
+    },
+    {
+      "name": "Document search",
+      "status": "server",
+      "detail": "Public PDFs, cited by page."
+    },
+    {
+      "name": "Vision check second opinion",
+      "status": "server",
+      "detail": "OpenRouter, only when the detector finds nothing."
+    },
+    {
+      "name": "Email and calendar invitations",
+      "status": "server",
+      "detail": "SMTP from the server's worker."
+    },
+    {
+      "name": "Public water atlas",
+      "status": "demo",
+      "detail": "Water in 64 districts, 1985 to 2025, from files that ship with the app."
+    }
+  ],
+  "models": [
+    {
+      "name": "segformer_b0",
+      "folder": "satellite-waste",
+      "file": "segformer_b0.onnx",
+      "role": "Satellite waste segmentation (the one the backend uses)",
+      "metrics": "MARIDA+MADOS test: macro F1 0.893, debris F1 0.712; 28 ms per tile on CPU",
+      "licence": "Encoder starts from nvidia/mit-b0"
+    },
+    {
+      "name": "unet_r34",
+      "folder": "satellite-waste",
+      "file": "unet_r34.onnx",
+      "role": "Satellite waste segmentation, fallback with the same input and output",
+      "metrics": "MARIDA+MADOS test: macro F1 0.863, debris F1 0.623; 57 ms per tile on CPU",
+      "licence": "segmentation_models_pytorch (MIT), ImageNet-pretrained ResNet-34 encoder"
+    },
+    {
+      "name": "rfdetr_nano",
+      "folder": "waste-detection",
+      "file": "model.onnx",
+      "role": "Waste detection on phone photos",
+      "metrics": "Test: mAP50 0.699; image-level F1 0.960, clean-scene false alarms 1.5%; 182 ms on CPU",
+      "licence": "Apache-2.0"
+    }
+  ],
+  "changelog": [
+    {
+      "number": 33,
+      "title": "Fix bug of the docs",
+      "date": "2026-12-17",
+      "areas": [
+        "App",
+        "Server",
+        "Docs"
+      ],
+      "files": 15,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/33"
+    },
+    {
+      "number": 32,
+      "title": "Improve the landing page",
+      "date": "2026-12-17",
+      "areas": [
+        "App"
+      ],
+      "files": 16,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/32"
+    },
+    {
+      "number": 31,
+      "title": "Improve the docs",
+      "date": "2026-12-17",
+      "areas": [
+        "App",
+        "Server",
+        "Docs"
+      ],
+      "files": 22,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/31"
+    },
+    {
+      "number": 30,
+      "title": "Supabase admin mail",
+      "date": "2026-12-15",
+      "areas": [
+        "Server"
+      ],
+      "files": 1,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/30"
+    },
+    {
+      "number": 29,
+      "title": "Fix the MCP server crash that fails every MCP test on Python 3.12",
+      "date": "2026-12-15",
+      "areas": [
+        "Server"
+      ],
+      "files": 1,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/29"
+    },
+    {
+      "number": 28,
+      "title": "Add a public /docs page: pitch deck and technical documentation, run from an admin panel",
+      "date": "2026-12-15",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 34,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/28"
+    },
+    {
+      "number": 27,
+      "title": "Correct the Supabase link and db push steps in the free deployment guide",
+      "date": "2026-12-15",
+      "areas": [
+        "Server"
+      ],
+      "files": 1,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/27"
+    },
+    {
+      "number": 26,
+      "title": "Feature/reuse mcp packages",
+      "date": "2026-12-15",
+      "areas": [
+        "App",
+        "Server",
+        "Models",
+        "CI"
+      ],
+      "files": 42,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/26"
+    },
+    {
+      "number": 25,
+      "title": "A free hosted deployment (Supabase + one always-on VM), with a compose override, Caddy and a guide",
+      "date": "2026-12-15",
+      "areas": [
+        "Server",
+        "CI"
+      ],
+      "files": 5,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/25"
+    },
+    {
+      "number": 24,
+      "title": "The sign-in page no longer asks for a role; the email decides it",
+      "date": "2026-12-14",
+      "areas": [
+        "App"
+      ],
+      "files": 6,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/24"
+    },
+    {
+      "number": 23,
+      "title": "Move local Supabase to ports 55320-55324 and enable Auth email over SMTP",
+      "date": "2026-12-14",
+      "areas": [
+        "Server"
+      ],
+      "files": 2,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/23"
+    },
+    {
+      "number": 22,
+      "title": "Document search: cited answers from public PDFs, with tags and an optional graph",
+      "date": "2026-12-14",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 55,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/22"
+    },
+    {
+      "number": 21,
+      "title": "Feature/mcp servers",
+      "date": "2026-12-14",
+      "areas": [
+        "Server",
+        "Docs"
+      ],
+      "files": 33,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/21"
+    },
+    {
+      "number": 20,
+      "title": "Show the water atlas, comparison and budget screens at full height",
+      "date": "2026-12-14",
+      "areas": [
+        "Docs"
+      ],
+      "files": 4,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/20"
+    },
+    {
+      "number": 19,
+      "title": "Add Figma designs of eight app screens",
+      "date": "2026-12-14",
+      "areas": [
+        "Docs"
+      ],
+      "files": 9,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/19"
+    },
+    {
+      "number": 18,
+      "title": "Add volunteers: sign-up, admin approval, assignment and certificates",
+      "date": "2026-12-13",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 43,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/18"
+    },
+    {
+      "number": 17,
+      "title": "New features",
+      "date": "2026-12-13",
+      "areas": [
+        "App",
+        "Server",
+        "Docs"
+      ],
+      "files": 33,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/17"
+    },
+    {
+      "number": 16,
+      "title": "Add the public water atlas",
+      "date": "2026-12-12",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 89,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/16"
+    },
+    {
+      "number": 15,
+      "title": "Harden waste detection with OpenRouter free-tier vision fallback",
+      "date": "2026-12-12",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 17,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/15"
+    },
+    {
+      "number": 14,
+      "title": "Implement backend Phases 5–8 (satellite NDWI/DW, satellite waste, Gemini assistant, hardening)",
+      "date": "2026-12-11",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 50,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/14"
+    },
+    {
+      "number": 13,
+      "title": "Keep email sign-in on, so staff can log in on a local stack",
+      "date": "2026-12-10",
+      "areas": [
+        "Server"
+      ],
+      "files": 1,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/13"
+    },
+    {
+      "number": 12,
+      "title": "Fix the container check, seed the pilot lakes, ignore .env",
+      "date": "2026-12-10",
+      "areas": [
+        "Server"
+      ],
+      "files": 8,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/12"
+    },
+    {
+      "number": 11,
+      "title": "Phase 4: emails and the Discord bot run from the server",
+      "date": "2026-12-10",
+      "areas": [
+        "App",
+        "Server",
+        "Models"
+      ],
+      "files": 41,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/11"
+    },
+    {
+      "number": 10,
+      "title": "Backend(phase 0   3) phase 4 partial",
+      "date": "2026-12-10",
+      "areas": [
+        "App",
+        "Server",
+        "Models",
+        "CI"
+      ],
+      "files": 204,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/10"
+    },
+    {
+      "number": 9,
+      "title": "Ml/waste detection",
+      "date": "2026-12-09",
+      "areas": [
+        "Models"
+      ],
+      "files": 10,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/9"
+    },
+    {
+      "number": 8,
+      "title": "Backend implementation plan (FastAPI + Supabase)",
+      "date": "2026-12-08",
+      "areas": [
+        "Server"
+      ],
+      "files": 1,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/8"
+    },
+    {
+      "number": 7,
+      "title": "Code restructured and separated backend frontend",
+      "date": "2026-12-08",
+      "areas": [
+        "App",
+        "Server"
+      ],
+      "files": 187,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/7"
+    },
+    {
+      "number": 6,
+      "title": "Ui changed for coordiantor and manager",
+      "date": "2026-12-08",
+      "areas": [
+        "App"
+      ],
+      "files": 92,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/6"
+    },
+    {
+      "number": 5,
+      "title": "Ml/waste detection",
+      "date": "2026-12-08",
+      "areas": [
+        "Models"
+      ],
+      "files": 6,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/5"
+    },
+    {
+      "number": 4,
+      "title": "Manager side ui changed",
+      "date": "2026-12-07",
+      "areas": [
+        "App"
+      ],
+      "files": 51,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/4"
+    },
+    {
+      "number": 3,
+      "title": "Field Ledger redesign: queue-first Today, calmer rail, simpler flows",
+      "date": "2026-12-07",
+      "areas": [
+        "App"
+      ],
+      "files": 26,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/3"
+    },
+    {
+      "number": 2,
+      "title": "Chore/untrack env",
+      "date": "2026-10-18",
+      "areas": [
+        "App"
+      ],
+      "files": 112,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/2"
+    },
+    {
+      "number": 1,
+      "title": "Chore/untrack env",
+      "date": "2026-10-18",
+      "areas": [
+        "App"
+      ],
+      "files": 366,
+      "url": "https://github.com/AfrinJahanEra/TerraLink/pull/1"
+    }
+  ]
+}

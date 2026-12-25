@@ -1,3 +1,4 @@
+import { shownTopUp } from '@/domain/budget'
 import { REPORT_CATEGORIES } from '@/domain/reports'
 import { isTaskClosed } from '@/domain/status'
 import { formatBdt } from '@/shared/utils/currency'
@@ -32,7 +33,7 @@ export function notificationGroups(roleId, scope) {
             .filter((expense) => expense.topUp && ['approved', 'rejected'].includes(expense.approvalStatus) && expense.reviewedAt && dhakaDay(expense.reviewedAt) >= addDays(todayInDhaka(), -DECIDED_DAYS))
             .map((expense) => ({
               id: `decided:${expense.id}:${expense.reviewedAt}`,
-              title: `${formatBdt(expense.topUp.amount)} extra · ${expense.description}`,
+              title: `${formatBdt(shownTopUp(expense))} extra · ${expense.description}`,
               detail: `${expense.approvalStatus === 'approved' ? 'Approved' : 'Rejected'}${expense.reviewNote ? `: ${expense.reviewNote}` : ''}`,
               to: expense.taskId ? `/tasks?task=${expense.taskId}` : '/tasks',
             })),

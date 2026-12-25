@@ -2,12 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { observe } from '@/features/compare/services/observation'
 import { compareObservations } from '@/features/compare/services/sentinel'
 import { useApp } from '@/store/useApp'
+import { DEFAULT_DATES, SCENE_WINDOWS } from './comparisonDates'
 import { useSiteReport } from './useSiteReport'
 
-// Same time of year, one year apart, in the dry season when Bangladesh has the fewest clouds.
-export const DEFAULT_DATES = { from: '2025-02-15', to: '2026-02-15', windowDays: 15 }
-/** How many days either side of each date a scene may come from. */
-export const SCENE_WINDOWS = [7, 15, 30, 60]
+export { DEFAULT_DATES, SCENE_WINDOWS }
 const STARTING = { state: 'loading', message: 'Starting' }
 
 /**

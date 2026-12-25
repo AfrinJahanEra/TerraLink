@@ -42,3 +42,16 @@ earthengine-api==1.7.56
 # AI assistant text-to-SQL (Gemini structured JSON + AST SQL guard)
 google-genai==3.9.0
 sqlglot==30.40.0
+
+# TerraLink's MCP server at /mcp: read-only tools for AI clients (docs/MCP.md)
+mcp==2.3.0
+
+# The packages of our reusable MCP servers (github.com/AfrinJahanEra/mcp-servers), pinned to one commit. TerraLink calls
+# their code directly: calendar-ics writes the task invitations (app/mail/calendar.py) and safe-sql checks the
+# assistant's SQL (app/services/assistant_guard.py). A zip of the commit, so the Docker image needs no git.
+ics-calendar-mcp @ https://github.com/AfrinJahanEra/mcp-servers/archive/0cf5b8bec5a8a7242d136b323a144b654fde0128.zip#subdirectory=servers/calendar-ics
+safe-sql-mcp @ https://github.com/AfrinJahanEra/mcp-servers/archive/0cf5b8bec5a8a7242d136b323a144b654fde0128.zip#subdirectory=servers/safe-sql
+
+# Document search for the assistant: read the text of a PDF (BSD licence; PyMuPDF is AGPL, so not used). The vectors go in
+# Postgres (pgvector) and are made by Gemini through google-genai above.
+pypdf==7.3.1

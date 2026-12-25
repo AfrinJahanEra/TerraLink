@@ -32,6 +32,13 @@ class ExpenseReviewIn(BaseModel):
     note: str | None = None
 
 
+class TopUpOut(TopUpRequest):
+    """`amount` is what was asked for. `granted` is what approving it added, which is more when the task had since spent
+    more; null until it is approved."""
+
+    granted: float | None = None
+
+
 class ExpenseOut(BaseModel):
     id: str
     task_id: str | None
@@ -46,7 +53,7 @@ class ExpenseOut(BaseModel):
     receipt_note: str | None
     approval_status: ApprovalStatus
     auto_approved: bool
-    top_up: TopUpRequest | None
+    top_up: TopUpOut | None
     reviewed_by: str | None
     reviewed_at: datetime | None
     review_note: str | None

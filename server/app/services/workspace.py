@@ -22,7 +22,7 @@ from app.repositories.tasks import TasksRepository
 from app.repositories.team import TeamRepository
 from app.schemas.expenses import ExpenseOut
 from app.schemas.meetings import MeetingOut
-from app.schemas.reports import StaffReportOut
+from app.schemas.reports import Follower, StaffReportOut
 from app.schemas.satellite import ComparisonOut
 from app.schemas.sites import SiteOut
 from app.schemas.tasks import TaskOut
@@ -128,9 +128,18 @@ def expense_record(e: ExpenseOut) -> dict:
     }
     if e.top_up:
         record["topUp"] = {"amount": e.top_up.amount, "reason": e.top_up.reason}
+        if e.top_up.granted:
+            record["topUp"]["granted"] = e.top_up.granted
     if e.lake_budget_added:
         record["lakeBudgetAdded"] = e.lake_budget_added
     return record
+
+
+def follower_record(f: Follower, *, manager: bool) -> dict:
+    who = {"name": f.name or "", "email": f.email or "", "contact": f.contact or ""}
+    if not manager:
+        who = {"name": "", "email": "", "contact": ""}
+    return {**who, "description": f.description or "", "at": iso(f.at) if f.at else None}
 
 
 def report_record(r: StaffReportOut, *, manager: bool, scans: list[dict] | None = None) -> dict:
@@ -153,6 +162,11 @@ def report_record(r: StaffReportOut, *, manager: bool, scans: list[dict] | None 
         if manager
         else {"name": "", "email": "", "contact": ""},
         "submittedVia": r.submitted_via,
+        # The resident said "this is different" to a report close by: the manager may merge the two.
+        "possibleDuplicateOf": r.possible_duplicate_of,
+        # Other residents on this report (they added a photo, or their report was merged into it). What each wrote is shown
+        # like the report's own description; who they are is for the manager only, as above.
+        "followers": [follower_record(f, manager=manager) for f in r.followers],
         "history": [
             {
                 "id": f"h-{r.id}-{n}",
@@ -366,6 +380,7 @@ class WorkspaceService:
         nobody = {"name": "", "email": "", "contact": ""}
         for report in snapshot["communityReports"]:
             report["reporter"] = nobody
+            report["followers"] = [{**f, "name": "", "email": "", "contact": ""} for f in report["followers"]]
             report.pop("history", None)
         return {**snapshot, "teamMembers": [], "meetings": [], "notificationLogs": []}
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EXPENSE_APPROVAL, EXPENSE_CATEGORIES } from '@/domain/expenses'
+import { shownTopUp } from '@/domain/budget'
 import { cn } from '@/shared/utils/cn'
 import { formatBdt } from '@/shared/utils/currency'
 import { formatShortDate } from '@/shared/utils/dates'
@@ -58,7 +59,7 @@ export function ReviewButtons({ expense, onReview, approveLabel, large = false }
  * One expense as a row: what it was for, the amount and its state. A pending one gets Approve and Reject when `canReview`.
  * Pass `site` and `task` to show where it was spent.
  */
-export function ExpenseRow({ expense, site, task, showDate = true, showAuthor = true, canReview = false, onReview, onOpenPhoto, className }) {
+export function ExpenseRow({ expense, site, task, approveLabel, showDate = true, showAuthor = true, canReview = false, onReview, onOpenPhoto, className }) {
   const photo = expense.receiptPhotos?.[0]
   const pending = expense.approvalStatus === 'pending'
   const topUp = expense.topUp
@@ -69,9 +70,9 @@ export function ExpenseRow({ expense, site, task, showDate = true, showAuthor = 
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold leading-5 text-slate-900">{expense.description}</p>
         <Meta expense={expense} site={site} task={task} showDate={showDate} showAuthor={showAuthor} />
-        {topUp && <p className="mt-1 text-xs text-slate-600">{pending ? 'Asks for' : expense.approvalStatus === 'approved' ? 'Got' : 'Was refused'} {formatBdt(topUp.amount)} more{topUp.reason ? ` · ${topUp.reason}` : ''}</p>}
+        {topUp && <p className="mt-1 text-xs text-slate-600">{pending ? 'Asks for' : expense.approvalStatus === 'approved' ? 'Got' : 'Was refused'} {formatBdt(shownTopUp(expense))} more{topUp.reason ? ` · ${topUp.reason}` : ''}</p>}
         {expense.reviewNote && !expense.autoApproved && <p className="mt-1 text-xs text-slate-500">{expense.reviewedBy}: {expense.reviewNote}</p>}
-        {canReview && pending && <ReviewButtons expense={expense} onReview={onReview} />}
+        {canReview && pending && <ReviewButtons expense={expense} approveLabel={approveLabel} onReview={onReview} />}
       </div>
       <div className="shrink-0 text-right">
         <p className="text-[13px] font-semibold tabular-nums text-slate-900">{formatBdt(expense.amount)}</p>

@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from app.schemas.expenses import BudgetSummary, ExpenseOut, LakeBudgetRow, TopUpRequest
+from app.schemas.expenses import BudgetSummary, ExpenseOut, LakeBudgetRow, TopUpOut
 
 SELECT_EXPENSES = """
 select e.id, e.task_id, t.title as task_title, e.site_id, s.name as site_name, e.category, e.amount::float8 as amount,
        e.date, e.description, e.receipt_media_id, e.receipt_note, e.approval_status, e.auto_approved,
-       e.topup_amount::float8 as topup_amount, e.topup_reason, rv.name as reviewed_by, e.reviewed_at, e.review_note,
+       e.topup_amount::float8 as topup_amount, e.topup_reason,
+       (select sum(u.amount) from task_budget_topups u where u.expense_id = e.id)::float8 as topup_granted, rv.name as reviewed_by, e.reviewed_at, e.review_note,
        e.lake_budget_added::float8 as lake_budget_added, cb.name as created_by, e.created_at
 from expenses e
 join sites s on s.id = e.site_id
@@ -18,7 +19,9 @@ left join team_members cb on cb.id = e.created_by
 def to_expense(row) -> ExpenseOut:
     values = dict(row)
     amount, reason = values.pop("topup_amount"), values.pop("topup_reason")
-    return ExpenseOut(**values, top_up=TopUpRequest(amount=amount, reason=reason or "") if amount else None)
+    granted = values.pop("topup_granted")
+    top_up = TopUpOut(amount=amount, reason=reason or "", granted=granted) if amount else None
+    return ExpenseOut(**values, top_up=top_up)
 
 
 class ExpensesRepository:
@@ -53,7 +56,15 @@ class ExpensesRepository:
         """The task with its money position, locked so two expenses cannot both spend the last of its budget."""
         await self.db.execute("select 1 from tasks where id = $1 for update", task_id)
         return await self.db.fetchrow(
-            "select id, site_id, assignee_id, status, remaining_budget::float8 as remaining from v_tasks where id = $1",
+            """select t.id, t.site_id, t.assignee_id, t.status,
+                      t.budget::float8 as budget, t.actual_cost::float8 as actual_cost,
+                      t.remaining_budget::float8 as remaining,
+                      coalesce((
+                        select sum(greatest(e.amount - coalesce(e.topup_amount, 0), 0))
+                        from expenses e
+                        where e.task_id = t.id and e.approval_status = 'pending'
+                      ), 0)::float8 as pending_reserved
+               from v_tasks t where t.id = $1""",
             task_id,
         )
 

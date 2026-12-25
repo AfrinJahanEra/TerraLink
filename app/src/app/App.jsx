@@ -26,6 +26,17 @@ const TasksPage = page(() => import('@/features/tasks/TasksPage'), 'TasksPage')
 const BudgetPage = page(() => import('@/features/budget/BudgetPage'), 'BudgetPage')
 const TeamPage = page(() => import('@/features/team/TeamPage'), 'TeamPage')
 const FieldMapPage = page(() => import('@/features/field-map/FieldMapPage'), 'FieldMapPage')
+const AtlasPage = page(() => import('@/features/atlas/AtlasPage'), 'AtlasPage')
+const VolunteersPage = page(() => import('@/features/volunteers/VolunteersPage'), 'VolunteersPage')
+const DocumentsPage = page(() => import('@/features/documents/DocumentsPage'), 'DocumentsPage')
+const DocsPage = page(() => import('@/features/docs/DocsPage'), 'DocsPage')
+const DocsEditorPage = page(() => import('@/features/docs/DocsEditorPage'), 'DocsEditorPage')
+const VolunteerAuthPage = page(() => import('@/features/volunteer/VolunteerAuthPage'), 'VolunteerAuthPage')
+const VolunteerProfilePage = page(() => import('@/features/volunteer/VolunteerProfilePage'), 'VolunteerProfilePage')
+const VolunteerAssignmentsPage = page(() => import('@/features/volunteer/VolunteerWorkPages'), 'VolunteerAssignmentsPage')
+const VolunteerCertificatesPage = page(() => import('@/features/volunteer/VolunteerWorkPages'), 'VolunteerCertificatesPage')
+const CertificateVerifyPage = page(() => import('@/features/volunteer/VolunteerWorkPages'), 'CertificateVerifyPage')
+const VolunteerLayout = page(() => import('@/features/volunteer/VolunteerLayout'), 'VolunteerLayout')
 
 function ActionRedirect() {
   const { taskId } = useParams()
@@ -65,6 +76,8 @@ function ProtectedLayout() {
   if (auth.status === 'loading') return <PageSkeleton />
   if (auth.status === 'offline') return <Unreachable message={auth.notice} onRetry={auth.retry} />
   if (!role) return <Navigate to="/login" replace />
+  // A volunteer has their own pages; the staff workspace is not theirs.
+  if (role.volunteer) return <Navigate to="/volunteer" replace />
   if (!workspaceLoaded) return workspaceError ? <Unreachable message={workspaceError.message} onRetry={refresh} /> : <PageSkeleton />
   return <AppLayout />
 }
@@ -73,6 +86,14 @@ function ProtectedLayout() {
 function UserSideLayout() {
   const { role } = useApp()
   return role?.staff ? <Navigate to={homePathFor(role.id)} replace /> : <PublicLayout />
+}
+
+/** The water atlas is for everyone: staff see it in their workspace, volunteers in theirs, visitors in the public pages. */
+function AtlasLayout() {
+  const { role, auth } = useApp()
+  if (auth.status === 'loading') return <PageSkeleton />
+  if (role?.volunteer) return <VolunteerLayout />
+  return role?.staff ? <ProtectedLayout /> : <PublicLayout />
 }
 
 function AppRoutes() {
@@ -86,11 +107,25 @@ function AppRoutes() {
         <Route path="/set-password" element={apiMode ? <SetPasswordPage /> : <Navigate to="/login" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        {/* Volunteers sign up themselves and have their own login and pages; the admin adds them after they ask. */}
+        <Route path="/volunteer/login" element={<VolunteerAuthPage mode="login" />} />
+        <Route path="/volunteer/signup" element={<VolunteerAuthPage mode="signup" />} />
+        <Route path="/verify/:code" element={<CertificateVerifyPage />} />
+        {/* The pitch deck and technical documentation: open to anyone while the admin has it on (its editor is below). */}
+        <Route path="/docs" element={<DocsPage />} />
+        <Route element={<VolunteerLayout />}>
+          <Route path="/volunteer" element={<VolunteerProfilePage />} />
+          <Route path="/volunteer/assignments" element={<VolunteerAssignmentsPage />} />
+          <Route path="/volunteer/certificates" element={<VolunteerCertificatesPage />} />
+        </Route>
         <Route element={<UserSideLayout />}>
           <Route path="/report" element={<ReportIssuePage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/explore/:siteId" element={<LakeRedirect />} />
           <Route path="/my-reports" element={<MyReportsRedirect />} />
+        </Route>
+        <Route element={<AtlasLayout />}>
+          <Route path="/atlas" element={<AtlasPage />} />
         </Route>
         <Route element={<ProtectedLayout />}>
           {/* The field coordinator's map: their lakes and directions from where they are. */}
@@ -107,6 +142,9 @@ function AppRoutes() {
           <Route path="/budget" element={<BudgetPage />} />
           <Route path="/expenses" element={<Navigate to="/budget" replace />} />
           <Route path="/team" element={<TeamPage />} />
+          <Route path="/volunteers" element={<VolunteersPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/docs/edit" element={<DocsEditorPage />} />
           {/* The progress report is a floating page now; old links open it over the Reports tab. */}
           <Route path="/reports" element={<Navigate to="/community?sheet=report" replace />} />
         </Route>

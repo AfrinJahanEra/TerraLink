@@ -60,11 +60,13 @@ export const sitePdfFilename = (site, later) => `TerraLink-${site.id}-site-repor
 export async function createSitePdf({ site, earlier, later, result, wasteReport, wasteReports = [], reference, summary }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const marked = wasteReport?.aiAnalysis.photos.find((photo) => photo.annotatedPhotoId)
+    ?? wasteReport?.aiAnalysis.photos.find((photo) => photo.hasWaste && photo.photoId)
+  const markedPhotoId = marked?.annotatedPhotoId ?? marked?.photoId
   const [earlierBlob, laterBlob] = await Promise.all([photoBlob(earlier.imageKeys?.rgb).then(sharpened), photoBlob(later.imageKeys?.rgb).then(sharpened)])
   const spot = wasteReport ? imageFraction(site, wasteReport.latitude, wasteReport.longitude) : null
   const [beforeImage, afterImage, earlierImage, laterImage, crop, aerialBlob, aerialMetadata] = await Promise.all([
     reference ? loadImage(reference.photoId ? { photoId: reference.photoId } : { url: reference.url }) : null,
-    marked ? loadImage({ photoId: marked.annotatedPhotoId }) : null,
+    markedPhotoId ? loadImage({ photoId: markedPhotoId }) : null,
     asDataUrl(earlierBlob),
     asDataUrl(laterBlob),
     spot && laterBlob ? cropAround(laterBlob, spot.x, spot.y, 5).catch(() => null) : null,
@@ -195,7 +197,7 @@ export async function createSitePdf({ site, earlier, later, result, wasteReport,
   heading('2. Before and after on the ground', 230)
   imageRow([
     { image: beforeImage, label: 'BEFORE', caption: reference?.photoId ? `Baseline photo of ${site.name}, uploaded by ${reference.uploadedBy}.` : reference ? `Baseline photo of ${site.name} in a clean state. ${referenceCredit(reference)}.` : 'No baseline photo is on file for this water body.' },
-    { image: afterImage, label: 'AFTER', border: afterImage ? GREEN : null, caption: wasteReport ? `${wasteReport.id}, seen on ${formatShortDate(wasteReport.observedAt)}. Green boxes are areas the AI marked as waste.` : 'No community report with detected waste yet.' },
+    { image: afterImage, label: 'AFTER', border: afterImage ? GREEN : null, caption: wasteReport ? `${wasteReport.id}, seen on ${formatShortDate(wasteReport.observedAt)}. ${marked?.annotatedPhotoId ? 'Green boxes are areas the AI marked as waste.' : 'Verified by AI vision as showing waste.'}` : 'No community report with detected waste yet.' },
   ], 170)
 
   // 3. Satellite
@@ -221,7 +223,7 @@ export async function createSitePdf({ site, earlier, later, result, wasteReport,
     imageRow([
       { image: cropImage, label: '1 WHERE', caption: `Sentinel-2, 10 m, ${to}, 5x zoom. Green box: report location. Waste is smaller than one pixel.`, marks: crop ? [{ ...crop.at, w: 0.16, h: 0.16, label: wasteReport.id }] : [] },
       { image: aerialImage, label: '2 CLOSER', caption: `${describeAerial(aerialMetadata)}. Esri World Imagery. Box: report spot ± ${HOTSPOT_RADIUS_M} m.`, marks: aerialImage ? [{ x: 0.5, y: 0.5, w: box / AERIAL.width, h: box / AERIAL.height, label: 'Report spot' }] : [] },
-      { image: afterImage, label: '3 WHAT', border: afterImage ? GREEN : null, caption: `Ground photo checked by AI, ${formatShortDate(wasteReport.observedAt)}: ${wasteReport.aiAnalysis.regions} waste ${wasteReport.aiAnalysis.regions === 1 ? 'area' : 'areas'}.` },
+      { image: afterImage, label: '3 WHAT', border: afterImage ? GREEN : null, caption: `Ground photo checked by AI, ${formatShortDate(wasteReport.observedAt)}: ${wasteReport.aiAnalysis.regions > 0 ? `${wasteReport.aiAnalysis.regions} waste ${wasteReport.aiAnalysis.regions === 1 ? 'area' : 'areas'}` : 'waste verified across the scene'}.` },
     ], 118)
   }
 

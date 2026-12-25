@@ -1,0 +1,196 @@
+{
+  "about": "Written by server/scripts/export_docs_samples.py from the real waste detector. Do not edit.",
+  "generated_at": "2026-12-19T04:01:57Z",
+  "model": "TerraLink waste detector (RF-DETR Nano)",
+  "model_version": "3989a47879fd",
+  "threshold": 0.214,
+  "input_edge": 384,
+  "samples": [
+    {
+      "id": "buriganga-plastic",
+      "title": "Floating plastic, Buriganga River",
+      "credit": "Photo by A S M Jobaer, CC BY-SA 4.0, via Wikimedia Commons",
+      "image": "/docs/pipeline/buriganga-plastic.jpg",
+      "input": "/docs/pipeline/buriganga-plastic-input.jpg",
+      "width": 960,
+      "height": 640,
+      "ms": 106,
+      "result": {
+        "hasWaste": true,
+        "confidence": 0.61,
+        "detections": [
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.61,
+            "box": {
+              "x": 0.356,
+              "y": 0.331,
+              "w": 0.199,
+              "h": 0.257
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.52,
+            "box": {
+              "x": 0.202,
+              "y": 0.694,
+              "w": 0.103,
+              "h": 0.07
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.46,
+            "box": {
+              "x": 0.358,
+              "y": 0.592,
+              "w": 0.075,
+              "h": 0.1
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.4,
+            "box": {
+              "x": 0.13,
+              "y": 0.516,
+              "w": 0.068,
+              "h": 0.092
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.35,
+            "box": {
+              "x": 0.794,
+              "y": 0.846,
+              "w": 0.054,
+              "h": 0.071
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.24,
+            "box": {
+              "x": 0.358,
+              "y": 0.249,
+              "w": 0.075,
+              "h": 0.066
+            }
+          }
+        ],
+        "coverage": 9,
+        "severity": "high",
+        "types": [
+          "Plastic and packaging"
+        ],
+        "summary": "6 waste areas detected covering about 9% of the photo. Main type: plastic and packaging.",
+        "recommendation": "Create a cleanup task within 7 days and alert the site coordinator."
+      }
+    },
+    {
+      "id": "dhaka-street-garbage",
+      "title": "Roadside garbage, Dhaka",
+      "credit": "Photo by Aashaa, CC BY-SA 3.0, via Wikimedia Commons",
+      "image": "/docs/pipeline/dhaka-street-garbage.jpg",
+      "input": "/docs/pipeline/dhaka-street-garbage-input.jpg",
+      "width": 960,
+      "height": 720,
+      "ms": 117,
+      "result": {
+        "hasWaste": true,
+        "confidence": 0.66,
+        "detections": [
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.66,
+            "box": {
+              "x": 0.576,
+              "y": 0.592,
+              "w": 0.073,
+              "h": 0.109
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.45,
+            "box": {
+              "x": 0.766,
+              "y": 0.548,
+              "w": 0.059,
+              "h": 0.052
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.39,
+            "box": {
+              "x": 0.8,
+              "y": 0.683,
+              "w": 0.05,
+              "h": 0.034
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.35,
+            "box": {
+              "x": 0.616,
+              "y": 0.516,
+              "w": 0.065,
+              "h": 0.065
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.28,
+            "box": {
+              "x": 0.536,
+              "y": 0.573,
+              "w": 0.079,
+              "h": 0.08
+            }
+          },
+          {
+            "label": "Plastic and packaging",
+            "confidence": 0.26,
+            "box": {
+              "x": 0.124,
+              "y": 0.371,
+              "w": 0.037,
+              "h": 0.04
+            }
+          }
+        ],
+        "coverage": 3,
+        "severity": "high",
+        "types": [
+          "Plastic and packaging"
+        ],
+        "summary": "6 waste areas detected covering about 3% of the photo. Main type: plastic and packaging.",
+        "recommendation": "Create a cleanup task within 7 days and alert the site coordinator."
+      }
+    },
+    {
+      "id": "hatirjheel-clean",
+      "title": "Hatirjheel, a clean shore",
+      "credit": "Photo by Tawkir.ahmad, CC BY-SA 4.0, via Wikimedia Commons",
+      "image": "/docs/pipeline/hatirjheel-clean.jpg",
+      "input": "/docs/pipeline/hatirjheel-clean-input.jpg",
+      "width": 960,
+      "height": 664,
+      "ms": 102,
+      "result": {
+        "hasWaste": false,
+        "confidence": 0.99,
+        "detections": [],
+        "coverage": 0,
+        "severity": null,
+        "types": [],
+        "summary": "No visible waste was detected in this photo.",
+        "recommendation": "Take a closer photo of the waste itself so it can be detected."
+      }
+    }
+  ]
+}

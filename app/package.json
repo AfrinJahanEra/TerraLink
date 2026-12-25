@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test \"src/**/__tests__/*.test.js\""
+    "test": "node --test \"src/**/__tests__/*.test.js\"",
+    "docs:data": "node scripts/docs-data.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.2",

@@ -1,20 +1,11 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import wetlandImage from '@/assets/bangladesh-wetland-hero.png'
-import { ROLE_LIST, ROLES } from '@/domain/roles'
+import { ROLES } from '@/domain/roles'
 import { cn } from '@/shared/utils/cn'
 import { Logo } from '@/shared/components/Logo'
 
-const SHORT_LABELS = {
-  manager: 'Manager',
-  coordinator: 'Coordinator',
-}
-
-const TAGLINES = {
-  manager: 'Review reports and approve field work.',
-  coordinator: 'Visit sites and record costs.',
-}
-
+const DEMO_EMAILS = [ROLES.manager.user.email, ROLES.coordinator.user.email]
 const DEMO_PASSWORD = 'demo-password'
 const emailPattern = /^\S+@\S+\.\S+$/
 
@@ -42,44 +33,37 @@ const inputClass = (hasIcon, hasError) => cn(
 )
 
 /**
- * Split-screen sign-in and registration layout: a wetland photo on the left, the form on the right.
- * Demo details are filled in for the chosen role, and can be edited.
+ * Split-screen sign-in layout: a wetland photo on the left, the form on the right. Nobody chooses a role here: with the API the
+ * account decides it, and in the demo the email does. The register page only explains that accounts come from the admin.
  */
-export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api = false, notice = '' }) {
+export function AuthShell({ mode, onSubmit, alternateTo, api = false, notice = '' }) {
   const isRegister = mode === 'register'
-  const chosen = ROLES[role]
   // With the API there are no demo details: the person signs in with their own account.
-  const [email, setEmail] = useState(api ? '' : chosen.user.email)
-  const [name, setName] = useState(chosen.user.name)
+  const [email, setEmail] = useState(api ? '' : DEMO_EMAILS[0])
   const [password, setPassword] = useState(api ? '' : DEMO_PASSWORD)
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState({})
-  // Demo details follow the chosen role until the person types their own.
-  const edited = useRef({ email: false, name: false })
-
-  function chooseRole(id) {
-    onRoleChange(id)
-    if (!edited.current.email) setEmail(ROLES[id].user.email)
-    if (!edited.current.name) setName(ROLES[id].user.name)
-  }
 
   async function submit(event) {
     event.preventDefault()
     const found = {}
-    if (isRegister && name.trim().length < 2) found.name = 'Enter your full name.'
     if (!emailPattern.test(email.trim())) found.email = 'Enter a valid email address.'
     if (api ? !password : password.length < 6) found.password = api ? 'Enter your password.' : 'Use at least 6 characters.'
     setErrors(found)
     if (Object.keys(found).length) return
-    if (!api) return onSubmit(event)
     setBusy(true)
     const message = await onSubmit({ email: email.trim(), password })
     setBusy(false)
     if (message) setErrors({ form: message })
   }
 
-  const title = isRegister ? (api ? 'Accounts are created by your TerraLink admin.' : 'Create your account') : 'Welcome back'
+  const title = isRegister ? 'Accounts are created by your TerraLink admin.' : 'Welcome back'
+  const subtitle = isRegister
+    ? (api ? 'There is no sign-up. Your admin adds you to the team and sends an invite link; open it to choose a password, then sign in here.' : 'There is no sign-up on the demo site. Log in with one of the demo emails; the email decides the role.')
+    : (api ? 'Staff sign-in. Use the email your admin added; your role comes with it.' : 'Demo sign-in. Your email decides your role.')
+
+  const note = isRegister ? <>Have an account? <Link to={alternateTo} className="font-semibold text-brand-700 transition hover:text-brand-800">Log in</Link></> : api ? 'No account yet? Ask your TerraLink admin.' : null
 
   return (
     <main className="grid min-h-svh bg-white lg:grid-cols-[1.05fr_1fr]">
@@ -91,7 +75,7 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api
           <Link to="/" className="w-fit" aria-label="TerraLink home"><Logo inverse className="h-10" /></Link>
 
           <div className="max-w-lg">
-            <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">Protect Dhaka's ponds and lakes, together.</h2>
+            <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight drop-shadow-sm xl:text-[40px]">Protect Bangladesh's ponds and lakes, together.</h2>
             <p className="mt-4 max-w-md text-[15px] leading-7 text-white/85">Residents report problems. Teams check them and get them fixed.</p>
           </div>
         </div>
@@ -109,35 +93,25 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api
         <div className="flex flex-1 items-center justify-center px-5 py-7 sm:px-8 lg:pb-16">
           <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
-            <p className="mt-1 text-sm text-slate-500">{isRegister && api ? 'There is no sign-up. Your admin adds you to the team and sends an invite link; open it to choose a password, then sign in here.' : isRegister ? 'Staff accounts for managers and field coordinators.' : 'Staff sign-in for managers and field coordinators.'}</p>
-{notice && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">{notice}</p>}
+            <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+            {notice && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">{notice}</p>}
 
-            <form onSubmit={submit} noValidate hidden={api && isRegister} className="mt-6 space-y-4">
-              <fieldset hidden={api}>
-                <legend className="sr-only">I am a</legend>
-                <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-                  {ROLE_LIST.map((item) => {
-                    const active = role === item.id
-                    return (
-                      <button key={item.id} type="button" onClick={() => chooseRole(item.id)} aria-pressed={active} title={item.label} className={cn('flex h-9 items-center justify-center gap-1.5 rounded-md text-[13px] font-semibold transition', active ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-500 hover:text-slate-800')}>
-                        {SHORT_LABELS[item.id] ?? item.label}
-                      </button>
-                    )
-                  })}
-                </div>
-                <p className="mt-2 text-xs text-slate-500">{TAGLINES[role]}</p>
-              </fieldset>
-
-              {isRegister && (
-                <Field id="auth-name" label="Full name" error={errors.name}>
-                  <input id="auth-name" value={name} onChange={(event) => { edited.current.name = true; setName(event.target.value) }} autoComplete="name" placeholder="Your full name" className={inputClass(false, errors.name)} />
-                </Field>
-              )}
-
+            <form onSubmit={submit} noValidate hidden={isRegister} className="mt-6 space-y-4">
               <Field id="auth-email" label="Email" error={errors.email} hint={api ? '' : 'Demo details filled in'}>
-                <input id="auth-email" type="email" value={email} onChange={(event) => { edited.current.email = true; setEmail(event.target.value) }} autoComplete="email" placeholder="you@example.com" className={inputClass(false, errors.email)} />
+                <input id="auth-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" className={inputClass(false, errors.email)} />
               </Field>
-
+              {!api && (
+                <p className="-mt-1 text-xs leading-5 text-slate-500">
+                  Demo emails:{' '}
+                  {DEMO_EMAILS.map((demo, index) => (
+                    <span key={demo}>
+                      {index > 0 && ' or '}
+                      <button type="button" onClick={() => setEmail(demo)} className="font-semibold text-brand-700 hover:text-brand-800">{demo}</button>
+                    </span>
+                  ))}
+                  . Any password of 6 or more characters works.
+                </p>
+              )}
 
               <Field
                 id="auth-password"
@@ -145,19 +119,17 @@ export function AuthShell({ mode, role, onRoleChange, onSubmit, alternateTo, api
                 error={errors.password}
                 action={<button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{showPassword ? 'Hide' : 'Show'}</button>}
               >
-                <input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={isRegister ? 'new-password' : 'current-password'} placeholder="At least 6 characters" className={cn(inputClass(false, errors.password), 'pr-16')} />
+                <input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" placeholder={api ? 'Your password' : 'At least 6 characters'} className={cn(inputClass(false, errors.password), 'pr-16')} />
               </Field>
 
               {errors.form && <p role="alert" className="text-xs font-medium text-rose-600">{errors.form}</p>}
               <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60">
-                {busy ? 'Signing in…' : isRegister ? 'Create account' : 'Log in'}
+                {busy ? 'Signing in…' : 'Log in'}
               </button>
             </form>
 
-
             <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-slate-500">
-              {api && !isRegister ? <p>No account yet? Ask your TerraLink admin.</p> : <p>{isRegister ? 'Have an account?' : 'New here?'} <Link to={alternateTo} className="font-semibold text-brand-700 transition hover:text-brand-800">{isRegister ? 'Log in' : 'Create an account'}</Link></p>}
-              <span aria-hidden="true" className="hidden text-slate-300 sm:inline">·</span>
+              {note && <><p>{note}</p><span aria-hidden="true" className="hidden text-slate-300 sm:inline">·</span></>}
               <Link to="/report" className="font-semibold text-slate-600 transition hover:text-slate-900">Report a problem, no account needed</Link>
             </div>
           </div>

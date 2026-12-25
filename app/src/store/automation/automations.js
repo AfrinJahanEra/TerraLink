@@ -34,7 +34,13 @@ function errorMessage(error) {
 async function attempt(record, fields, action, failureFields = {}) {
   try {
     const result = await action()
-    const log = createLog({ ...fields, status: 'Sent', ...result?.logFields })
+    const simulated = Boolean(result?.simulated)
+    const log = createLog({
+      ...fields,
+      status: simulated ? 'Simulated' : 'Sent',
+      detail: simulated ? 'Simulated in demo mode (no real email sent).' : '',
+      ...result?.logFields,
+    })
     record(log)
     return log
   } catch (error) {
@@ -70,10 +76,13 @@ export async function automateTaskAssignment({ task, assignee, site, record, dir
     if (!assignee?.email) throw new Error(`${task.assignee} has no email address on the Team page.`)
     const setup = await resolveEmailSetup()
     const email = taskAssignmentEmail({ task, site, assignee, organizer: { name: 'TerraLink', email: setup.from }, actionUrl, directionsUrl })
-    await sendEmailNotification({
+    const result = await sendEmailNotification({
       type: 'task_assign', toName: assignee.name, toEmail: assignee.email, subject: email.subject, message: email.text, task, site, actionUrl,
       extraParams: { message_html: email.html, message_text: email.text, ical_event: email.ics },
     })
+    if (result?.simulated) {
+      return { simulated: true, logFields: { status: 'Simulated', detail: 'Simulated in demo mode (no real email sent).' } }
+    }
     return { logFields: { detail: email.ics ? 'Sent with a calendar invitation for the deadline.' : 'Sent without a calendar invitation (EmailJS cannot attach one).' } }
   })
   return [log]

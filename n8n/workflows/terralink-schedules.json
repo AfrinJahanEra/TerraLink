@@ -1,0 +1,133 @@
+{
+  "id": "terralinkJobs001",
+  "name": "TerraLink · scheduled jobs",
+  "nodes": [
+    {
+      "id": "261d0a40-0ea9-4916-abe7-8cf56070e18a",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, -260],
+      "parameters": {
+        "width": 620,
+        "height": 200,
+        "content": "## TerraLink · scheduled jobs\nAt each time (Dhaka) n8n asks TerraLink's database to queue one job; TerraLink's worker then does the work and sends the emails. n8n signs in as `terralink_scheduler`, which can only call `scheduler.start_job()` and read nothing.\n\nSet the **TerraLink scheduler** Postgres login once (n8n/README.md), then publish."
+      }
+    },
+    {
+      "id": "66254916-ace1-41f0-a806-e65bb18f01cf",
+      "name": "Every day 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 7 * * *" }] } }
+    },
+    {
+      "id": "43a9a254-e7f6-4dbb-8eca-44acc2bc2e99",
+      "name": "Meeting reminders",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [300, 0],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select scheduler.start_job('remind_meetings') as job_id",
+        "options": {}
+      },
+      "credentials": { "postgres": { "id": "terralinkSchedDb", "name": "TerraLink scheduler" } }
+    },
+    {
+      "id": "cd1f3fca-1f79-4990-bdf9-3448dd118e5c",
+      "name": "Every day 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 180],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 8 * * *" }] } }
+    },
+    {
+      "id": "e98cc58a-c2cd-497c-982a-375fd855e4ce",
+      "name": "Task reminders",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [300, 180],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select scheduler.start_job('remind_due_tasks') as job_id",
+        "options": {}
+      },
+      "credentials": { "postgres": { "id": "terralinkSchedDb", "name": "TerraLink scheduler" } }
+    },
+    {
+      "id": "adb22fd7-4505-4ecd-ac73-3bf3ba6cb1e7",
+      "name": "Sunday 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 360],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 9 * * 0" }] } }
+    },
+    {
+      "id": "05cec74d-3dcb-48b7-bc23-cd39dd92dfe2",
+      "name": "Weekly summary",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [300, 360],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select scheduler.start_job('weekly_digest') as job_id",
+        "options": {}
+      },
+      "credentials": { "postgres": { "id": "terralinkSchedDb", "name": "TerraLink scheduler" } }
+    },
+    {
+      "id": "df99b092-7804-4ffc-9ef2-e03ac827f0d7",
+      "name": "Every night 02:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 540],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 2 * * *" }] } }
+    },
+    {
+      "id": "d6bc8421-31b3-4fce-83ed-e18b2e6f200b",
+      "name": "Photo clean-up",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [300, 540],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select scheduler.start_job('purge_unattached_media') as job_id",
+        "options": {}
+      },
+      "credentials": { "postgres": { "id": "terralinkSchedDb", "name": "TerraLink scheduler" } }
+    },
+    {
+      "id": "7fb54358-adda-47d9-b0da-a04a43c5b4bc",
+      "name": "1st of the month 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 720],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 3 1 * *" }] } }
+    },
+    {
+      "id": "fa1ce7ce-e30c-48f6-95a6-6b184ff1bb82",
+      "name": "Lake monitoring",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [300, 720],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select scheduler.start_job('monthly_monitoring') as job_id",
+        "options": {}
+      },
+      "credentials": { "postgres": { "id": "terralinkSchedDb", "name": "TerraLink scheduler" } }
+    }
+  ],
+  "connections": {
+    "Every day 07:00": { "main": [[{ "node": "Meeting reminders", "type": "main", "index": 0 }]] },
+    "Every day 08:00": { "main": [[{ "node": "Task reminders", "type": "main", "index": 0 }]] },
+    "Sunday 09:00": { "main": [[{ "node": "Weekly summary", "type": "main", "index": 0 }]] },
+    "Every night 02:00": { "main": [[{ "node": "Photo clean-up", "type": "main", "index": 0 }]] },
+    "1st of the month 03:00": { "main": [[{ "node": "Lake monitoring", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Dhaka" },
+  "pinData": {},
+  "active": false
+}

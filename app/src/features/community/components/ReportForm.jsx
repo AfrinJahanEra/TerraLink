@@ -1,6 +1,7 @@
 import { Camera, CircleCheck, LoaderCircle, LocateFixed, ScanSearch, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PHOTO_RULES, REPORT_CATEGORIES } from '@/domain/reports'
+import { categoryRequiresWaste, PHOTO_RULES, REPORT_CATEGORIES, validateReportForm } from '@/domain/reports'
+import { findNearbyOpenReports } from '@/domain/duplicates'
 import { useApp } from '@/store/useApp'
 import { compressImage, putPhoto } from '@/shared/services/photoStore'
 import { apiMode } from '@/shared/services/api'
@@ -11,14 +12,13 @@ import { findSiteForPoint } from '@/shared/utils/geo'
 import { todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
 import { LocationPicker } from './LocationPicker'
+import { SameProblemDialog } from './SameProblemDialog'
 import { WasteScanModal } from './WasteScanModal'
 
 const inputClass = (error) => cn(
   'mt-1 block w-full rounded-lg border bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-2',
   error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200 focus:border-brand-400 focus:ring-brand-100',
 )
-
-const REQUIRED = 'This field is required.'
 
 /** Red star after the label of a field that must be filled in. */
 function Required() {
@@ -40,12 +40,13 @@ function Field({ label, required = false, error, children }) {
 
 /** Public report form. Calls `onSubmitted(report)` once the photos and the record are saved. */
 export function ReportForm({ initialSiteId = '', onSubmitted }) {
-  const { sites, submitReport } = useApp()
+  const { sites, communityReports, submitReport, joinReport } = useApp()
   const initialSite = sites.find((site) => site.id === initialSiteId) ?? null
   const [photos, setPhotos] = useState([])
   const [category, setCategory] = useState('')
   const [siteId, setSiteId] = useState(initialSite?.id ?? '')
-  const [location, setLocation] = useState(initialSite ? initialSite.coordinates : null)
+  // Never auto-drop a pin at a lake's centroid: zoom to the chosen lake and let the reporter tap the actual spot.
+  const [location, setLocation] = useState(null)
   const [observedAt, setObservedAt] = useState(todayInDhaka())
   const [description, setDescription] = useState('')
   const [reporterName, setReporterName] = useState('')
@@ -58,6 +59,10 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const fileInput = useRef(null)
   // Photos waiting in, or reopened in, the AI waste detection window.
   const [scanUrls, setScanUrls] = useState([])
+  // Open reports close by that may show the same problem, asked about before sending; and the answer being saved.
+  const [sameProblem, setSameProblem] = useState(null)
+  const [choosing, setChoosing] = useState('')
+  const [choiceError, setChoiceError] = useState('')
 
   useEffect(() => {
     const urls = previews.current
@@ -68,6 +73,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const scanItems = photos.filter((photo) => scanUrls.includes(photo.url))
   const allScanned = photos.every((photo) => photo.analysis)
   const wasteFound = photos.some((photo) => photo.analysis?.hasWaste)
+  const requiresWaste = categoryRequiresWaste(category)
 
   function addFiles(fileList) {
     const next = []
@@ -113,8 +119,11 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   function chooseSite(id) {
     setSiteId(id)
     setErrors((current) => ({ ...current, location: '' }))
-    const site = sites.find((item) => item.id === id)
-    if (site) setLocation(site.coordinates)
+    // Selecting a lake focuses the map on it without silently placing a pin at the lake's centre.
+    if (location && id !== 'other') {
+      const matched = findSiteForPoint(location, sites)
+      if (matched?.id !== id) setLocation(null)
+    }
   }
 
   function pickLocation(point) {
@@ -137,17 +146,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
   }
 
   function validate() {
-    const next = {}
-    if (!photos.length) next.photos = REQUIRED
-    else if (!allScanned) next.photos = 'Wait a moment, your photo is still being checked.'
-    else if (!wasteFound) next.photos = 'No waste found in your photo. Try a closer one.'
-    if (!category) next.category = REQUIRED
-    if (!observedAt) next.observedAt = REQUIRED
-    else if (observedAt > todayInDhaka()) next.observedAt = 'The date cannot be in the future.'
-    if (!description.trim()) next.description = REQUIRED
-    else if (description.trim().length < 10) next.description = 'Please write a few more words.'
-    if (!location) next.location = REQUIRED
-    return next
+    return validateReportForm({ photos, category, observedAt, today: todayInDhaka(), description, location, siteId })
   }
 
   async function handleSubmit(event) {
@@ -161,41 +160,85 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       return
     }
 
+    // Someone may have reported this already: ask before a second report of the same problem is opened.
+    const types = [...new Set(photos.flatMap((photo) => photo.analysis?.types ?? []))]
+    const matches = findNearbyOpenReports({ latitude: location[0], longitude: location[1], category, types }, communityReports)
+    if (matches.length) {
+      setChoiceError('')
+      setSameProblem(matches)
+      return
+    }
     setSubmitting(true)
     try {
-      const stamp = Date.now()
-      const stored = []
-      const analyses = []
-      // On the server the photos were sent and checked as they were picked: the report only names them. In the local demo
-      // they are kept in this browser now, with the check's result.
-      if (apiMode) photos.forEach((photo) => stored.push({ id: photo.serverId, name: photo.file.name }))
-      else {
-        for (const [index, photo] of photos.entries()) {
-          const id = `photo-${stamp}-${index}`
-          await putPhoto(id, await compressImage(photo.file))
-          stored.push({ id, name: photo.file.name })
-          const annotatedPhotoId = photo.annotatedBlob ? `ai-photo-${stamp}-${index}` : null
-          if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
-          analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
-        }
-      }
-      const report = await submitReport({
-        siteId: siteId && siteId !== 'other' ? siteId : null,
-        category,
-        description: description.trim(),
-        latitude: location[0],
-        longitude: location[1],
-        observedAt,
-        photos: stored,
-        ...(apiMode ? {} : { aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` } }),
-        reporter: { name: reporterName.trim(), email: '', contact: contact.trim() },
-      })
-      // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
-      if (!apiMode) await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
-      onSubmitted(report)
+      await send()
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'The report could not be saved. Please try again.')
+      setSubmitError(failure(error))
       setSubmitting(false)
+    }
+  }
+
+  const failure = (error) => (error instanceof Error ? error.message : 'The report could not be saved. Please try again.')
+  const reporter = () => ({ name: reporterName.trim(), email: '', contact: contact.trim() })
+
+  /**
+   * On the server the photos were sent and checked as they were picked: the report only names them. In the local demo they are
+   * kept in this browser now, with the check's result.
+   */
+  async function storePhotos() {
+    const stamp = Date.now()
+    const stored = []
+    const analyses = []
+    if (apiMode) photos.forEach((photo) => stored.push({ id: photo.serverId, name: photo.file.name }))
+    else {
+      for (const [index, photo] of photos.entries()) {
+        const id = `photo-${stamp}-${index}`
+        await putPhoto(id, await compressImage(photo.file))
+        stored.push({ id, name: photo.file.name })
+        const annotatedPhotoId = photo.annotatedBlob ? `ai-photo-${stamp}-${index}` : null
+        if (annotatedPhotoId) await putPhoto(annotatedPhotoId, photo.annotatedBlob)
+        analyses.push({ ...photo.analysis, photoId: id, annotatedPhotoId, name: photo.file.name })
+      }
+    }
+    return { stamp, stored, analyses }
+  }
+
+  /** A new report. `possibleDuplicateOf` is the report close by that the resident said is a different problem. */
+  async function send(possibleDuplicateOf = null) {
+    const { stamp, stored, analyses } = await storePhotos()
+    const report = await submitReport({
+      siteId: siteId && siteId !== 'other' ? siteId : null,
+      category,
+      description: description.trim(),
+      latitude: location[0],
+      longitude: location[1],
+      observedAt,
+      photos: stored,
+      ...(apiMode ? {} : { aiAnalysis: { ...summarizeAnalyses(analyses), pdfId: `ai-report-${stamp}` } }),
+      ...(possibleDuplicateOf ? { possibleDuplicateOf } : {}),
+      reporter: reporter(),
+    })
+    // The PDF is rebuilt from the saved analysis when it is opened, so a failure here does not block the report.
+    if (!apiMode && report.aiAnalysis?.hasWaste) await attachWastePdf(report, sites.find((site) => site.id === report.siteId)?.name).catch(() => undefined)
+    onSubmitted(report)
+  }
+
+  /** The same problem: the photos and what the resident wrote go to that report, and they follow it. */
+  async function join(target) {
+    const { stamp, stored, analyses } = await storePhotos()
+    // Locally the photo check is kept on the report, so it is worked out again with the new photos (and a new PDF, built when opened).
+    const aiAnalysis = apiMode ? undefined : { ...summarizeAnalyses([...(target.aiAnalysis?.photos ?? []), ...analyses]), pdfId: `ai-report-${stamp}` }
+    const report = await joinReport(target.id, { target, latitude: location[0], longitude: location[1], photos: stored, aiAnalysis, description: description.trim(), reporter: reporter() })
+    onSubmitted(report)
+  }
+
+  async function choose(choice, run) {
+    setChoosing(choice)
+    setChoiceError('')
+    try {
+      await run()
+    } catch (error) {
+      setChoiceError(failure(error))
+      setChoosing('')
     }
   }
 
@@ -234,12 +277,24 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
             ? <p role="alert" className="mt-2 text-[11px] font-medium text-rose-600">{errors.photos}</p>
             : photos.length > 0 && (!allScanned
               ? <p className="mt-2 text-[11px] text-slate-500">Checking your photo…</p>
-              : !wasteFound && <p className="mt-2 text-[11px] font-medium text-amber-700">No waste found. Try a closer photo.</p>)}
+              : !wasteFound && (requiresWaste
+                ? <p className="mt-2 text-[11px] font-medium text-amber-700">No waste found. Try a closer photo, or choose a non-waste problem type.</p>
+                : category
+                  ? <p className="mt-2 text-[11px] text-slate-500">No solid waste detected — okay for this problem type; the team will review your photo.</p>
+                  : <p className="mt-2 text-[11px] text-slate-500">No solid waste detected. You can still submit water pollution, encroachment, or water-level reports.</p>))}
         </div>
 
         <div id="details-heading" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Type of problem" required error={errors.category}>
-            <select value={category} onChange={(event) => { setCategory(event.target.value); setErrors((current) => ({ ...current, category: '' })) }} className={cn(inputClass(errors.category), fieldHeight)}>
+            <select
+              value={category}
+              onChange={(event) => {
+                const nextCategory = event.target.value
+                setCategory(nextCategory)
+                setErrors((current) => ({ ...current, category: '', ...(!categoryRequiresWaste(nextCategory) ? { photos: '' } : {}) }))
+              }}
+              className={cn(inputClass(errors.category), fieldHeight)}
+            >
               <option value="">Choose a type</option>
               {Object.entries(REPORT_CATEGORIES).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
             </select>
@@ -293,7 +348,17 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </Button>
       </div>
 
-      {scanItems.length > 0 && <WasteScanModal items={scanItems} onResult={handleScanResult} onRemove={removePhoto} onClose={() => setScanUrls([])} />}
+      {sameProblem && (
+        <SameProblemDialog
+          matches={sameProblem}
+          busy={choosing}
+          error={choiceError}
+          onJoin={(report) => choose(report.id, () => join(report))}
+          onNew={() => choose('new', () => send(sameProblem[0].report.id))}
+          onClose={() => setSameProblem(null)}
+        />
+      )}
+      {scanItems.length > 0 && <WasteScanModal items={scanItems} category={category} onResult={handleScanResult} onRemove={removePhoto} onClose={() => setScanUrls([])} />}
     </form>
   )
 }

@@ -197,6 +197,11 @@ async def purge_test_data(connection) -> None:
     sites = f"select id from sites where id like 'zz-%' or id = 'acct-test-site' or created_by in ({members})"
     tasks = f"select id from tasks where assignee_id in ({members}) or site_id in ({sites})"
     reports = f"select id from community_reports where reporter_email like $1 or entered_by in ({members}) or site_id in ({sites})"
+    # Volunteers: their certificates, assignments, requests, sites and form go before the people and tasks they point at.
+    for table in ("certificates", "volunteer_assignments", "volunteer_requests", "volunteer_sites"):
+        column = "volunteer_id" if table in ("certificates", "volunteer_assignments") else "member_id"
+        await connection.execute(f"delete from {table} where {column} in ({members})", like)
+    await connection.execute(f"delete from volunteer_profiles where member_id in ({members})", like)
     # Emails queued by the tests' changes, and the history rows the tests' deliveries wrote (the seed's have no kind).
     await connection.execute("delete from jobs where type = 'send_email'")
     await connection.execute("delete from notification_logs where kind is not null")
@@ -237,8 +242,23 @@ async def purge_test_data(connection) -> None:
     await connection.execute(f"delete from comparisons where site_id in ({sites})", like)
     await connection.execute(f"delete from satellite_observations where site_id in ({sites})", like)
     await connection.execute(f"delete from satellite_scenes where site_id in ({sites})", like)
+    await connection.execute(
+        "delete from doc_entities"
+    )  # the lakes and authorities the tests' documents were tagged with
     await connection.execute(f"delete from sites where id in ({sites})", like)
     await connection.execute(f"delete from media where uploaded_by in ({members}) or path like 'test/%'", like)
     await connection.execute(f"delete from user_inbox_state where member_id in ({members})", like)
     await connection.execute(f"delete from account_events where member_id in ({members})", like)
+    # Documents the tests added (their passages go with them), the jobs that read them, and the assistant chats.
+    await connection.execute(f"delete from documents where added_by in ({members})", like)
+    await connection.execute("delete from jobs where type in ('ingest_document', 'extract_graph')")
+    conversations = f"select id from assistant_conversations where member_id in ({members})"
+    await connection.execute(f"delete from assistant_messages where conversation_id in ({conversations})", like)
+    await connection.execute(f"delete from assistant_conversations where member_id in ({members})", like)
+    # The /docs page's sections, team and settings: the API commits them, so put the page back as a first run finds it.
+    await connection.execute("delete from docs_sections")
+    await connection.execute("delete from docs_team")
+    await connection.execute(
+        "update docs_settings set enabled = true, visible_from = null, visible_until = null, updated_by = null"
+    )
     await connection.execute("delete from team_members where email like $1", like)

@@ -43,8 +43,8 @@ Core ideas:
 - **Every decision becomes accountable work.** Confirmed findings become field tasks with an assignee, priority, due date, estimated cost and activity history.
 - **Costs stay linked.** Each expense is tied to a task and a site, and rolls up into site budgets and programme totals. Over-budget situations are flagged straight away.
 - **Integrations sit where the work happens.** Calendar events and email are actions inside tasks, meetings, budgets and reports. There is no separate integrations or settings page.
-- **Residents can report what they see, without an account.** Anyone can send a photo report for a real Dhaka water body and follow every report's status under Explore. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
-- **Real outlines on real imagery.** Five Dhaka water bodies are drawn from their OpenStreetMap shorelines on satellite imagery.
+- **Residents can report what they see, without an account.** Anyone can send a photo report for a real water body and follow every report's status under Explore. Name and contact are optional. Reports start as Pending and a manager verifies or rejects each one with a recorded reason. Only staff (managers and field coordinators) sign in.
+- **Real outlines on real imagery.** Water bodies are drawn from their OpenStreetMap shorelines on satellite imagery, and a manager can add any lake, pond or wetland in Bangladesh from the map.
 - **Measured change, not invented change.** Pick a water body and two dates. TerraLink finds real Sentinel-2 scenes, measures the water inside the outline on each date, and reports the difference with its uncertainty, or says plainly that the data does not support a measurement.
 - **Verified outcome.** A verified report becomes an assigned task with a deadline, costs that need approval, completion photos, and a manager's decision on whether the problem was resolved.
 - **AI-checked photo evidence.** Report photos are scanned for waste when they are added, and a vision model compares the problem photo with the after-photos before a manager closes a task (section 8).
@@ -92,7 +92,7 @@ The navigation is organised like an ERP, with each area of work in its own modul
 
 ### Navigation
 
-There is no dashboard and no sidebar. A top bar holds five tabs in the middle, in the order the work happens: **Reports**, **Sites**, **Tasks**, **Budget** and **Team**. The open tab has a pale rounded square behind it, and the tabs sit well apart. They carry no numbers. A role sees only its tabs: a coordinator sees **Tasks** and **Map**. Map shows where they are (a blue dot) and the lakes where they have open work, nearest first, each with its distance and **Directions**, which opens Google Maps with the route from their location. Nothing else is shown there: no status, reports or budgets. What is waiting comes from the **bell** beside the profile. Its red number counts what arrived since the list was last opened, and opening it clears the number. The list groups everything still waiting (for the manager: reports to review, work to approve, money requests, late tasks and lakes to decide; for a coordinator: tasks sent back, late or due today). New items have a dot, each group shows three with **View all**, and each item opens the report, task, lake or budget it is about. On tablets the tabs move to a second row under the logo. On phones they move to a bar along the bottom of the screen, each tab an icon with a short label, and the Ask AI button sits just above it.
+There is no dashboard and no sidebar. A top bar holds the tabs in the middle, in the order they are used: **Reports**, **Tasks**, **Budget**, **Sites** and **Team**, then **Atlas** (the water atlas), which every role has. The open tab has a pale rounded square behind it, and the tabs sit well apart. They carry no numbers. A role sees only its tabs: a coordinator sees **Tasks**, **Map** and **Atlas**, and the admin **Team** and **Atlas**. Map shows where they are (a blue dot) and the lakes where they have open work, nearest first, each with its distance and **Directions**, which opens Google Maps with the route from their location. Nothing else is shown there: no status, reports or budgets. What is waiting comes from the **bell** beside the profile. Its red number counts what arrived since the list was last opened, and opening it clears the number. The list groups everything still waiting (for the manager: reports to review, work to approve, money requests, late tasks and lakes to decide; for a coordinator: tasks sent back, late or due today). New items have a dot, each group shows three with **View all**, and each item opens the report, task, lake or budget it is about. On tablets the tabs move to a second row under the logo. On phones they move to a bar along the bottom of the screen, each tab an icon with a short label, and the Ask AI button sits just above it.
 
 The Reports tab handles a report without leaving the list. The list fills the page until a report is clicked; the report then opens beside the list on wide screens, or slides in from the right on smaller ones, and × or Esc closes it. It shows a large photo at the top (the report's own, or else a credited photo of the lake, labelled as not from the report), the details and, folded away, the review history. Below them, **View satellite comparison** opens the lake's full satellite comparison as a floating page over the list: the before and after images on the left; the dates, the result with **Save to site record**, and **Summary**, **Water area** and **Data quality** tabs on the right; and the site PDF. Closing it returns to the report. Under that button is the review: a note, then **Verify and assign task** (task, field coordinator, deadline and budget, all required) or **Reject** with a reason. A verified report can be given another task, and a rejected one can be reopened. The **Sites** tab is one list of the lakes: name, status, open reports, open tasks, budget used and next visit, with status filters, **Add site** and **Export CSV**. A row opens the lake's review and satellite comparison pages. On phones each row shows the numbers as one short line. `/map` is the coordinator's map; the manager's map is on the public side (`/explore`).
 
@@ -136,6 +136,18 @@ The Reports tab handles a report without leaving the list. The list fills the pa
 | **Reports** | Opens from the account menu (**Report & settings**) as a floating page over the current page. Generates a report for a chosen site and date range: key figures, water bodies, decisions, community reports, tasks, cost variance, limitations and sources. **Download PDF** saves it to the device. **Send** opens a list of people (team members plus any extra address); each person has their own Send button, and the email carries a subject, a summary table and the PDF as an attachment. A report briefing can also be scheduled. |
 | **TerraLink Copilot** | Free-text questions in English, Bangla or Banglish, answered from the current workspace state within the role's access, with source chips that show which records were used (section 10). When information is not available it says so instead of guessing. |
 
+### Volunteers
+
+People who want to work for the lakes sign up at `/volunteer/signup` (and come back through **Volunteer login**), fill a form (where they live, which lakes they are available or interested to work at, earlier volunteering), and send it to the admin. The form must be complete before the request can be sent, and the admin reads it as it was when sent. The admin approves or rejects with a note; the **project manager** can then assign an approved volunteer, but only to a lake that volunteer marked. After the work the manager confirms whether the volunteer contributed, and each contribution earns a certificate (plus one at 5, 10 and 25) that the admin issues and anyone can check at `/verify/<code>`. Details, endpoints and limits: [server/docs/VOLUNTEERS.md](server/docs/VOLUNTEERS.md).
+
+### Water atlas
+
+Open to everyone, without an account: from the landing page, the public tabs, or the **Atlas** tab of any role (`/atlas`). **Bangladesh** colours the 64 districts by water share, permanent water, change, or water lost since 1984, with a timeline of years or months that plays like a film; picking a district shows its history. Landsat (1985–2021) and Sentinel-2 (2016–2025) are kept apart, and a district too clouded to see is greyed out rather than guessed. **Dhaka** lays the city's water for each year over satellite imagery, with the 1984–2021 change and residents' reports, and follows each pilot lake month by month: open water with its uncertainty, floating plants and debris from the satellite waste model, and the patches found. The data and how to refresh it: [server/docs/ATLAS.md](server/docs/ATLAS.md).
+
+### Pitch and documentation page (`/docs`)
+
+Open to everyone while the admin has it switched on. One page holds the pitch deck (problem, solution, why now, demo, market, business model, traction, competition, unique advantage, go-to-market, team, vision) and the technical documentation (architecture and data-flow diagrams, tech stack, API, data layer, AI layer, security and more). The counts, the feature list ("4 of 9 running"), the installed models and the endpoint list are read from the running server each time the page opens, so they follow the app. It has search, a link for every section, a Markdown download and a print-to-PDF layout, and it works on a phone. The admin opens **Docs page** (`/docs/edit`) to switch it on or off, set a visible-from and visible-until time, edit and reorder sections (drafts stay private until published), and add team members with photos that are cropped to the same size. Without the server (the Vercel demo) the page shows the copy that ships with the app. Details, endpoints and limits: [server/docs/DOCS_MODULE.md](server/docs/DOCS_MODULE.md).
+
 ### Community pages (open to everyone, no account needed)
 
 Residents do two things: report a problem and explore every report. The public header has two square tabs, **Report a problem** and **Explore**, and **Staff log in**; on phones the two tabs move to a bar along the bottom, as on the staff side. There is no public map page any more: `/explore/:id` opens the report form with that lake already chosen, and the report form keeps its own location map. Old `/my-reports` links open Explore on the reports sent from this device.
@@ -152,7 +164,7 @@ Residents do two things: report a problem and explore every report. The public h
 
 ## 6. Roles and Permissions
 
-The prototype has two roles, both staff: **Project Manager** and **Field Coordinator**. Residents do not need an account; reporting and following reports are open to everyone. There is no role switcher: to use a different role, sign out and sign in again. The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
+The prototype has two staff roles, **Project Manager** and **Field Coordinator**, and with the server an **Admin** and **Volunteers** (volunteers sign up themselves and the admin adds them; see the Volunteers module). Residents do not need an account; reporting and following reports are open to everyone. There is no role switcher: to use a different role, sign out and sign in again. The sign-in and register screens offer only the two staff roles, fill in demo details for the chosen one, validate the fields, and keep a `next` link so a visitor returns to the page they came from.
 
 Each role sees only what it needs, and can do only what it is responsible for. The rules live in one table (`app/src/domain/access.js`). The sidebar, the route guard, the data each page receives, every button, and the state functions all read from it, so the app does not merely hide a button: the action is refused too. A page outside your role shows a "not part of your role" notice and a link to what you can open, and the **Settings** tab of Report & settings (account menu) lists what you can and cannot do.
 
@@ -237,7 +249,7 @@ When a resident adds a photo to a report, the **AI waste detection** window scan
 
 The result is saved on the report (`aiAnalysis`). Reviewers see the AI-marked photos with the report's photos, and the same data drives the waste hotspots on the satellite page (section 9).
 
-**What it is.** This is a **prototype detector**, not a trained neural network: `app/src/features/community/services/wasteDetection.js` is named *TerraLink WasteNet v0 (prototype)*. It reads the photo's colour and texture on a coarse grid, ignores areas that look like water, vegetation or open sky, and boxes the busiest, least natural-looking regions. For predictable demos, a file name that contains *waste, dump, garbage, trash, plastic, litter* or *debris* is treated as a positive and one that contains *clean* as a negative. The function keeps a fixed result shape so it can be replaced by a trained model (for example an object detector behind an API) without changing the rest of the app.
+**What it is.** With the FastAPI backend, the trained detector (RF-DETR Nano) checks the photo on the server. In the browser-only demo two parts share the work: **CLIP ViT-B/32**, the same model as the cleanup check in 8.2 and with the same 30% cut-off, says whether the photo shows waste, and `app/src/features/community/services/wasteDetection.js` marks the busiest, least natural-looking regions with boxes. So in the demo the boxes, coverage and severity are estimates from colour and texture. The model is about 89 MB and is downloaded once, on the first photo check. If it cannot be loaded (no connection, data saver on, or more than 90 seconds), colour and texture alone decide, and the result says so. The file name never affects the result.
 
 ### 8.2 Before-and-after cleanup check on task photos
 
@@ -349,8 +361,8 @@ TerraLink is open about what is real and what is illustrative.
 | Site classifications (for example "No change") | Sample data (until comparisons or manager decisions are recorded) |
 | Three seeded community reports | Sample data, without photos |
 | Team members, tasks, budgets and expenses | Sample data (seeded for local demos; real Postgres persistence when running the FastAPI backend) |
-| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set; rule-based browser engine as offline fallback |
-| Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; heuristic fallback in browser-only demo mode |
+| TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set. Extra keys in `GEMINI_FALLBACK_API_KEYS` take over when one runs out; then Qwen2.5-Coder 3B on local Ollama ([`ml/raw_model`](ml/raw_model/README.md)); rule-based browser engine as the last fallback |
+| Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; CLIP in the browser in demo mode, with boxes placed by a colour and texture heuristic |
 | Before and after cleanup check (section 8.2) | Real pre-trained model (CLIP ViT-B/32) run in the browser, used zero-shot and not trained on TerraLink data |
 | Sharpened satellite images (section 9.2) | Real image processing for display only; adds no detail |
 | Aerial photos (Esri World Imagery) | Real imagery; the mosaic date can be older than the Sentinel-2 scene |
@@ -465,6 +477,7 @@ Terralink/
 │           ├── hooks/          useNotice, useClickOutside, useLocalStorage, usePhoto
 │           ├── services/       Email, calendar, aerial imagery, photo storage, local server client, CSV and downloads
 │           └── utils/          Dates, currency, maps and directions, links
+├── n8n/                        n8n workflows: the timed jobs and the WhatsApp update (n8n/README.md)
 └── server/                     Backend
     ├── node/                   Runs today with `npm run dev`: workspace and photo API, SMTP email, Discord bot
     │   ├── index.js            Entry point used by app/vite.config.js
@@ -536,7 +549,7 @@ python3 ../ml/fetch_models.py --from-hf <owner>/terralink-models --env-file .env
 
 Without the model files everything else still works, but photos cannot be checked, so residents cannot send a report.
 
-**2. Start the database and sign-in** (Supabase, run through `npx`, so there is nothing to install). Stay in `server`. The first start downloads several Docker images, applies the database migrations and loads the five lakes and the first admin account:
+**2. Start the database and sign-in** (Supabase, run through `npx`, so there is nothing to install). Stay in `server`. The first start downloads several Docker images, applies the database migrations and loads the sample lakes and the first admin account:
 
 ```bash
 npx supabase@3.6.0 start
@@ -666,6 +679,7 @@ Settings live in two files, both ignored by git and never uploaded to Vercel. Co
 | `SMTP_PORT` | Optional | Default `465` (TLS) |
 | `SMTP_FROM_NAME` | Optional | Sender name. Default `TerraLink` |
 | `SMTP_REPLY_TO` | Optional | Reply-to address |
+| `ALLOW_PUBLIC_DEMO_EMAIL`, `DEMO_EMAIL_RECIPIENTS` | Email from the public demo (Vercel) | Off unless both are set. The demo has no login, so it only writes to the listed addresses, or to whole domains written as `@example.org`, separated by commas |
 | `VITE_GOOGLE_CLIENT_ID` | Calendar and Google Meet | Google Cloud OAuth Web client ID |
 | `DISCORD_TOKEN`, `DISCORD_APP_ID`, `DISCORD_GUILD_ID`, `DISCORD_FORUM_CHANNEL_ID` | Discord bot | All four are needed; without them the bot is skipped |
 | `VITE_APP_URL` | Optional | The address that links in emails and calendar events open. Default `https://terralink-probah.vercel.app`, so a message sent from a local machine never links to `localhost` |
@@ -737,7 +751,7 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 - A water body under about one hectare is only a few 10 m satellite pixels wide. TerraLink marks such sites (Gol Talab) as Insufficient data and points to field evidence instead.
 - A verified community report means its evidence was reviewed. It does not by itself establish the condition of the whole water body.
 - TerraLink Copilot is rule-based and answers only from workspace records. It is not a language model and cannot answer general questions.
-- The AI waste check on report photos is a prototype heuristic, not a validated detector. It can miss waste and can mark clutter that is not waste, so a reviewer must look at the photo, and demo file names can change its verdict.
+- In the browser-only demo the AI waste check is a general vision model, not one trained on waste. In our benchmark it found 97% of waste photos but also flagged 44% of clean scenes, so a reviewer must look at the photo. The server's trained detector flagged 1.5%.
 - The cleanup check uses a general-purpose vision model that was not trained on Bangladeshi water bodies. It gives a probability, not proof; it suggests and the manager decides. Its location check relies on the position the device reports.
 - Sharpening makes satellite images easier to read but adds no information, and it is never used for the water-area measurement.
 
@@ -768,6 +782,8 @@ Institution: Islamic University of Technology (IUT), Bangladesh.
 - **Sentinel-2 L2A** scenes: contains modified Copernicus Sentinel data, served by the [Earth Search](https://element84.com/earth-search/) catalogue and AWS Open Data.
 - **Basemap** data and **water-body outlines** from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the ODbL.
 - **World Imagery** (basemap and aerial photos) by Esri and its data providers.
+- **JRC Global Surface Water** v1.4 (EC JRC / Google; Pekel et al., 2016, *Nature* 540) and **Dynamic World** V1 (Google and World Resources Institute; Brown et al., 2022, *Scientific Data* 9, CC BY 4.0), through Google Earth Engine, in the water atlas.
+- **District boundaries** from [geoBoundaries](https://www.geoboundaries.org/) (Bangladesh Bureau of Statistics and OCHA ROAP), CC BY 3.0 IGO.
 - **CLIP ViT-B/32** by OpenAI, ONNX conversion by [Xenova](https://huggingface.co/Xenova/clip-vit-base-patch32), run in the browser with [Transformers.js](https://huggingface.co/docs/transformers.js).
 - **Icons** by [Lucide](https://lucide.dev/).
 - **Fonts** IBM Plex Sans and Hind Siliguri via Google Fonts.

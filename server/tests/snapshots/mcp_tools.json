@@ -1,0 +1,954 @@
+{
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "get_lake_info",
+      "title": "Lake information",
+      "description": "List the lakes, ponds, canals and wetlands TerraLink watches in Bangladesh, or give the details of one. Each has its status, area in hectares, open residents' reports, planned budget and the manager's latest decision. Ask for one lake by id or name to also get its outline as GeoJSON.",
+      "annotations": {
+        "title": "Lake information",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "properties": {
+          "lake": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A lake's id or name, e.g. 'Gulshan Lake'. Leave out to list them all.",
+            "title": "Lake"
+          }
+        },
+        "type": "object",
+        "title": "get_lake_infoArguments"
+      },
+      "outputSchema": {
+        "properties": {
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "lakes": {
+            "items": {
+              "$ref": "#/$defs/Lake"
+            },
+            "title": "Lakes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "count",
+          "lakes"
+        ],
+        "type": "object",
+        "$defs": {
+          "Decision": {
+            "properties": {
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "note": {
+                "title": "Note",
+                "type": "string"
+              },
+              "decided_at": {
+                "format": "date-time",
+                "title": "Decided At",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "note",
+              "decided_at"
+            ],
+            "title": "Decision",
+            "type": "object"
+          },
+          "Lake": {
+            "properties": {
+              "id": {
+                "description": "Use this id, or the lake's name, when asking about one lake.",
+                "title": "Id",
+                "type": "string"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "name_bn": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Name in Bangla.",
+                "title": "Name Bn"
+              },
+              "location": {
+                "title": "Location",
+                "type": "string"
+              },
+              "type": {
+                "description": "lake, pond, canal, river or wetland",
+                "title": "Type",
+                "type": "string"
+              },
+              "area_ha": {
+                "title": "Area Ha",
+                "type": "number"
+              },
+              "status": {
+                "description": "Current status, e.g. needs_review, reported_issue, no_change.",
+                "title": "Status",
+                "type": "string"
+              },
+              "open_reports": {
+                "description": "Residents' reports that are not closed yet.",
+                "title": "Open Reports",
+                "type": "integer"
+              },
+              "planned_budget_bdt": {
+                "title": "Planned Budget Bdt",
+                "type": "number"
+              },
+              "review_note": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Review Note"
+              },
+              "latest_decision": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Decision"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "center_lat_lon": {
+                "description": "[latitude, longitude]",
+                "items": {
+                  "type": "number"
+                },
+                "title": "Center Lat Lon",
+                "type": "array"
+              },
+              "outline_geojson": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The lake's outline as a GeoJSON Polygon ([longitude, latitude] pairs). Only when one lake is asked for.",
+                "title": "Outline Geojson"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "name_bn",
+              "location",
+              "type",
+              "area_ha",
+              "status",
+              "open_reports",
+              "planned_budget_bdt",
+              "review_note",
+              "latest_decision",
+              "center_lat_lon"
+            ],
+            "title": "Lake",
+            "type": "object"
+          }
+        },
+        "title": "LakeInfo"
+      }
+    },
+    {
+      "name": "get_satellite_analysis",
+      "title": "Satellite water analysis",
+      "description": "Satellite (Sentinel-2) measurements of open water at one lake: each saved comparison of two dates, with the water area at each, the change in hectares and percent, the measurement's uncertainty, a verdict, and warnings such as cloud or a big gap between seasons. Newest first. A change smaller than its uncertainty is not a real change.",
+      "annotations": {
+        "title": "Satellite water analysis",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "properties": {
+          "lake": {
+            "description": "The lake's id or name.",
+            "title": "Lake",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "description": "How many comparisons, newest first.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lake"
+        ],
+        "type": "object",
+        "title": "get_satellite_analysisArguments"
+      },
+      "outputSchema": {
+        "properties": {
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "lake_id": {
+            "title": "Lake Id",
+            "type": "string"
+          },
+          "lake_name": {
+            "title": "Lake Name",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/$defs/Comparison"
+            },
+            "title": "Comparisons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "lake_id",
+          "lake_name",
+          "count",
+          "comparisons"
+        ],
+        "type": "object",
+        "$defs": {
+          "Comparison": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "earlier_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Earlier Date"
+              },
+              "later_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Later Date"
+              },
+              "earlier_water_ha": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Earlier Water Ha"
+              },
+              "later_water_ha": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Later Water Ha"
+              },
+              "change_ha": {
+                "description": "Later minus earlier open water. Negative means water was lost.",
+                "title": "Change Ha",
+                "type": "number"
+              },
+              "change_percent": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Change Percent"
+              },
+              "uncertainty_ha": {
+                "description": "A change smaller than this cannot be told from noise.",
+                "title": "Uncertainty Ha",
+                "type": "number"
+              },
+              "verdict": {
+                "title": "Verdict",
+                "type": "string"
+              },
+              "reliable": {
+                "title": "Reliable",
+                "type": "boolean"
+              },
+              "season_gap_days": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Days between the two seasons; big gaps mix wet and dry months.",
+                "title": "Season Gap Days"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Warnings",
+                "type": "array"
+              },
+              "saved_at": {
+                "format": "date-time",
+                "title": "Saved At",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "earlier_date",
+              "later_date",
+              "earlier_water_ha",
+              "later_water_ha",
+              "change_ha",
+              "change_percent",
+              "uncertainty_ha",
+              "verdict",
+              "reliable",
+              "season_gap_days",
+              "warnings",
+              "saved_at"
+            ],
+            "title": "Comparison",
+            "type": "object"
+          }
+        },
+        "title": "SatelliteAnalysis"
+      }
+    },
+    {
+      "name": "get_waste_detection",
+      "title": "Waste detection",
+      "description": "Waste found at one lake. Satellite findings: patches of floating debris or vegetation seen from Sentinel-2, with their area and whether the manager confirmed or dismissed them. Photo checks: what the AI found in photos residents sent with their reports (waste or not, how bad, what kind). Newest first. No reporter details are included.",
+      "annotations": {
+        "title": "Waste detection",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "properties": {
+          "lake": {
+            "description": "The lake's id or name.",
+            "title": "Lake",
+            "type": "string"
+          },
+          "include_oil": {
+            "default": false,
+            "description": "Also show possible oil slicks. Off by default, as on the lake's page.",
+            "title": "Include Oil",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lake"
+        ],
+        "type": "object",
+        "title": "get_waste_detectionArguments"
+      },
+      "outputSchema": {
+        "properties": {
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "lake_id": {
+            "title": "Lake Id",
+            "type": "string"
+          },
+          "lake_name": {
+            "title": "Lake Name",
+            "type": "string"
+          },
+          "satellite_findings": {
+            "items": {
+              "$ref": "#/$defs/SatelliteFinding"
+            },
+            "title": "Satellite Findings",
+            "type": "array"
+          },
+          "photo_checks": {
+            "items": {
+              "$ref": "#/$defs/PhotoCheck"
+            },
+            "title": "Photo Checks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "lake_id",
+          "lake_name",
+          "satellite_findings",
+          "photo_checks"
+        ],
+        "type": "object",
+        "$defs": {
+          "PhotoCheck": {
+            "properties": {
+              "report_id": {
+                "title": "Report Id",
+                "type": "string"
+              },
+              "category": {
+                "title": "Category",
+                "type": "string"
+              },
+              "observed_on": {
+                "format": "date",
+                "title": "Observed On",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "has_waste": {
+                "title": "Has Waste",
+                "type": "boolean"
+              },
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Severity"
+              },
+              "confidence": {
+                "title": "Confidence",
+                "type": "number"
+              },
+              "waste_types": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Waste Types",
+                "type": "array"
+              },
+              "ai_summary": {
+                "title": "Ai Summary",
+                "type": "string"
+              },
+              "recommendation": {
+                "title": "Recommendation",
+                "type": "string"
+              }
+            },
+            "required": [
+              "report_id",
+              "category",
+              "observed_on",
+              "stage",
+              "has_waste",
+              "severity",
+              "confidence",
+              "waste_types",
+              "ai_summary",
+              "recommendation"
+            ],
+            "title": "PhotoCheck",
+            "type": "object"
+          },
+          "SatelliteFinding": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "waste_class": {
+                "description": "debris, floating_vegetation or oil",
+                "title": "Waste Class",
+                "type": "string"
+              },
+              "area_m2": {
+                "title": "Area M2",
+                "type": "number"
+              },
+              "mean_probability": {
+                "title": "Mean Probability",
+                "type": "number"
+              },
+              "status": {
+                "description": "new, confirmed or dismissed by the manager",
+                "title": "Status",
+                "type": "string"
+              },
+              "task_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Task Id"
+              },
+              "found_at": {
+                "format": "date-time",
+                "title": "Found At",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "waste_class",
+              "area_m2",
+              "mean_probability",
+              "status",
+              "task_id",
+              "found_at"
+            ],
+            "title": "SatelliteFinding",
+            "type": "object"
+          }
+        },
+        "title": "WasteDetection"
+      }
+    },
+    {
+      "name": "get_project_tasks",
+      "title": "Project tasks",
+      "description": "Clean-up and repair tasks at the lakes: title, lake, status, priority, due date, whether it is overdue, who it is assigned to, its budget and what it has cost so far. A manager sees every task; a coordinator only their own. Filter by lake, status, priority or overdue; finished tasks are left out unless asked for.",
+      "annotations": {
+        "title": "Project tasks",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "properties": {
+          "lake": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only tasks at this lake (id or name).",
+            "title": "Lake"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "blocked",
+                  "awaiting_verification",
+                  "completed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only tasks in this state.",
+            "title": "Status"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Low",
+                  "Medium",
+                  "High",
+                  "Urgent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only tasks of this priority.",
+            "title": "Priority"
+          },
+          "overdue_only": {
+            "default": false,
+            "description": "Only tasks past their due date.",
+            "title": "Overdue Only",
+            "type": "boolean"
+          },
+          "include_finished": {
+            "default": false,
+            "description": "Also list completed and cancelled tasks. Ignored when a status is given.",
+            "title": "Include Finished",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Most tasks to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "title": "get_project_tasksArguments"
+      },
+      "outputSchema": {
+        "properties": {
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "total": {
+            "description": "Tasks that match, before the limit.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/$defs/Task"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "total",
+          "shown",
+          "tasks"
+        ],
+        "type": "object",
+        "$defs": {
+          "Task": {
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "title": {
+                "title": "Title",
+                "type": "string"
+              },
+              "lake_id": {
+                "title": "Lake Id",
+                "type": "string"
+              },
+              "lake_name": {
+                "title": "Lake Name",
+                "type": "string"
+              },
+              "status": {
+                "title": "Status",
+                "type": "string"
+              },
+              "priority": {
+                "title": "Priority",
+                "type": "string"
+              },
+              "due_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Due Date"
+              },
+              "overdue": {
+                "title": "Overdue",
+                "type": "boolean"
+              },
+              "assignee": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The team member the task is assigned to.",
+                "title": "Assignee"
+              },
+              "budget_bdt": {
+                "title": "Budget Bdt",
+                "type": "number"
+              },
+              "actual_cost_bdt": {
+                "title": "Actual Cost Bdt",
+                "type": "number"
+              },
+              "remaining_budget_bdt": {
+                "title": "Remaining Budget Bdt",
+                "type": "number"
+              },
+              "blocked_reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Blocked Reason"
+              },
+              "completed_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Completed At"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "lake_id",
+              "lake_name",
+              "status",
+              "priority",
+              "due_date",
+              "overdue",
+              "assignee",
+              "budget_bdt",
+              "actual_cost_bdt",
+              "remaining_budget_bdt",
+              "blocked_reason",
+              "completed_at"
+            ],
+            "title": "Task",
+            "type": "object"
+          }
+        },
+        "title": "ProjectTasks"
+      }
+    },
+    {
+      "name": "get_project_costs",
+      "title": "Project costs",
+      "description": "TerraLink's budget in Bangladeshi taka (BDT): the planned total, what has been spent (approved expenses), what is still set aside for unfinished tasks and what is left, overall and for each lake, and which lakes are over budget. Give a lake to see only that one.",
+      "annotations": {
+        "title": "Project costs",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "properties": {
+          "lake": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only this lake (id or name). Leave out for the whole project.",
+            "title": "Lake"
+          }
+        },
+        "type": "object",
+        "title": "get_project_costsArguments"
+      },
+      "outputSchema": {
+        "properties": {
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "currency": {
+            "default": "BDT",
+            "title": "Currency",
+            "type": "string"
+          },
+          "planned_total_bdt": {
+            "title": "Planned Total Bdt",
+            "type": "number"
+          },
+          "spent_bdt": {
+            "description": "Approved expenses.",
+            "title": "Spent Bdt",
+            "type": "number"
+          },
+          "committed_to_open_tasks_bdt": {
+            "description": "Money still set aside for unfinished tasks: each one's budget less what it has used so far.",
+            "title": "Committed To Open Tasks Bdt",
+            "type": "number"
+          },
+          "remaining_bdt": {
+            "description": "Planned less spent. Negative means over budget.",
+            "title": "Remaining Bdt",
+            "type": "number"
+          },
+          "over_budget_count": {
+            "title": "Over Budget Count",
+            "type": "integer"
+          },
+          "lakes": {
+            "items": {
+              "$ref": "#/$defs/LakeCosts"
+            },
+            "title": "Lakes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "planned_total_bdt",
+          "spent_bdt",
+          "committed_to_open_tasks_bdt",
+          "remaining_bdt",
+          "over_budget_count",
+          "lakes"
+        ],
+        "type": "object",
+        "$defs": {
+          "LakeCosts": {
+            "properties": {
+              "lake_id": {
+                "title": "Lake Id",
+                "type": "string"
+              },
+              "lake_name": {
+                "title": "Lake Name",
+                "type": "string"
+              },
+              "planned_bdt": {
+                "title": "Planned Bdt",
+                "type": "number"
+              },
+              "spent_bdt": {
+                "title": "Spent Bdt",
+                "type": "number"
+              },
+              "remaining_bdt": {
+                "title": "Remaining Bdt",
+                "type": "number"
+              },
+              "over_budget": {
+                "title": "Over Budget",
+                "type": "boolean"
+              },
+              "task_count": {
+                "title": "Task Count",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "lake_id",
+              "lake_name",
+              "planned_bdt",
+              "spent_bdt",
+              "remaining_bdt",
+              "over_budget",
+              "task_count"
+            ],
+            "title": "LakeCosts",
+            "type": "object"
+          }
+        },
+        "title": "ProjectCosts"
+      }
+    }
+  ]
+}

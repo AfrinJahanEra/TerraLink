@@ -16,8 +16,13 @@ from app.core.hardening import IpRateLimiter, client_ip
 from app.core.logging import configure_logging
 from app.core.security import TokenVerifier
 from app.db.pool import create_pool
+from app.integrations.embeddings import GeminiEmbedder
+from app.integrations.gemini_docs import GeminiDocumentAnswerer
+from app.integrations.gemini_graph import GeminiGraphExtractor
+from app.integrations.openrouter_vision import OpenRouterWasteVerifier
 from app.integrations.storage import DiskStorage
 from app.integrations.supabase_auth import SupabaseAuthAdmin
+from app.mcp.server import build_mcp
 from app.ml.waste_detector import DetectorUnavailable, WasteDetector
 
 API_VERSION = "0.1.0"
@@ -40,7 +45,12 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
             except DetectorUnavailable as error:
                 # The rest of the API works; residents are told the photo check is not set up (run `make models`).
                 log.warning("%s", error.message)
-        yield
+        if app.state.vision_verifier is not None:
+            log.info("OpenRouter vision fallback enabled (%s)", ", ".join(app.state.vision_verifier.models))
+        async with app.state.mcp.session_manager.run():  # the MCP server at /mcp (docs/MCP.md)
+            yield
+        if app.state.vision_verifier is not None:
+            await app.state.vision_verifier.close()
         await app.state.verifier.close()
         await app.state.auth_admin.close()
         if opened:
@@ -52,6 +62,10 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
     app.state.pool = pool
     app.state.storage = DiskStorage(settings.storage_dir)
     app.state.detector = None  # loaded when the server starts; tests put their own here
+    app.state.vision_verifier = OpenRouterWasteVerifier.from_settings(settings)
+    app.state.embedder = GeminiEmbedder.from_settings(settings)  # None without GEMINI_API_KEY
+    app.state.doc_answerer = GeminiDocumentAnswerer.from_settings(settings)
+    app.state.doc_graph = GeminiGraphExtractor.from_settings(settings)
     app.state.verifier = TokenVerifier(settings)
     app.state.auth_admin = SupabaseAuthAdmin(settings)
     app.state.public_limiter = IpRateLimiter()
@@ -93,6 +107,7 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
         allow_credentials=False,  # the browser sends a bearer token, never cookies
     )
     app.include_router(api_router, prefix="/api/v1")
+    app.state.mcp = build_mcp(app)
 
     @app.get("/health", tags=["health"])
     async def health() -> dict:

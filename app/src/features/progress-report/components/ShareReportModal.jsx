@@ -34,7 +34,7 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
     ...extras,
   ]
   const ready = Boolean(attachment) && emailSetup.configured
-  const pending = people.filter((person) => results[person.id]?.state !== 'sent' && results[person.id]?.state !== 'sending')
+  const pending = people.filter((person) => !['sent', 'simulated', 'sending'].includes(results[person.id]?.state))
 
   function addAddress(event) {
     event.preventDefault()
@@ -50,7 +50,12 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
     setResults((current) => ({ ...current, [person.id]: { state: 'sending' } }))
     try {
       const log = await onSend({ id: person.id, name: person.name, email: person.email, role: person.detail }, note.trim())
-      setResults((current) => ({ ...current, [person.id]: log.status === 'Failed' ? { state: 'failed', detail: log.detail } : { state: 'sent' } }))
+      setResults((current) => ({
+        ...current,
+        [person.id]: log.status === 'Failed'
+          ? { state: 'failed', detail: log.detail }
+          : { state: log.status === 'Simulated' ? 'simulated' : 'sent' },
+      }))
     } catch (error) {
       setResults((current) => ({ ...current, [person.id]: { state: 'failed', detail: error instanceof Error ? error.message : 'The email could not be sent.' } }))
     }
@@ -71,6 +76,9 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
         </div>
 
         <div className="space-y-4 overflow-y-auto p-5">
+          {emailSetup.mode === 'demo' && (
+            <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><AlertTriangle size={15} className="mt-0.5 shrink-0" /><span><strong className="font-semibold">Demo mode:</strong> emails are simulated locally and never sent to real inboxes.</span></p>
+          )}
           {!emailSetup.configured && !emailSetup.checking && (
             <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900"><AlertTriangle size={15} className="mt-0.5 shrink-0" /><span><strong className="font-semibold">Email is not set up.</strong> Add {emailSetup.missing.join(', ')} to app/.env and restart the app. Until then nothing can be sent.</span></p>
           )}
@@ -101,8 +109,8 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
                         <p className="truncate text-xs font-semibold text-slate-800">{person.extra ? person.email : person.name}{person.you && <span className="ml-1.5 font-normal text-slate-400">(you)</span>}</p>
                         <p className="truncate text-[11px] text-slate-500">{person.extra ? person.detail : `${person.detail} · ${person.email}`}</p>
                       </div>
-                      {result?.state === 'sent' ? (
-                        <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700"><Check size={14} className="text-brand-700" />Sent</span>
+                      {result?.state === 'sent' || result?.state === 'simulated' ? (
+                        <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700"><Check size={14} className="text-brand-700" />{result.state === 'simulated' ? 'Simulated' : 'Sent'}</span>
                       ) : (
                         <Button type="button" variant={result?.state === 'failed' ? 'secondary' : 'primary'} className="min-h-8 px-3 text-xs" disabled={!ready || result?.state === 'sending'} onClick={() => sendTo(person)}>
                           {result?.state === 'sending' ? <LoaderCircle size={13} className="animate-spin" /> : <Send size={13} />}

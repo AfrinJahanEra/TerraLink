@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { isTaskClosed } from '@/domain/status'
 import { can as roleCan } from '@/domain/access'
+import { sanitizeDemoMembers } from '@/domain/demoEmail'
 import { ROLES } from '@/domain/roles'
 import { initialCommunityReports } from '@/data/communityReports'
 import { dashboardSites, dashboardTasks } from '@/data/pilotSites'
@@ -21,8 +22,9 @@ import {
   emailReportToRecipients,
   emailTaskReminder as sendTaskReminderEmail,
 } from '@/store/automation/automations'
-import { buildSiteBudgetRows, calculateBudgetSummary } from '@/domain/budget'
+import { approvedTopUpAmount, availableTaskBudget, buildSiteBudgetRows, calculateBudgetSummary, withGrantedTopUps } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
+import { recheckComparison } from '@/domain/observations'
 import { deriveReports, deriveSites, deriveTasks } from '@/domain/siteState'
 import { beforeReportFor, createActivity, isAssignedTo, isFieldCoordinator } from '@/domain/tasks'
 import { AppContext } from './appContext'
@@ -66,13 +68,6 @@ function normalizeTask(task) {
   }
 }
 
-/** Contact details changed since a workspace was saved; applied on load so old copies pick them up. */
-const MEMBER_EMAIL_UPDATES = { 'member-rahim': { from: 'afrinera@iut-dhaka.edu', to: 'afrinjahanera04@gmail.com' } }
-
-function updateMemberEmails(members) {
-  return members.map((member) => (MEMBER_EMAIL_UPDATES[member.id]?.from === member.email ? { ...member, email: MEMBER_EMAIL_UPDATES[member.id].to } : member))
-}
-
 /** Fills a saved workspace (from this browser or the shared server copy) with defaults for anything missing. */
 function parseWorkspace(parsed) {
   const savedTasks = Array.isArray(parsed.tasks) ? parsed.tasks.map(normalizeTask) : dashboardTasks
@@ -81,12 +76,12 @@ function parseWorkspace(parsed) {
     siteUpdates: parsed.siteUpdates ?? {},
     decisions: parsed.decisions ?? {},
     tasks: [...savedTasks, ...missingDemoTasks],
-    teamMembers: Array.isArray(parsed.teamMembers) ? updateMemberEmails(parsed.teamMembers) : initialTeamMembers,
+    teamMembers: Array.isArray(parsed.teamMembers) ? sanitizeDemoMembers(parsed.teamMembers, initialTeamMembers) : initialTeamMembers,
     siteBudgets: { ...initialSiteBudgets, ...parsed.siteBudgets },
-    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : initialExpenses,
+    expenses: Array.isArray(parsed.expenses) ? withGrantedTopUps(parsed.expenses, savedTasks) : initialExpenses,
     meetings: Array.isArray(parsed.meetings) ? parsed.meetings : initialMeetings,
     communityReports: Array.isArray(parsed.communityReports) ? parsed.communityReports : initialCommunityReports,
-    comparisons: Array.isArray(parsed.comparisons) ? parsed.comparisons : [],
+    comparisons: Array.isArray(parsed.comparisons) ? parsed.comparisons.map(recheckComparison) : [],
     notificationLogs: Array.isArray(parsed.notificationLogs) ? parsed.notificationLogs : [],
     customSites: Array.isArray(parsed.customSites) ? parsed.customSites : [],
   }
@@ -205,6 +200,40 @@ function workspaceReducer(state, action) {
           history: [...report.history, action.payload.entry],
         } : report),
       }
+    case 'JOIN_REPORT': {
+      const { reportId, photos, aiAnalysis, follower, entry } = action.payload
+      return {
+        ...state,
+        communityReports: state.communityReports.map((report) => report.id === reportId ? {
+          ...report,
+          photos: [...(report.photos ?? []), ...photos],
+          followers: [...(report.followers ?? []), follower],
+          ...(aiAnalysis ? { aiAnalysis } : {}),
+          history: [...report.history, entry],
+        } : report),
+      }
+    }
+    case 'MERGE_REPORT': {
+      // As the server does it: the duplicate's photos and the people following it move over, and it is closed as merged.
+      const { reportId, into, aiAnalysis, childEntry, parentEntry } = action.payload
+      const child = state.communityReports.find((report) => report.id === reportId)
+      // Its reporter joins the report with what they wrote and when, as the server does.
+      const sender = { ...child.reporter, description: child.description ?? '', at: child.createdAt }
+      return {
+        ...state,
+        communityReports: state.communityReports.map((report) => {
+          if (report.id === reportId) return { ...report, status: 'rejected', mergedInto: into, photos: [], followers: [], history: [...report.history, childEntry] }
+          if (report.id !== into) return report
+          return {
+            ...report,
+            photos: [...(report.photos ?? []), ...(child.photos ?? [])],
+            followers: [...(report.followers ?? []), sender, ...(child.followers ?? [])],
+            ...(aiAnalysis ? { aiAnalysis } : {}),
+            history: [...report.history, parentEntry],
+          }
+        }),
+      }
+    }
     case 'ADD_NOTIFICATION_LOG':
       return { ...state, notificationLogs: [action.payload, ...state.notificationLogs].slice(0, 100) }
     case 'RESET_DEMO':
@@ -238,7 +267,8 @@ export function AppProvider({ children }) {
     // Signed in: the person's own view (the admin is given the team list, never the programme's records). Signed out: the public one.
     enabled: auth.status === 'ready' || auth.status === 'signedOut',
     admin: auth.me?.role === 'admin',
-    publicOwn: auth.status === 'signedOut' ? publicOwn : null,
+    // A volunteer is signed in but has no programme records (the server refuses /workspace), so they read the public lakes too.
+    publicOwn: auth.status === 'signedOut' || auth.me?.role === 'volunteer' ? publicOwn : null,
   })
   const role = useMemo(() => {
     const baseRole = roleId ? ROLES[roleId] : null
@@ -348,6 +378,48 @@ export function AppProvider({ children }) {
     return created
   }, [dispatch, setMyReportIds, workspace.communityReports])
 
+  /** A resident adds their photos to an open report of the same problem, and follows that report from this browser. */
+  const joinReport = useCallback((reportId, join) => {
+    const target = communityReports.find((report) => report.id === reportId)
+    if (!target || target.mergedInto || target.resolved || target.status === 'rejected') throw new Error('That report is already closed. Send yours as a new report.')
+    const follower = {
+      name: join.reporter?.name?.trim() ?? '', email: join.reporter?.email?.trim() ?? '', contact: join.reporter?.contact?.trim() ?? '',
+      description: join.description?.trim() ?? '', at: new Date().toISOString(),
+    }
+    // The history is public, so it says "a resident", never their name.
+    const entry = { id: `h-${reportId}-${Date.now()}`, status: target.status, by: 'Resident', at: new Date().toISOString(), note: 'Another resident added a photo' }
+    dispatch({ type: 'JOIN_REPORT', payload: { reportId, photos: join.photos ?? [], aiAnalysis: join.aiAnalysis, follower, entry } })
+    setMyReportIds((ids) => {
+      const list = Array.isArray(ids) ? ids : []
+      return list.includes(reportId) ? list : [...list, reportId]
+    })
+    return { ...target, joined: true }
+  }, [communityReports, dispatch, setMyReportIds])
+
+  /** Folds a duplicate into the report it repeats. `aiAnalysis` is the two reports' photo check together, made by the page. */
+  const mergeReport = useCallback((reportId, into, { aiAnalysis } = {}) => {
+    guard('community.review', 'Only the project manager can merge reports.')
+    const child = communityReports.find((report) => report.id === reportId)
+    const parent = communityReports.find((report) => report.id === into)
+    if (reportId === into) throw new Error('A report cannot be merged into itself.')
+    if (!child || !parent) throw new Error('No such report.')
+    if (child.mergedInto || child.status === 'rejected') throw new Error('This report is already closed.')
+    if (parent.mergedInto || parent.resolved || parent.status === 'rejected') throw new Error('Pick a report that is still open.')
+    if (child.tasks.some((task) => task.status !== 'cancelled')) throw new Error('This report already has a task. Finish or cancel the task, or keep both reports.')
+    const by = role?.user.name ?? 'Reviewer'
+    const at = new Date().toISOString()
+    const stamp = Date.now()
+    dispatch({
+      type: 'MERGE_REPORT',
+      payload: {
+        reportId, into, aiAnalysis,
+        childEntry: { id: `h-${reportId}-${stamp}`, status: 'rejected', by, at, note: `Merged into ${into}: the same problem` },
+        parentEntry: { id: `h-${into}-${stamp}`, status: parent.status, by, at, note: `${reportId} was merged into this report` },
+      },
+    })
+    return null
+  }, [communityReports, dispatch, guard, role])
+
   const saveComparison = useCallback((comparison) => {
     guard('measurement.save', 'Only the project manager can record a measurement.')
     const highest = workspace.comparisons.reduce((max, item) => Math.max(max, Number(item.id.replace('CMP-', '')) || 0), 0)
@@ -448,7 +520,7 @@ export function AppProvider({ children }) {
     // Within the money given for the task an expense is accepted at once. Above it, the field coordinator asks for
     // extra budget and the expense waits for the manager. The manager's own entries are always accepted.
     const amount = Number(expense.amount || 0)
-    const available = task ? task.budget - task.actualCost : Infinity
+    const available = task ? availableTaskBudget(task, workspace.expenses) : Infinity
     const withinBudget = amount <= available
     const { topUp, ...rest } = expense
     if (!isManager && !withinBudget) {
@@ -470,7 +542,7 @@ export function AppProvider({ children }) {
     dispatch({ type: 'ADD_EXPENSE', payload: { expense: entry, activity } })
     if (approved) warnIfOverBudget(entry.siteId, Number(entry.amount || 0))
     return entry
-  }, [dispatch, role, tasks, warnIfOverBudget])
+  }, [dispatch, role, tasks, warnIfOverBudget, workspace.expenses])
 
   /** The project manager gives a task more money directly; it needs no approval and no receipt. */
   const addTaskBudget = useCallback((taskId, amount, reason = '') => {
@@ -494,8 +566,10 @@ export function AppProvider({ children }) {
     if (!expense) return
     const approved = decision === 'approved'
     const at = new Date().toISOString()
-    // Approving an expense that came with an extra-budget request also raises the task's budget by that amount.
-    const topUp = approved && expense.topUp ? { amount: expense.topUp.amount, reason: expense.topUp.reason, expenseId, approvedBy: role.user.name, at } : null
+    const task = tasks.find((item) => item.id === expense.taskId)
+    // Approving an expense that came with an extra-budget request raises the task's budget by at least the shortfall.
+    const extraAmount = approved ? approvedTopUpAmount(task, expense) : 0
+    const topUp = approved && extraAmount > 0 ? { amount: extraAmount, reason: expense.topUp.reason, expenseId, approvedBy: role.user.name, at } : null
     // A request the lake's budget can no longer cover: approving it gives the lake the missing money.
     const lake = siteBudgetRows.find((item) => item.id === expense.siteId)
     const lakeBudgetAdded = approved && expense.approvalStatus !== 'approved' && lake ? Math.max(0, lake.actual + Number(expense.amount || 0) - lake.planned) : 0
@@ -506,13 +580,13 @@ export function AppProvider({ children }) {
         expenseId,
         taskId: expense.taskId,
         topUp,
-        changes: { approvalStatus: decision, reviewedBy: role.user.name, reviewedAt: at, reviewNote: note, ...(lakeBudgetAdded > 0 ? { lakeBudgetAdded } : {}) },
+        changes: { approvalStatus: decision, reviewedBy: role.user.name, reviewedAt: at, reviewNote: note, ...(topUp ? { topUp: { ...expense.topUp, granted: topUp.amount } } : {}), ...(lakeBudgetAdded > 0 ? { lakeBudgetAdded } : {}) },
         activity: createActivity(topUp
           ? `Extra budget of ${formatBdt(topUp.amount)} approved with expense ${expenseId}${note ? `: ${note}` : ''}`
           : `Expense ${expenseId} ${approved ? 'approved' : 'rejected'}${expense.topUp && !approved ? ` with its extra-budget request` : ''}${note ? `: ${note}` : ''}`, role.user.name),
       },
     })
-  }, [dispatch, role, siteBudgetRows, workspace.expenses])
+  }, [dispatch, role, siteBudgetRows, tasks, workspace.expenses])
 
   /** Moves a task between workflow stages. Reasons are required to block or cancel. */
   const setTaskStatus = useCallback((taskId, status, reason = '') => {
@@ -619,7 +693,11 @@ export function AppProvider({ children }) {
       refresh,
       teamMembers: workspace.teamMembers,
       rememberReport: (entry) => {
-        setMyReportIds((ids) => [...(Array.isArray(ids) ? ids : []), entry.id])
+        // Adding a photo to a report this browser already follows must not list it twice.
+        setMyReportIds((ids) => {
+          const list = Array.isArray(ids) ? ids : []
+          return list.includes(entry.id) ? list : [...list, entry.id]
+        })
         setReportTokens((tokens) => ({ ...tokens, [entry.id]: entry }))
       },
     })
@@ -667,6 +745,8 @@ export function AppProvider({ children }) {
       meetings: workspace.meetings,
       communityReports,
       submitReport,
+      joinReport,
+      mergeReport,
       reviewReport,
       comparisons: workspace.comparisons,
       saveComparison,
@@ -694,7 +774,7 @@ export function AppProvider({ children }) {
       ...live,
       reportTokens,
     }),
-    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

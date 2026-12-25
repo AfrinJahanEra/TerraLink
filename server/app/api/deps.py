@@ -24,7 +24,28 @@ def get_media(request: Request):
     from app.services.media import MediaService
 
     state = request.app.state
-    return MediaService(get_pool(request), state.storage, state.detector)
+    return MediaService(get_pool(request), state.storage, state.detector, getattr(state, "vision_verifier", None))
+
+
+def get_documents(request: Request):
+    """The document library and document answers (docs/DOCUMENT_SEARCH.md). Tests put their own fakes on app.state."""
+    from app.services.documents import DocumentsService
+
+    state = request.app.state
+    settings = state.settings
+    return DocumentsService(
+        get_pool(request), state.storage, state.embedder, state.doc_answerer,
+        min_similarity=settings.docs_min_similarity,
+        graph=getattr(state, "doc_graph", None), graph_enabled=settings.docs_graph_enabled,
+        graph_hops=settings.docs_graph_hops, graph_extra=settings.docs_graph_extra,
+    )  # fmt: skip
+
+
+def get_docs(request: Request):
+    """The live /docs page (docs/DOCS_MODULE.md): it reads the running app (models, endpoints) as well as the tables."""
+    from app.services.docs import DocsService
+
+    return DocsService(get_pool(request), request.app)
 
 
 def bearer_token(request: Request) -> str:

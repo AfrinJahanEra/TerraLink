@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-AppRole = Literal["admin", "manager", "coordinator"]
+AppRole = Literal["admin", "manager", "coordinator", "volunteer"]
 
 
 class Member(BaseModel):
