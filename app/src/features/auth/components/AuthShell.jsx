@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import wetlandImage from '@/assets/bangladesh-wetland-hero.png'
+import wetlandImage from '@/assets/bangladesh-wetland-hero.jpg'
 import { ROLES } from '@/domain/roles'
 import { cn } from '@/shared/utils/cn'
 import { Logo } from '@/shared/components/Logo'

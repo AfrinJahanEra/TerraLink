@@ -32,7 +32,7 @@ export function CommunityReportsPage() {
   const [statusFilter, setStatusFilter] = useState(() => (communityReports.some(FILTERS[0].match) ? 'review' : 'all'))
   const [comparingId, setComparingId] = useState(null)
   const [residentOpen, setResidentOpen] = useState(false)
-  const [notice, showNotice] = useNotice(4000)
+  const [notice, showNotice, noticeTone] = useNotice(4000)
   const siteFilter = searchParams.get('site') ?? 'all'
   const selectedId = searchParams.get('report')
   const canReview = can('community.review')
@@ -144,7 +144,7 @@ export function CommunityReportsPage() {
         setStatusFilter('review')
         showNotice(`${id} saved for the resident. It is waiting for review.`)
       }} />
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </div>
   )
 }

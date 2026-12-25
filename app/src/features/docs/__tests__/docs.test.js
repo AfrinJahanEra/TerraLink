@@ -31,6 +31,7 @@ test('inline marks become pieces and nothing is left as HTML', () => {
 test('only safe addresses become links', () => {
   for (const ok of ['https://a.org', 'http://a.org', 'mailto:me@a.org', '/report', '#problem']) assert.equal(safeHref(ok), ok)
   for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,hi', '//evil.example', 'vbscript:x', '']) assert.equal(safeHref(bad), null, bad)
+  assert.equal(safeHref(`/${String.fromCharCode(92)}evil.example`), null) // a browser reads a backslash as a slash: this is //evil.example
   const [piece] = parseInline('[click](javascript:alert(1))')
   assert.deepEqual(piece, { type: 'text', text: 'click' }) // the label stays, the dangerous address is dropped
 })
@@ -455,7 +456,8 @@ test('a check is up, slow from 1.5 s, down when it failed, and the header shows 
   assert.equal(checkState({ off: true }), 'off')
   const r = (name, state) => ({ name, state })
   assert.equal(statusSummary({ a: r('A', 'up'), b: r('B', 'checking') }).state, 'checking')
-  assert.deepEqual(statusSummary({ a: r('A', 'up'), b: r('API', 'off') }), { state: 'up', text: 'All services up' })
+  assert.deepEqual(statusSummary({ a: r('A', 'up'), b: r('API', 'off') }), { state: 'up', text: 'All connected services up' })
+  assert.deepEqual(statusSummary({ a: r('A', 'up'), b: r('B', 'up') }), { state: 'up', text: 'All services up' })
   assert.deepEqual(statusSummary({ a: r('Map imagery', 'slow'), b: r('B', 'up') }), { state: 'slow', text: 'Map imagery is slow' })
   assert.deepEqual(statusSummary({ a: r('A', 'down'), b: r('B', 'down'), c: r('C', 'slow') }), { state: 'down', text: '2 services down' })
 })

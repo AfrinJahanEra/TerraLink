@@ -216,7 +216,7 @@ export function SiteFormModal({ onClose, onCreated }) {
                   ['Satellite', geometry ? (small ? 'Too small' : 'Measurable') : '—'],
                 ].map(([label, value]) => (
                   <span key={label} className="rounded-lg bg-slate-950/75 px-2.5 py-1.5 text-white backdrop-blur-sm">
-                    <span className="block text-[8.5px] font-bold uppercase tracking-[0.12em] text-slate-300">{label}</span>
+                    <span className="block text-[8.5px] font-bold uppercase tracking-[0.12em] text-slate-500">{label}</span>
                     <span className={cn('block text-xs font-semibold', label === 'Satellite' && small ? 'text-amber-300' : label === 'Satellite' && geometry ? 'text-green-300' : '')}>{value}</span>
                   </span>
                 ))}

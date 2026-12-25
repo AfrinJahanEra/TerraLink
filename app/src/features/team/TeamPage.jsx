@@ -22,7 +22,7 @@ export function TeamPage() {
   const [editingMember, setEditingMember] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [modalVersion, setModalVersion] = useState(0)
-  const [notice, showNotice] = useNotice(2600)
+  const [notice, showNotice, noticeTone] = useNotice(2600)
   const canManage = can('team.manage')
   const canAdd = can('accounts.manage') // only the admin adds and invites people
   // Only the admin (and only with the server) can give someone a sign-in; the dialogs grow those controls for them.
@@ -54,7 +54,7 @@ export function TeamPage() {
       && (member.email.toLowerCase() === changes.email.toLowerCase() || member.name.toLowerCase() === changes.name.toLowerCase())
     ))
     if (duplicate) {
-      showNotice('A team member with this name or email already exists.')
+      showNotice('A team member with this name or email already exists.', 'error')
       return
     }
     try {
@@ -67,7 +67,7 @@ export function TeamPage() {
       }
       setModalOpen(false)
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The team record could not be saved.')
+      showNotice(error instanceof Error ? error.message : 'The team record could not be saved.', 'error')
     }
   }
 
@@ -107,7 +107,7 @@ export function TeamPage() {
       )}
 
       <MemberModal key={`${editingMember?.id ?? 'new'}-${modalVersion}`} open={modalOpen} member={editing} onClose={() => setModalOpen(false)} onSave={saveMember} accounts={accounts} onAccountDone={(message) => { showNotice(message); if (!editingMember) setModalOpen(false) }} />
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </div>
   )
 }

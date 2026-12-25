@@ -31,7 +31,7 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
   const [form, setForm] = useState(dates)
   const [formError, setFormError] = useState('')
   const [hotspotId, setHotspotId] = useState('')
-  const [notice, showNotice] = useNotice(3500)
+  const [notice, showNotice, noticeTone] = useNotice(3500)
   const hotspot = siteReport.wasteReports.find((report) => report.id === hotspotId) ?? null
   const loading = earlier.state === 'loading' || later.state === 'loading'
   const verdict = result ? VERDICT[result.verdict] : null
@@ -65,7 +65,7 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
       await saveComparison({ siteId: site.id, earlier: earlier.observation, later: later.observation, result })
       showNotice('Measurement saved to the site record.')
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The measurement could not be saved.')
+      showNotice(error instanceof Error ? error.message : 'The measurement could not be saved.', 'error')
     }
   }
 
@@ -138,7 +138,7 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
       {hotspot && later.observation && (
         <HotspotEvidenceCard site={site} report={hotspot} later={later.observation} pdf={siteReport.pdf} onDownloadPdf={siteReport.downloadPdf} onClose={() => setHotspotId('')} />
       )}
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </>
   )
 }

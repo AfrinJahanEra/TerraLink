@@ -250,7 +250,8 @@ export function statusSummary(results) {
   const slow = list.filter((r) => r.state === 'slow')
   if (down.length) return { state: 'down', text: down.length === 1 ? `${down[0].name} is down` : `${down.length} services down` }
   if (slow.length) return { state: 'slow', text: slow.length === 1 ? `${slow[0].name} is slow` : `${slow.length} services slow` }
-  return { state: 'up', text: 'All services up' }
+  // A service that is not connected (the demo runs without the API) is not a fault, but "all services up" would claim it is there.
+  return { state: 'up', text: list.some((r) => r.state === 'off') ? 'All connected services up' : 'All services up' }
 }
 
 const WORDS_PER_MINUTE = 200

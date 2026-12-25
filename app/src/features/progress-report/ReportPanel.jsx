@@ -29,7 +29,7 @@ export function ReportPanel() {
   const [attachment, setAttachment] = useState(null)
   const [attachmentError, setAttachmentError] = useState('')
   const [downloading, setDownloading] = useState(false)
-  const [notice, showNotice] = useNotice(3500)
+  const [notice, showNotice, noticeTone] = useNotice(3500)
   const [emailSetup, setEmailSetup] = useState({ configured: false, checking: true, missing: [] })
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function ReportPanel() {
     try {
       showNotice(`Saved ${await downloadReportPdf(report)}`)
     } catch (error) {
-      showNotice(error instanceof Error ? `The PDF could not be created: ${error.message}` : 'The PDF could not be created.')
+      showNotice(error instanceof Error ? `The PDF could not be created: ${error.message}` : 'The PDF could not be created.', 'error')
     } finally {
       setDownloading(false)
     }
@@ -115,7 +115,7 @@ export function ReportPanel() {
         onClose={() => setSendOpen(false)}
         onSend={send}
       />
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </>
   )
 }

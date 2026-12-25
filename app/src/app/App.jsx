@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
+import { NotFoundPage } from '@/shared/components/NotFoundPage'
 import { PageSkeleton } from '@/shared/components/PageSkeleton'
 import { homePathFor } from '@/domain/roles'
 import { AppProvider } from '@/store/AppProvider'
@@ -72,10 +73,12 @@ function Unreachable({ message, onRetry }) {
 
 function ProtectedLayout() {
   const { role, auth, workspaceLoaded, workspaceError, refresh } = useApp()
+  const location = useLocation()
   // After a reload the session is still being checked with the server; do not bounce to the sign-in page meanwhile.
   if (auth.status === 'loading') return <PageSkeleton />
   if (auth.status === 'offline') return <Unreachable message={auth.notice} onRetry={auth.retry} />
-  if (!role) return <Navigate to="/login" replace />
+  // Keep the page they were going to (a link in an email, say), so signing in lands them there and not on the home page.
+  if (!role) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   // A volunteer has their own pages; the staff workspace is not theirs.
   if (role.volunteer) return <Navigate to="/volunteer" replace />
   if (!workspaceLoaded) return workspaceError ? <Unreachable message={workspaceError.message} onRetry={refresh} /> : <PageSkeleton />
@@ -97,8 +100,6 @@ function AtlasLayout() {
 }
 
 function AppRoutes() {
-  const { role } = useApp()
-
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
@@ -148,7 +149,7 @@ function AppRoutes() {
           {/* The progress report is a floating page now; old links open it over the Reports tab. */}
           <Route path="/reports" element={<Navigate to="/community?sheet=report" replace />} />
         </Route>
-        <Route path="*" element={<Navigate to={role ? homePathFor(role.id) : '/login'} replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   )

@@ -4,6 +4,10 @@
   --font-sans: "IBM Plex Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
   --font-bangla: "Hind Siliguri", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
 
+  /* The default slate-400 is 2.6:1 on white, too faint for the small secondary text it is used for (174 places). This is the
+     same value as slate-500, 4.8:1 on white, so every one of them passes without touching each. */
+  --color-slate-400: #62748e;
+
   /* Brand: water teal */
   --color-brand-50: #effaf9;
   --color-brand-100: #d6f2f0;
@@ -40,6 +44,12 @@
 }
 
 @layer base {
+  /* The floating Ask AI button would sit over a dialog's own buttons (it is drawn later at the same height), so it steps
+     aside while any modal dialog is open. */
+  body:has([role="dialog"][aria-modal="true"]) [data-ask-ai-button] {
+    display: none;
+  }
+
   html {
     font-size: 15px;
     scroll-behavior: smooth;

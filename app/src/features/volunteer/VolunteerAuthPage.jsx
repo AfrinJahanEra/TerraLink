@@ -1,7 +1,7 @@
 import { HeartHandshake } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import wetlandImage from '@/assets/bangladesh-wetland-hero.png'
+import wetlandImage from '@/assets/bangladesh-wetland-hero.jpg'
 import { homePathFor } from '@/domain/roles'
 import { Logo } from '@/shared/components/Logo'
 import { api, apiMode } from '@/shared/services/api'

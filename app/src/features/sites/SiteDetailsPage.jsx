@@ -79,7 +79,7 @@ export function SiteDetailsPage() {
   // A coordinator can open only the sites they have a task at.
   const site = scope.sites.find((item) => item.id === siteId)
   const [taskOpen, setTaskOpen] = useState(false)
-  const [notice, showNotice] = useNotice(3000)
+  const [notice, showNotice, noticeTone] = useNotice(3000)
   const { openMeeting } = useMeeting()
 
   if (!site) {
@@ -106,7 +106,7 @@ export function SiteDetailsPage() {
       })
       showNotice('Decision saved and workspace status updated.')
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The decision could not be saved.')
+      showNotice(error instanceof Error ? error.message : 'The decision could not be saved.', 'error')
     }
   }
 
@@ -131,7 +131,7 @@ export function SiteDetailsPage() {
       setTaskOpen(false)
       showNotice(`${taskId} created and added to the task list.`)
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The task could not be created.')
+      showNotice(error instanceof Error ? error.message : 'The task could not be created.', 'error')
     }
   }
 
@@ -162,7 +162,7 @@ export function SiteDetailsPage() {
 
       <TaskCreationModal open={taskOpen} site={site} members={assignableMembers(teamMembers)} onClose={() => setTaskOpen(false)} onCreate={handleCreateTask} />
 
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </div>
   )
 }

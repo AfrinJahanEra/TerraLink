@@ -274,13 +274,14 @@ export function ChatWidget() {
               <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-700 text-white transition hover:bg-brand-800 disabled:bg-slate-200 disabled:text-slate-400"><ArrowUp size={16} /></button>
             </div>
             {notice && <p role="alert" className="mt-1.5 text-center text-[11px] font-medium text-rose-600">{notice}</p>}
-            <p className="mt-1.5 text-center text-[10.5px] text-slate-400">{apiMode ? 'Questions, and the document passages they match, are processed by Google.' : 'Questions are processed by Google.'} Check important figures before acting on them.</p>
+            <p className="mt-1.5 text-center text-[10.5px] text-slate-400">{apiMode ? 'Answers come from the TerraLink server. When it uses the Google AI, your question (with names removed) and any document passages it matches are sent to Google.' : 'Answers are worked out on your device: nothing you type here is sent anywhere.'} Check important figures before acting on them.</p>
           </form>
         </section>
       )}
 
       <button
         type="button"
+        data-ask-ai-button
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? 'Close chat' : 'Ask AI'}

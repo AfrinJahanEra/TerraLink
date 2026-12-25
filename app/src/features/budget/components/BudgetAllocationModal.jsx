@@ -27,7 +27,7 @@ export function BudgetAllocationModal({ open, site, planned, onClose, onSave }) 
         <form onSubmit={(event) => { event.preventDefault(); onSave(Number(amount)) }} className="space-y-4 p-5 pt-3">
           <label className="block">
             <span className="text-xs font-semibold text-slate-700">Budget (৳)</span>
-            <input type="number" min="0" step="100" value={amount} onChange={(event) => setAmount(event.target.value)} required autoFocus className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-base tabular-nums text-slate-700 outline-none focus:border-brand-400 sm:text-sm" />
+            <input type="number" min="0" step="any" value={amount} onChange={(event) => setAmount(event.target.value)} required autoFocus className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-base tabular-nums text-slate-700 outline-none focus:border-brand-400 sm:text-sm" />
           </label>
           <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit">Save</Button></div>
         </form>

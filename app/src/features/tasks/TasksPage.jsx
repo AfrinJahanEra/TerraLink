@@ -41,7 +41,7 @@ export function TasksPage() {
     emailTaskReminder, addTaskBudget,
   } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [notice, showNotice] = useNotice(3500)
+  const [notice, showNotice, noticeTone] = useNotice(3500)
   const [expenseFormOpen, setExpenseFormOpen] = useState(false)
   const [search, setSearch] = useState('')
   // A lake's page links here with ?site= to show only that lake's tasks; it shows as a chip that clears the filter.
@@ -110,7 +110,7 @@ export function TasksPage() {
       showNotice(`${id} created and added to the TerraLink schedule.`)
       followUp.then((logs) => showNotice(describeTaskFollowUp(id, logs)))
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The task could not be created.')
+      showNotice(error instanceof Error ? error.message : 'The task could not be created.', 'error')
     }
   }
 
@@ -127,7 +127,7 @@ export function TasksPage() {
         await action(...args)
         if (success) showNotice(success)
       } catch (error) {
-        showNotice(error instanceof Error ? error.message : 'That change was not allowed.')
+        showNotice(error instanceof Error ? error.message : 'That change was not allowed.', 'error')
       }
     }
   }
@@ -205,11 +205,11 @@ export function TasksPage() {
           onAddExpense={() => setExpenseFormOpen(true)}
           onReviewExpense={guarded((expenseId, decision, note) => reviewExpense(expenseId, decision, note))}
           onAddBudget={guarded((amount, reason) => addTaskBudget(selectedTask.id, amount, reason), `${selectedTask.id}'s budget was raised.`)}
-          onEmailReminder={() => emailTaskReminder(selectedTask).then((log) => showNotice(describeEmailResult([log], 'reminder'))).catch((error) => showNotice(error.message))}
+          onEmailReminder={() => emailTaskReminder(selectedTask).then((log) => showNotice(describeEmailResult([log], 'reminder'))).catch((error) => showNotice(error.message, 'error'))}
         />
       )}
       {selectedTask && <ExpenseFormModal key={`expense-${selectedTask.id}`} open={expenseFormOpen} lockTask tasks={[selectedTask]} initialTaskId={selectedTask.id} onClose={() => setExpenseFormOpen(false)} onCreate={handleExpense} />}
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </div>
   )
 }

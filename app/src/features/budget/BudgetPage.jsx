@@ -22,7 +22,7 @@ export function BudgetPage() {
   const canPlan = can('budget.edit')
   const [editing, setEditing] = useState(null)
   const [photo, setPhoto] = useState('')
-  const [notice, showNotice] = useNotice(3500)
+  const [notice, showNotice, noticeTone] = useNotice(3500)
 
   const lakes = useMemo(() => buildSiteBudgetRows(sites, tasks, siteBudgets, expenses), [expenses, siteBudgets, sites, tasks])
   const summary = useMemo(() => calculateBudgetSummary(lakes, tasks), [lakes, tasks])
@@ -52,7 +52,7 @@ export function BudgetPage() {
         showNotice(`${formatBdt(expense.amount)} given to ${lake?.name ?? 'the lake'}${short ? `, and its budget raised by ${formatBdt(short)}` : ''}.`)
       }
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The request could not be reviewed.')
+      showNotice(error instanceof Error ? error.message : 'The request could not be reviewed.', 'error')
     }
   }
 
@@ -62,7 +62,7 @@ export function BudgetPage() {
       showNotice(`${editing.name} budget set to ${formatBdt(amount)}.`)
       setEditing(null)
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The budget could not be saved.')
+      showNotice(error instanceof Error ? error.message : 'The budget could not be saved.', 'error')
     }
   }
 
@@ -102,7 +102,7 @@ export function BudgetPage() {
 
       <BudgetAllocationModal key={editing?.id ?? 'none'} open={Boolean(editing)} site={editing ? sites.find((site) => site.id === editing.id) : null} planned={editing?.planned} onClose={() => setEditing(null)} onSave={saveBudget} />
       {photo && <Lightbox url={photo} onClose={() => setPhoto('')} />}
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </div>
   )
 }

@@ -47,7 +47,7 @@ export function TaskCreationModal({ open, site, members, onClose, onCreate }) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className="text-xs font-semibold text-slate-700">Priority</span><select value={priority} onChange={(event) => setPriority(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400"><option>High</option><option>Medium</option><option>Low</option></select></label>
-            <label className="block"><span className="text-xs font-semibold text-slate-700">Budget given (BDT)</span><input type="number" min="0" step="100" value={estimatedCost} onChange={(event) => setEstimatedCost(event.target.value)} required className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /></label>
+            <label className="block"><span className="text-xs font-semibold text-slate-700">Budget given (BDT)</span><input type="number" min="0" step="any" value={estimatedCost} onChange={(event) => setEstimatedCost(event.target.value)} required className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /></label>
           </div>
           <label className="block"><span className="text-xs font-semibold text-slate-700">Field instructions</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} required rows={3} className="mt-1.5 w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-xs leading-5 text-slate-700 outline-none focus:border-brand-400" /></label>
 

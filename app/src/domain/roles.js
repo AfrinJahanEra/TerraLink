@@ -73,7 +73,25 @@ export function homePathFor(roleId) {
   return roleId === 'coordinator' ? '/tasks' : '/community'
 }
 
-/** Accepts only in-app paths so a `next` query parameter cannot send someone to another site. */
+// A browser reads a backslash in an address as a forward slash.
+const BACKSLASH = String.fromCharCode(92)
+
+/**
+ * Accepts only in-app paths so a `next` query parameter cannot send someone to another site. A browser reads a backslash
+ * as a slash and ignores a tab or line break inside the address, so "/\evil.example" and "/<tab>/evil.example" mean
+ * "//evil.example". Rather than list such tricks, the value is resolved against a made-up origin and must stay on it.
+ */
 export function safeNextPath(value) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') ? value : null
+  if (typeof value !== 'string' || !value.startsWith('/')) return null
+  for (const character of value) {
+    const code = character.codePointAt(0)
+    if (character === BACKSLASH || code < 32 || code === 127) return null
+  }
+  try {
+    const base = 'https://terralink.invalid'
+    const url = new URL(value, base)
+    return url.origin === base ? url.pathname + url.search + url.hash : null
+  } catch {
+    return null
+  }
 }
