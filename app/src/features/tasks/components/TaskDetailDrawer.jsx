@@ -1,5 +1,5 @@
 import { Send, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { can } from '@/domain/access'
 import { canAccessPath } from '@/domain/navigation'
@@ -19,6 +19,7 @@ import { TaskSection } from './TaskSection'
 import { TaskStepper } from './TaskStepper'
 import { TaskWorkflow } from './TaskWorkflow'
 import { taskButton, taskField, taskLabel } from './taskStyles'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 const Dot = () => <span aria-hidden="true" className="text-slate-300">·</span>
 
@@ -59,6 +60,7 @@ export function TaskDetailDrawer({
   onClose, onUpdate, onAddComment, onSetStatus, onSubmitCompletion, onReviewCompletion, onAddExpense, onReviewExpense,
   onEmailReminder, onAddBudget,
 }) {
+  const dialogRef = useDialogFocus(onClose)
   const [comment, setComment] = useState('')
   const [sendingEmail, setSendingEmail] = useState(false)
   const { openMeeting, canMeet } = useMeeting()
@@ -80,13 +82,6 @@ export function TaskDetailDrawer({
   const mapsUrl = destination ? directionsUrl(destination) : ''
   const link = 'font-semibold text-brand-700 hover:text-brand-900'
 
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
 
   async function sendEmailReminder() {
     setSendingEmail(true)
@@ -110,7 +105,7 @@ export function TaskDetailDrawer({
   ].filter(Boolean) : []
 
   return (
-    <div className="fixed inset-0 z-[1000] bg-slate-950/35" role="dialog" aria-modal="true" aria-labelledby="task-drawer-title">
+    <div className="fixed inset-0 z-[1000] bg-slate-950/35" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="task-drawer-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close task details" />
       <aside className="absolute inset-y-0 right-0 z-10 flex w-full max-w-xl flex-col overflow-hidden bg-white shadow-pop">
         <header className="flex items-start gap-3 border-b border-slate-100 px-5 py-4">

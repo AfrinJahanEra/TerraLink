@@ -1,9 +1,11 @@
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { CalendarDays, ClipboardPlus, UserRound, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 export function TaskCreationModal({ open, site, members, onClose, onCreate }) {
+  const dialogRef = useDialogFocus(onClose)
   const [title, setTitle] = useState('Verify observed water-area change')
   const [assignee, setAssignee] = useState(members[0]?.name ?? '')
   const [dueDate, setDueDate] = useState(addDays(todayInDhaka(), 5))
@@ -11,14 +13,6 @@ export function TaskCreationModal({ open, site, members, onClose, onCreate }) {
   const [estimatedCost, setEstimatedCost] = useState('')
   const [notes, setNotes] = useState('Visit the site, capture geotagged evidence, and report field conditions.')
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
 
   if (!open) return null
 
@@ -29,7 +23,7 @@ export function TaskCreationModal({ open, site, members, onClose, onCreate }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close task form" />
       <section className="relative z-10 w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-pop">
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">

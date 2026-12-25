@@ -315,6 +315,9 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       role: account.role,
       job_title: account.jobTitle || null,
       delivery: account.delivery,
+      // What the dialog asked for (availability and the most open tasks) is kept, not replaced by the server's defaults.
+      availability: account.availability || null,
+      capacity: account.capacity || null,
       password: account.delivery === 'password' ? account.password : null,
     })),
     changeAccount: (memberId, changes) => change(api.patch(`/admin/accounts/${encodeURIComponent(memberId)}`, accountBody(changes))),

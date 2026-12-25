@@ -1,23 +1,17 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 export function BudgetAllocationModal({ open, site, planned, onClose, onSave }) {
+  const dialogRef = useDialogFocus(onClose)
   const [amount, setAmount] = useState(String(planned ?? 0))
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
 
   if (!open || !site) return null
 
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="allocation-modal-title">
+    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="allocation-modal-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" />
       <section className="relative z-10 w-full max-w-sm rounded-xl bg-white shadow-pop">
         <div className="flex items-center justify-between gap-3 px-5 pt-4">

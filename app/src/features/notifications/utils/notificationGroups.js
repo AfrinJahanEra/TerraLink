@@ -16,6 +16,10 @@ export const DECIDED_DAYS = 7
  * `scope` is the role's own view of the workspace, so a coordinator only hears about their own tasks.
  */
 export function notificationGroups(roleId, scope) {
+  // The admin keeps the team and nothing of the programme (no lakes, reports, tasks or money), so there is nothing to be told about
+  // and every link in the manager's groups would lead to a page the admin cannot open.
+  if (roleId === 'admin') return []
+
   const open = scope.tasks.filter((task) => !isTaskClosed(task))
   const lake = (siteId) => scope.sites.find((site) => site.id === siteId)?.name
   const taskLink = (task) => `/tasks?task=${task.id}`

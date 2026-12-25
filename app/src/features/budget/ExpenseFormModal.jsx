@@ -1,5 +1,5 @@
 import { CalendarDays, FileText, LoaderCircle, ReceiptText, Save, Send, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { EXPENSE_CATEGORIES } from '@/domain/expenses'
 import { useApp } from '@/store/useApp'
 import { storePhotos } from '@/shared/services/photoStore'
@@ -9,6 +9,7 @@ import { todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
 import { PhotoPicker } from '@/shared/components/PhotoPicker'
 import { executeExpenseSubmission, initialExpenseFormState, validateExpenseSubmission } from './expenseSubmission'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 const inputClass = 'mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400 disabled:bg-slate-50 disabled:text-slate-400'
 
@@ -19,6 +20,7 @@ export function ExpenseFormModal({ open, ...props }) {
 }
 
 function ExpenseForm({ tasks, initialTaskId, lockTask = false, onClose, onCreate }) {
+  const dialogRef = useDialogFocus(onClose)
   const { role } = useApp()
   const openTasks = tasks.filter((task) => task.status !== 'completed' && task.status !== 'cancelled')
   const [form, setForm] = useState(() => initialExpenseFormState({ openTasks, initialTaskId, today: todayInDhaka() }))
@@ -46,13 +48,6 @@ function ExpenseForm({ tasks, initialTaskId, lockTask = false, onClose, onCreate
     })
   }
 
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
 
   async function submit(event) {
     event.preventDefault()
@@ -86,7 +81,7 @@ function ExpenseForm({ tasks, initialTaskId, lockTask = false, onClose, onCreate
   }
 
   return (
-    <div className="fixed inset-0 z-[1100] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
+    <div className="fixed inset-0 z-[1100] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close expense form" />
       <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-pop">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-slate-100 bg-white px-5 py-4">

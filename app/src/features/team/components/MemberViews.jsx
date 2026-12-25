@@ -52,7 +52,11 @@ function WorkloadBar({ count, capacity }) {
 export function CrewCard({ member, tasks, canEdit, canAssign, onEdit }) {
   const [expanded, setExpanded] = useState(false)
   const capacity = Math.max(Number(member.capacity) || 0, 0)
-  const room = capacity - tasks.length
+  // The admin is not given the tasks, only how many each person has open; the card then counts from that and does not claim
+  // "No open tasks" for someone who has some.
+  const openCount = tasks.length || Number(member.openTasks) || 0
+  const listHidden = tasks.length === 0 && openCount > 0
+  const room = capacity - openCount
   const late = tasks.filter(isTaskOverdue).length
   const status = room > 0
     ? { text: `Can take ${room} more`, tone: 'text-emerald-700' }
@@ -76,14 +80,14 @@ export function CrewCard({ member, tasks, canEdit, canAssign, onEdit }) {
 
       <div className="mt-5">
         <div className="flex items-baseline justify-between gap-2 text-xs">
-          <span className="text-slate-500">Workload <span className="ml-1 font-semibold tabular-nums text-slate-900">{tasks.length}/{capacity}</span></span>
+          <span className="text-slate-500">Workload <span className="ml-1 font-semibold tabular-nums text-slate-900">{openCount}/{capacity}</span></span>
           <span className={cn('font-semibold', status.tone)}>{status.text}</span>
         </div>
-        <WorkloadBar count={tasks.length} capacity={capacity} />
+        <WorkloadBar count={openCount} capacity={capacity} />
       </div>
 
       <ul aria-label={`Open tasks for ${member.name}`} className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
-        {tasks.length === 0 && <li className="py-3 text-xs text-slate-400">No open tasks</li>}
+        {tasks.length === 0 && <li className="py-3 text-xs text-slate-500">{listHidden ? `${openCount} open. The admin sees how many, not which tasks.` : 'No open tasks'}</li>}
         {shown.map((task) => {
           const isLate = isTaskOverdue(task)
           return (

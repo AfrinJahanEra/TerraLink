@@ -49,6 +49,12 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
                 log.warning("%s", error.message)
         if app.state.vision_verifier is not None:
             log.info("OpenRouter vision fallback enabled (%s)", ", ".join(app.state.vision_verifier.models))
+        if settings.turnstile_secret:
+            # A silent trap otherwise: the secret makes every public submit demand a token the web app cannot make.
+            log.warning(
+                "TURNSTILE_SECRET is set, but the web app has no human-check widget: public reports, photo uploads and "
+                "volunteer sign-ups will be refused. Leave TURNSTILE_SECRET empty until the widget is added."
+            )
         async with app.state.mcp.session_manager.run():  # the MCP server at /mcp (docs/MCP.md)
             yield
         if app.state.vision_verifier is not None:
