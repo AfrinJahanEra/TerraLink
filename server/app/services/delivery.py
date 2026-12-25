@@ -30,11 +30,41 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
     kind = payload["kind"]
     task_url, budget_url = _urls(settings.app_url)
 
-    if kind in ("task_assigned", "task_reminder", "task_returned", "task_completed"):
+    if kind in (
+        "task_assigned", "task_reminder", "task_returned", "task_completed",
+        "task_blocked", "task_cancelled", "task_unassigned", "task_changed",
+    ):  # fmt: skip
         task = await repo.task(payload["task_id"])
         if task is None:
             return None
         about = {"task_id": task["id"]}
+        common_for_notice = {
+            "task_id": task["id"], "title": task["title"], "site_name": task["site_name"], "task_url": task_url(task["id"]),
+        }  # fmt: skip
+        if kind == "task_blocked":
+            if task["status"] != "blocked":  # it was resumed, cancelled or finished before the worker got here
+                return None
+            return templates.task_blocked(
+                **common_for_notice, assignee_name=payload["by"], manager_name=name, reason=payload["reason"]
+            ), about
+        if kind == "task_cancelled":
+            if task["status"] != "cancelled":
+                return None
+            return templates.task_cancelled(
+                **common_for_notice, assignee_name=name, cancelled_by=payload["by"], reason=payload["reason"]
+            ), about
+        if kind == "task_unassigned":
+            # Only while it is still someone else's and still open: if it came back to them, or closed, drop it.
+            if task["assignee_id"] == member_id or task["status"] in CLOSED:
+                return None
+            return templates.task_unassigned(**common_for_notice, assignee_name=name, changed_by=payload["by"]), about
+        if kind == "task_changed":
+            if task["status"] in CLOSED or task["assignee_id"] != member_id:
+                return None
+            return templates.task_changed(
+                **common_for_notice, assignee_name=name, changed_by=payload["by"],
+                changes=[(label, value) for label, value in payload["changes"]],
+            ), about  # fmt: skip
         if kind == "task_completed":
             if task["status"] != "awaiting_verification":
                 return None
@@ -220,7 +250,7 @@ async def remind_due_tasks(pool, today=None) -> dict:
     queued = 0
     async with pool.acquire() as connection, connection.transaction():
         for task in await NotificationsRepository(connection).due_for_reminder(today, today + timedelta(days=1)):
-            queued += await notify.task_reminder(connection, task["id"], task["assignee_id"])
+            queued += await notify.task_reminder(connection, task["id"], task["assignee_id"], respect_preference=True)
     return {"queued": queued}
 
 

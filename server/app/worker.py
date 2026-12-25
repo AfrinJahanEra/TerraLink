@@ -132,7 +132,7 @@ async def run_one(pool, handlers: dict[str, Handler] | None = None) -> bool:
         return False
     handler = handlers.get(job.type)
     if handler is None:
-        await jobs.fail(job.id, f"No handler for job type '{job.type}'.")
+        await jobs.fail(job.id, f"No handler for job type '{job.type}'.", job.locked_at)
         log.error("job %s: no handler for type %s", job.id, job.type)
         return True
     try:
@@ -140,13 +140,13 @@ async def run_one(pool, handlers: dict[str, Handler] | None = None) -> bool:
     except Exception as error:
         message = f"{type(error).__name__}: {error}"[:500]
         if job.attempts >= job.max_attempts:
-            await jobs.fail(job.id, message)
+            await jobs.fail(job.id, message, job.locked_at)
             log.error("job %s (%s) failed for good after %s attempts: %s", job.id, job.type, job.attempts, message)
         else:
-            await jobs.retry_later(job.id, message, backoff_seconds(job.attempts))
+            await jobs.retry_later(job.id, message, backoff_seconds(job.attempts), job.locked_at)
             log.warning("job %s (%s) failed, will retry: %s", job.id, job.type, message)
         return True
-    await jobs.succeed(job.id, result)
+    await jobs.succeed(job.id, result, job.locked_at)
     log.info("job %s (%s) done", job.id, job.type)
     return True
 

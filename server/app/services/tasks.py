@@ -10,6 +10,7 @@ import asyncpg
 
 from app.core.clock import today_in_dhaka
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
+from app.core.money import taka
 from app.core.permissions import can
 from app.repositories.satellite_waste import SatelliteWasteRepository
 from app.repositories.tasks import TasksRepository
@@ -40,6 +41,21 @@ LABELS = {
 
 def with_reason(text: str, reason: str | None) -> str:
     return f"{text}: {reason}" if reason else text
+
+
+def plan_changes(task, changes: dict) -> list[list[str]]:
+    """What a plan edit changes, as [label, "before → after"] rows for the email to the assignee."""
+    shown = {"due_date": "Deadline", "priority": "Priority", "estimated_cost": "Budget", "title": "Title"}
+    rows = []
+    for key, label in shown.items():
+        if key not in changes:
+            continue
+        before, after = task[key], changes[key]
+        if key == "estimated_cost":
+            before, after = f"{float(before or 0):,.0f}", f"{float(after):,.0f}"
+        if str(before) != str(after):
+            rows.append([label, f"{before} → {after}"])
+    return rows
 
 
 class TasksService:
@@ -172,6 +188,7 @@ class TasksService:
             if changes.get("estimated_cost", 0) < 0:
                 raise Invalid("The estimate cannot be negative.", code="estimate_negative")
             reassigned = "assignee_id" in changes and changes["assignee_id"] != task["assignee_id"]
+            told = [] if reassigned else plan_changes(task, changes)
             if reassigned:
                 new = await self._require_eligible(connection, changes["assignee_id"])
                 old = await TeamRepository(connection).by_id(task["assignee_id"]) if task["assignee_id"] else None
@@ -183,6 +200,10 @@ class TasksService:
             await repo.add_activity(task_id, "reassigned" if reassigned else "plan_updated", by.id, text)
             if reassigned:
                 await notify.task_assigned(connection, task_id)
+                if task["assignee_id"]:  # the person it was taken from is told too
+                    await notify.task_unassigned(connection, task_id, task["assignee_id"], by.name)
+            elif told:
+                await notify.task_changed(connection, task_id, told, by.name)
         return await self.get(by, task_id)
 
     # --- working the task --------------------------------------------------------------------------------------------
@@ -212,6 +233,10 @@ class TasksService:
                 "Work resumed" if data.status == "in_progress" and task["status"] == "blocked" else LABELS[data.status]
             )
             await repo.add_activity(task_id, "status", member.id, with_reason(label, reason or None))
+            if data.status == "blocked":
+                await notify.task_blocked(connection, task_id, reason, member.name)
+            elif data.status == "cancelled":
+                await notify.task_cancelled(connection, task_id, reason, member.name)
         return await self.get(member, task_id)
 
     async def submit(self, member: Member, task_id: str, data: SubmissionIn) -> TaskOut:
@@ -303,7 +328,7 @@ class TasksService:
             reason = (data.reason or "").strip()
             await repo.add_top_up(task_id, data.amount, reason or DEFAULT_TOP_UP_REASON)
             await repo.add_activity(
-                task_id, "budget", by.id, with_reason(f"Budget increased by {data.amount:g}", reason or None)
+                task_id, "budget", by.id, with_reason(f"Budget increased by {taka(data.amount)}", reason or None)
             )
         return await self.get(by, task_id)
 

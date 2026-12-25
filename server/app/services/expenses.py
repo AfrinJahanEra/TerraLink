@@ -6,6 +6,7 @@ import asyncpg
 
 from app.core.clock import today_in_dhaka
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
+from app.core.money import taka
 from app.repositories.expenses import ExpensesRepository
 from app.repositories.sites import SitesRepository
 from app.repositories.tasks import TasksRepository
@@ -96,7 +97,7 @@ class ExpensesService:
             )
             if data.task_id:
                 tasks = TasksRepository(connection)
-                text = f"Expense {expense_id} of {amount:g} added" + (
+                text = f"Expense {expense_id} of {taka(amount)} added" + (
                     "" if approved else " (waiting for extra budget approval)"
                 )
                 await tasks.add_activity(data.task_id, "expense", by.id, text)
@@ -152,7 +153,7 @@ class ExpensesService:
     def _activity(expense, approved: bool, note: str, granted: float) -> str:
         suffix = f": {note}" if note else ""
         if approved and granted:
-            return f"Extra budget of {granted:g} approved with expense {expense['id']}{suffix}"
+            return f"Extra budget of {taka(granted)} approved with expense {expense['id']}{suffix}"
         extra = " with its extra-budget request" if expense["topup_amount"] and not approved else ""
         return f"Expense {expense['id']} {'approved' if approved else 'rejected'}{extra}{suffix}"
 

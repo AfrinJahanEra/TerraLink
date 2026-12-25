@@ -7,6 +7,7 @@ database, no clock, so each rule is tested on its own."""
 from datetime import date
 
 from app.core.errors import Conflict, Invalid
+from app.core.money import taka
 
 
 def _words(status: str) -> str:
@@ -118,7 +119,7 @@ def expense_verdict(
     shortfall = round(amount - remaining, 2)
     if not topup_amount or topup_amount + 1e-9 < shortfall:
         raise Invalid(
-            f"This is {shortfall:g} over the task budget. Ask for at least {shortfall:g} more.",
+            f"This is {taka(shortfall)} over the task budget. Ask for at least {taka(shortfall)} more.",
             code="topup_too_small",
         )
     need_text(topup_reason, MIN_REASON, "Say why the extra money is needed.", code="reason_needed")

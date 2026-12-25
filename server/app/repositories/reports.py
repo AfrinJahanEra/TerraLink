@@ -119,6 +119,15 @@ class ReportsRepository:
             v["has_photo_evidence"], v["token_hash"], v.get("possible_duplicate_of"),
         )  # fmt: skip
 
+    async def lock_photos(self, media_ids: list[UUID]) -> int:
+        """Locks the given photos that are still unattached report photos and says how many that is. Run inside the
+        transaction that attaches them: a second submit of the same photos waits here, then finds them taken."""
+        rows = await self.db.fetch(
+            """select id from media where id = any($1) and kind = 'report' and attached_at is null for update""",
+            media_ids,
+        )
+        return len(rows)
+
     async def attach_photos(self, report_id: str, media_ids: list[UUID]) -> None:
         await self.db.execute(
             """update media set linked_table = 'community_reports', linked_id = $2, attached_at = now()

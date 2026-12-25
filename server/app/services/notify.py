@@ -37,14 +37,55 @@ async def task_completed(db, task_id: str) -> None:
         await enqueue(db, "task_completed", member_id=member_id, task_id=task_id)
 
 
+def _managers_to_tell(task, managers: list) -> list:
+    """The person who assigned the task, or every manager if they are no longer around."""
+    return [task["assigned_by_id"]] if task["assigned_by_id"] in managers else managers
+
+
+async def task_blocked(db, task_id: str, reason: str, by_name: str) -> None:
+    """The coordinator says they cannot go on: tell whoever assigned the task, with the reason."""
+    repo = NotificationsRepository(db)
+    task = await repo.task(task_id)
+    if not task or not task["notify_email"]:
+        return
+    for member_id in _managers_to_tell(task, await repo.active_managers()):
+        await enqueue(db, "task_blocked", member_id=member_id, task_id=task_id, reason=reason, by=by_name)
+
+
+async def task_cancelled(db, task_id: str, reason: str, by_name: str) -> None:
+    """A manager cancelled the task: tell the person who was doing it, so they stop and drop the calendar reminder."""
+    task = await NotificationsRepository(db).task(task_id)
+    if task and task["assignee_id"] and task["notify_email"]:
+        await enqueue(db, "task_cancelled", member_id=task["assignee_id"], task_id=task_id, reason=reason, by=by_name)
+
+
+async def task_unassigned(db, task_id: str, old_assignee_id: UUID, by_name: str) -> None:
+    """The task went to someone else: tell the person it was taken from (the new person gets the assignment)."""
+    task = await NotificationsRepository(db).task(task_id)
+    if task and task["notify_email"] and old_assignee_id != task["assignee_id"]:
+        await enqueue(db, "task_unassigned", member_id=old_assignee_id, task_id=task_id, by=by_name)
+
+
+async def task_changed(db, task_id: str, changes: list[list[str]], by_name: str) -> None:
+    """The deadline, priority, budget or wording changed: tell the person doing it, with what changed."""
+    task = await NotificationsRepository(db).task(task_id)
+    if changes and task and task["assignee_id"] and task["notify_email"]:
+        await enqueue(db, "task_changed", member_id=task["assignee_id"], task_id=task_id, changes=changes, by=by_name)
+
+
 async def task_returned(db, task_id: str, note: str, reviewer: str) -> None:
     task = await NotificationsRepository(db).task(task_id)
     if task and task["assignee_id"] and task["notify_email"]:
         await enqueue(db, "task_returned", member_id=task["assignee_id"], task_id=task_id, note=note, reviewer=reviewer)
 
 
-async def task_reminder(db, task_id: str, member_id: UUID) -> bool:
-    """Returns False when the same reminder is already waiting to be sent."""
+async def task_reminder(db, task_id: str, member_id: UUID, *, respect_preference: bool = False) -> bool:
+    """Returns False when the same reminder is already waiting to be sent. The daily job passes respect_preference, so a
+    task whose email setting is off gets none; a manager who presses "Send reminder" has asked for it, so it is sent."""
+    if respect_preference:
+        task = await NotificationsRepository(db).task(task_id)
+        if not task or not task["notify_email"]:
+            return False
     if await NotificationsRepository(db).queued("task_reminder", task_id=task_id):
         return False
     await enqueue(db, "task_reminder", member_id=member_id, task_id=task_id)

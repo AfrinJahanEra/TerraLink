@@ -71,6 +71,8 @@ class ReportsService:
             if target["metres"] > JOIN_RADIUS_M:
                 raise Invalid("That report is too far from your pin. Send yours as a new report.", code="too_far")
             photos = await self._checked_photos(data.photo_ids, require_waste=target["category"] == "waste_dumping")
+            if await reports.lock_photos([photo["id"] for photo in photos]) != len(photos):
+                raise Invalid("One of the photos was already sent. Upload it again.", code="photo_missing")
             await reports.attach_photos(report_id, [photo["id"] for photo in photos])
             await reports.mark_photo_evidence(report_id)
             await reports.add_follower(
@@ -99,7 +101,10 @@ class ReportsService:
 
     async def photo_checks_for_site(self, site_id: str) -> list[tuple[StaffReportOut, dict | None]]:
         """Each report at one water body with what the photo check found (None when no photo was scanned)."""
-        reports = [r for r in await self.staff_list() if r.site_id == site_id]
+        # A rejected report is not evidence of anything, and a resolved one describes a problem that was cleaned up.
+        reports = [
+            r for r in await self.staff_list() if r.site_id == site_id and r.status != "rejected" and not r.resolved
+        ]
         scans = await MediaRepository(self.pool).analyses_for([r.id for r in reports]) if reports else {}
         return [(report, summarize(scans.get(report.id, []))) for report in reports]
 
@@ -127,6 +132,9 @@ class ReportsService:
             )
             if data.task:
                 # Verify and assign in one step: the task goes in first, so if it fails the report does not move.
+                # A task on a report that is being rejected or only put under review would be work nobody approved.
+                if data.status != "verified":
+                    raise Invalid("A task can only be created while verifying the report.", code="task_needs_verified")
                 if not can(by.app_role, "tasks.create"):
                     raise Forbidden("You cannot create tasks.")
                 tasks = TasksService(self.pool, self.today)
@@ -239,6 +247,11 @@ class ReportsService:
                 possible_duplicate_of=duplicate_of,
             )
             if photos:
+                # Two submits of the same photos (a double tap, or a retry after a lost answer) take the lock in turn;
+                # the second finds them already used and fails, which rolls back its report instead of leaving one
+                # with no photos.
+                if await reports.lock_photos(data.photo_ids) != len(set(data.photo_ids)):
+                    raise Invalid("One of the photos was already sent. Upload it again.", code="photo_missing")
                 await reports.attach_photos(report_id, data.photo_ids)
             note = f"Entered by {by.name} for a resident" if by else "Report submitted"
             await reports.add_history(report_id, "pending", by.id if by else None, note)

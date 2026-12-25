@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.schemas.inbox import CommunicationOut
 
-CHANNEL = {"email": "Email", "calendar": "Calendar", "meet": "Meet", "discord": "Discord"}
+CHANNEL = {"email": "Email", "calendar": "Calendar", "meet": "Meet", "discord": "Discord", "whatsapp": "WhatsApp"}
 STATUS = {"sent": "Sent", "failed": "Failed"}
 
 
@@ -62,8 +62,9 @@ class InboxRepository:
             CommunicationOut(
                 id=row["id"],
                 at=row["at"],
-                channel=CHANNEL[row["channel"]],
-                status=STATUS[row["status"]],
+                # .get(): a channel or status added by a later migration must not turn the whole history into a 500.
+                channel=CHANNEL.get(row["channel"], str(row["channel"]).capitalize()),
+                status=STATUS.get(row["status"], str(row["status"]).capitalize()),
                 recipient=", ".join(row["recipients"]),
                 message=row["subject"] or "",
                 detail=row["reason"] or "",

@@ -12,6 +12,9 @@ class Job:
     payload: dict
     attempts: int
     max_attempts: int
+    # When this worker claimed the job. Finishing it is allowed only while that claim still stands, so a worker that was
+    # slow (and whose job was handed to another worker meanwhile) cannot overwrite the new worker's result.
+    locked_at: datetime | None = None
 
 
 class JobsRepository:
@@ -34,36 +37,55 @@ class JobsRepository:
             """update jobs set status = 'running', locked_at = now(), attempts = attempts + 1
                where id = (select id from jobs where status = 'queued' and run_after <= now()
                            order by run_after, id limit 1 for update skip locked)
-               returning id, type, payload, attempts, max_attempts"""
+               returning id, type, payload, attempts, max_attempts, locked_at"""
         )
         return Job(**row) if row else None
 
-    async def succeed(self, job_id: int, result: dict | None) -> None:
+    # The three ways a running job ends. Each only acts on a job that is still running and, when `claim` (the job's
+    # locked_at) is given, still held by the worker that claimed it.
+    async def succeed(self, job_id: int, result: dict | None, claim: datetime | None = None) -> None:
         await self.db.execute(
             """update jobs set status = 'succeeded', locked_at = null, result = $2, error = null,
-                      finished_at = now() where id = $1""",
+                      finished_at = now()
+               where id = $1 and status = 'running' and ($3::timestamptz is null or locked_at = $3)""",
             job_id,
             result,
+            claim,
         )
 
-    async def retry_later(self, job_id: int, error: str, delay_seconds: float) -> None:
+    async def retry_later(self, job_id: int, error: str, delay_seconds: float, claim: datetime | None = None) -> None:
         await self.db.execute(
             """update jobs set status = 'queued', locked_at = null, error = $2,
-                      run_after = now() + make_interval(secs => $3) where id = $1""",
+                      run_after = now() + make_interval(secs => $3)
+               where id = $1 and status = 'running' and ($4::timestamptz is null or locked_at = $4)""",
             job_id,
             error,
             delay_seconds,
+            claim,
         )
 
-    async def fail(self, job_id: int, error: str) -> None:
+    async def fail(self, job_id: int, error: str, claim: datetime | None = None) -> None:
         await self.db.execute(
-            "update jobs set status = 'failed', locked_at = null, error = $2, finished_at = now() where id = $1",
+            """update jobs set status = 'failed', locked_at = null, error = $2, finished_at = now()
+               where id = $1 and status = 'running' and ($3::timestamptz is null or locked_at = $3)""",
             job_id,
             error,
+            claim,
         )
 
     async def requeue_stale(self) -> int:
-        """Puts jobs back in the queue whose worker died while running them. Returns how many."""
+        """Recovers jobs whose worker died while running them. Returns how many went back in the queue.
+
+        A job that has already used all its attempts is failed instead, not queued again: otherwise a job that kills
+        the worker every time (for example one that runs it out of memory) would loop for ever.
+        """
+        await self.db.execute(
+            """update jobs set status = 'failed', locked_at = null, finished_at = now(),
+                      error = 'The worker stopped while running this job, and it has used all its attempts.'
+               where status = 'running' and locked_at < now() - make_interval(mins => $1)
+                 and attempts >= max_attempts""",
+            STALE_AFTER_MINUTES,
+        )
         rows = await self.db.fetch(
             """update jobs set status = 'queued', locked_at = null,
                       error = 'The worker stopped before finishing this job.'

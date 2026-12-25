@@ -168,6 +168,77 @@ def task_returned(
     return Rendered(f"More work needed: {task_id} · {title}", html, text)
 
 
+def task_blocked(
+    *, task_id: str, title: str, site_name: str, assignee_name: str, manager_name: str, reason: str, task_url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{assignee_name} cannot continue {task_id}.",
+        eyebrow="Work is blocked",
+        title=f"{title} is blocked",
+        greeting=f"Dear {manager_name},",
+        intro=f"{assignee_name} marked this task as blocked. Read the reason below, help them get moving again, or reassign or cancel the task.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Blocked by", assignee_name)],
+        note_title="Why it is blocked",
+        note=reason,
+        button={"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task blocked: {task_id} · {title}", html, text)
+
+
+def task_cancelled(
+    *, task_id: str, title: str, site_name: str, assignee_name: str, cancelled_by: str, reason: str, task_url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{cancelled_by} cancelled {task_id}.",
+        eyebrow="Task cancelled",
+        title=f"{title} was cancelled",
+        greeting=f"Dear {assignee_name},",
+        intro=f"{cancelled_by} cancelled this task. You do not need to do anything more on it, and any calendar reminder for it can be removed.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Cancelled by", cancelled_by)],
+        note_title="Reason",
+        note=reason,
+        button={"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task cancelled: {task_id} · {title}", html, text)
+
+
+def task_unassigned(
+    *, task_id: str, title: str, site_name: str, assignee_name: str, changed_by: str, task_url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{changed_by} gave {task_id} to someone else.",
+        eyebrow="Task reassigned",
+        title=f"{title} is no longer yours",
+        greeting=f"Dear {assignee_name},",
+        intro=f"{changed_by} gave this task to another field coordinator. You do not need to do anything more on it, and any calendar reminder for it can be removed.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Changed by", changed_by)],
+        button={"label": "Open TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task reassigned: {task_id} · {title}", html, text)
+
+
+def task_changed(
+    *,
+    task_id: str,
+    title: str,
+    site_name: str,
+    assignee_name: str,
+    changed_by: str,
+    changes: list[tuple[str, str]],
+    task_url: str,
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{changed_by} changed the plan for {task_id}.",
+        eyebrow="Plan changed",
+        title=f"{title} was updated",
+        greeting=f"Dear {assignee_name},",
+        intro=f"{changed_by} changed the plan for this task. What changed is listed below; the rest stays as it was.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Changed by", changed_by), *changes],
+        button={"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task updated: {task_id} · {title}", html, text)
+
+
 def task_completed(
     *, task_id: str, title: str, site_name: str, assignee_name: str, manager_name: str, summary: str, task_url: str
 ) -> Rendered:
