@@ -9,7 +9,7 @@ from app.schemas.limits import (
     NAME_MAX,
     NOTE_MAX,
     SHORT_MAX,
-    Money,
+    BudgetMoney,
     PointIn,
 )
 
@@ -62,7 +62,7 @@ class SiteCreateIn(BaseModel):
     holes: list[list[PointIn]] = Field(default_factory=list, max_length=MAX_HOLES)
     status: StartingStatus | None = None
     review_note: str | None = Field(default=None, max_length=NOTE_MAX)
-    planned_budget: Money | None = None
+    planned_budget: BudgetMoney | None = None
     baseline_media_id: str | None = None
 
 
@@ -87,7 +87,7 @@ class DecisionIn(BaseModel):
 
 
 class BudgetIn(BaseModel):
-    planned: Money
+    planned: BudgetMoney
     reason: str | None = Field(default=None, max_length=NOTE_MAX)
 
 

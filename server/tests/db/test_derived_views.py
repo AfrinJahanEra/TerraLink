@@ -57,7 +57,7 @@ def scenario(seed: int, sites: list[dict]) -> dict:
             {
                 "id": f"EXP-P{n}",
                 "taskId": task["id"] if task else None,
-                # Mostly the task's own lake; sometimes another one, which the budget rules treat as a direct expense.
+                # Mostly the task's own lake; sometimes another one (only old rows can), which counts as a direct expense.
                 "siteId": task["siteId"] if task and rng.random() < 0.85 else rng.choice(site_ids),
                 "amount": rng.choice([300, 750, 1500, 4200]),
                 "approvalStatus": rng.choice(["approved", "approved", "pending", "rejected"]),
@@ -98,6 +98,9 @@ def scenario(seed: int, sites: list[dict]) -> dict:
 async def load(db, workspace: dict, sites: list[dict]) -> None:
     """Writes the same workspace into the database."""
     reviewer = await make_member(db, "Oracle Reviewer", "oracle@t.test")
+    # New expenses must name their task's own lake (migration 2600), but rows written before that rule were left as they
+    # are, so the views still have to count them the way the frontend does. Rolled back with the rest.
+    await db.execute("alter table expenses drop constraint expenses_task_site_fk")
     # The seed holds the pilot lakes already; these tests load their own copies (rolled back with the rest).
     await db.execute("delete from sites where id = any($1)", [site["id"] for site in sites])
     for index, site in enumerate(sites):

@@ -112,12 +112,15 @@ async def test_unticking_email_means_no_assignment_email(team):
     assert await queued(team) == 0
 
 
-async def test_a_reassigned_task_emails_only_the_person_who_has_it(team):
+async def test_a_reassigned_task_goes_to_the_new_person_and_the_old_one_is_told_it_is_not_theirs(team):
     task = await team.new_task()
     moved = await team.call(team.manager, "PATCH", f"/tasks/{task}/plan", assignee_id=str(team.other_id))
     assert moved.status_code == 200, moved.text
-    await team.deliver()  # the first assignment is still queued: it no longer applies
-    assert team.to(team.coord_email) == [] and len(team.to(team.other_email)) == 1
+    await team.deliver()  # the first assignment is still queued: it no longer applies, so it is dropped
+    [assigned], [taken_off] = team.to(team.other_email), team.to(team.coord_email)
+    assert assigned.subject.startswith("New task: Clear the north bank")
+    assert taken_off.subject.startswith(f"Task reassigned: {task}") and "no longer yours" in taken_off.text
+    assert taken_off.ics == ""  # nothing to put in a calendar
 
 
 async def test_proof_tells_the_assigner_and_a_return_tells_the_coordinator_why(team):

@@ -73,14 +73,19 @@ async def test_an_expense_must_name_the_lake_its_task_is_at(db):
 async def test_a_task_can_have_a_before_photo_and_an_after_photo_but_not_the_same_one(db):
     site = await make_site(db)
     task = await make_task(db, site)
-    media = await db.fetchval(
-        "insert into media (bucket, path, kind, mime, bytes, sha256) values ('media', 'x/a.jpg', 'completion', 'image/jpeg', 10, $1) returning id",
-        "a" * 64,
+    before, after = [
+        await db.fetchval(
+            "insert into media (bucket, path, kind, mime, bytes, sha256) values ('media', $1, 'completion', 'image/jpeg', 10, $2) returning id",
+            f"x/{letter}.jpg",
+            letter * 64,
+        )
+        for letter in "ab"
+    ]
+    check = (
+        "insert into cleanup_checks (task_id, before_media_id, after_media_id, verdict) values ($1, $2, $3, 'cleaned')"
     )
-    await fails(
-        db, "insert into cleanup_checks (task_id, before_media_id, after_media_id) values ($1, $2, $2)", task, media,
-        constraint="cleanup_checks_two_photos",
-    )  # fmt: skip
+    await db.execute(check, task, before, after)
+    await fails(db, check, task, before, before, constraint="cleanup_checks_two_photos")
 
 
 async def test_one_finding_becomes_one_task_and_one_pair_of_images_one_comparison(db):
