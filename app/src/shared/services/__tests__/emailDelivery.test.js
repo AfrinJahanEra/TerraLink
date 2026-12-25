@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createEmailService } from '../emailDelivery.js'
+import { describeEmailResult, describeTaskFollowUp } from '../../../features/notifications/communications.js'
+import { createEmailHandler } from '../../../../../server/node/src/email/emailService.js'
+import emailEndpoint from '../../../../api/email.js'
+import emailStatusEndpoint from '../../../../api/email/status.js'
+
+const jsonReply = (status, body) => ({
+  status,
+  ok: status >= 200 && status < 300,
+  headers: { get: (name) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+  json: async () => body,
+})
+
+function mockRes() {
+  const res = {
+    statusCode: 200,
+    headers: {},
+    body: null,
+    setHeader(name, value) {
+      this.headers[name] = value
+    },
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(payload) {
+      this.body = payload
+      return this
+    },
+  }
+  return res
+}
+
+test('demo mode simulates emails without calling /api/email or EmailJS', async () => {
+  let fetchCalls = 0
+  let emailjsCalls = 0
+  const service = createEmailService({
+    apiMode: false,
+    env: {
+      VITE_EMAILJS_PUBLIC_KEY: 'pub-key',
+      VITE_EMAILJS_SERVICE_ID: 'svc-id',
+      VITE_EMAILJS_TEMPLATE_ID: 'tpl-id',
+    },
+    fetchImpl: async () => {
+      fetchCalls += 1
+      return jsonReply(200, { configured: true, from: 'live@gmail.com', missing: [] })
+    },
+    emailjsSend: async () => {
+      emailjsCalls += 1
+      return { status: 200 }
+    },
+  })
+
+  const setup = await service.resolveEmailSetup()
+  assert.deepEqual(setup, { configured: true, mode: 'demo', from: 'demo@terralink.demo', missing: [] })
+  assert.equal(fetchCalls, 0)
+
+  const result = await service.sendEmailNotification({
+    type: 'task_assign',
+    toName: 'Someone',
+    toEmail: 'realperson@gmail.com',
+    subject: 'Task assigned',
+    message: 'Details',
+  })
+  assert.equal(result.simulated, true)
+  assert.equal(result.mode, 'demo')
+  assert.equal(fetchCalls, 0)
+  assert.equal(emailjsCalls, 0)
+})
+
+test('even with live email enabled, reserved/demo recipients are simulated without outbound requests', async () => {
+  let fetchCalls = 0
+  let emailjsCalls = 0
+  const service = createEmailService({
+    apiMode: true,
+    env: {
+      VITE_EMAILJS_PUBLIC_KEY: 'pub-key',
+      VITE_EMAILJS_SERVICE_ID: 'svc-id',
+      VITE_EMAILJS_TEMPLATE_ID: 'tpl-id',
+    },
+    fetchImpl: async () => {
+      fetchCalls += 1
+      return jsonReply(200, { configured: true, from: 'ops@terralink.org', missing: [] })
+    },
+    emailjsSend: async () => {
+      emailjsCalls += 1
+      return { status: 200 }
+    },
+  })
+
+  const result = await service.sendEmailNotification({
+    type: 'task_assign',
+    toName: 'Rahim Uddin',
+    toEmail: 'coordinator@terralink.demo',
+    subject: 'Task assigned',
+    message: 'Details',
+  })
+  assert.equal(result.simulated, true)
+  assert.equal(fetchCalls, 0)
+  assert.equal(emailjsCalls, 0)
+})
+
+test('live mode sends real recipient mail via SMTP when configured, or EmailJS fallback otherwise', async () => {
+  const smtpRequests = []
+  const smtpService = createEmailService({
+    apiMode: true,
+    fetchImpl: async (url, init) => {
+      smtpRequests.push({ url, init })
+      if (url === '/api/email/status') return jsonReply(200, { configured: true, from: 'ops@terralink.org', missing: [] })
+      return jsonReply(200, { messageId: 'msg-1', accepted: ['staff@terralink.org'] })
+    },
+    emailjsSend: async () => {
+      throw new Error('EmailJS should not be called when SMTP is configured')
+    },
+  })
+
+  const smtpResult = await smtpService.sendEmailNotification({
+    type: 'task_assign',
+    toName: 'Staff',
+    toEmail: 'staff@terralink.org',
+    subject: 'Hello',
+    message: 'Body',
+  })
+  assert.equal(smtpResult.messageId, 'msg-1')
+  assert.deepEqual(smtpRequests.map((r) => r.url), ['/api/email/status', '/api/email'])
+
+  const emailjsCalls = []
+  const fallbackService = createEmailService({
+    apiMode: true,
+    env: {
+      VITE_EMAILJS_PUBLIC_KEY: 'pub-key',
+      VITE_EMAILJS_SERVICE_ID: 'svc-id',
+      VITE_EMAILJS_TEMPLATE_ID: 'tpl-default',
+    },
+    fetchImpl: async () => jsonReply(200, { configured: false, from: '', missing: ['SMTP_USER', 'SMTP_PASS'] }),
+    emailjsSend: async (...args) => {
+      emailjsCalls.push(args)
+      return { status: 200 }
+    },
+  })
+
+  await fallbackService.sendEmailNotification({
+    type: 'task_assign',
+    toName: 'Staff',
+    toEmail: 'staff@terralink.org',
+    subject: 'Fallback',
+    message: 'Body',
+  })
+  assert.equal(emailjsCalls.length, 1)
+  assert.equal(emailjsCalls[0][2].to_email, 'staff@terralink.org')
+})
+
+test('server SMTP handler simulates demo recipients and honors DISABLE_LIVE_EMAIL', async () => {
+  let sentCount = 0
+  const fakeNodemailer = {
+    createTransport: () => ({
+      sendMail: async () => {
+        sentCount += 1
+        return { messageId: 'real-1', accepted: ['a@b.org'] }
+      },
+    }),
+  }
+
+  const handler = createEmailHandler({ SMTP_USER: 'ops@terralink.org', SMTP_PASS: 'secret' }, fakeNodemailer)
+  const simulated = await handler.send({ to: 'coordinator@terralink.demo', subject: 'Test', text: 'Hi' })
+  assert.equal(simulated.simulated, true)
+  assert.equal(sentCount, 0)
+
+  const disabled = createEmailHandler({ DISABLE_LIVE_EMAIL: 'true', SMTP_USER: 'ops@terralink.org', SMTP_PASS: 'secret' }, fakeNodemailer)
+  assert.equal(disabled.status().configured, false)
+  assert.equal(disabled.status().demoMode, true)
+  await assert.rejects(
+    disabled.send({ to: 'real@gmail.com', subject: 'Test', text: 'Hi' }),
+    /disabled in demo mode/i,
+  )
+  assert.equal(sentCount, 0)
+})
+
+test('public Vercel /api/email endpoints refuse live delivery unless ALLOW_PUBLIC_DEMO_EMAIL=true', async () => {
+  const prev = process.env.ALLOW_PUBLIC_DEMO_EMAIL
+  delete process.env.ALLOW_PUBLIC_DEMO_EMAIL
+  try {
+    const statusRes = mockRes()
+    emailStatusEndpoint({ method: 'GET' }, statusRes)
+    assert.equal(statusRes.statusCode, 200)
+    assert.deepEqual(statusRes.body, { configured: false, demoMode: true, from: '', missing: [] })
+
+    const sendRes = mockRes()
+    await emailEndpoint({ method: 'POST', body: { to: 'real@gmail.com', subject: 'Hi', text: 'Test' } }, sendRes)
+    assert.equal(sendRes.statusCode, 403)
+    assert.match(sendRes.body.error, /disabled in public demo mode/i)
+  } finally {
+    if (prev !== undefined) process.env.ALLOW_PUBLIC_DEMO_EMAIL = prev
+  }
+})
+
+test('communication notices describe simulated demo emails clearly', () => {
+  const log = { channel: 'Email', status: 'Simulated', recipient: 'Rahim Uddin · coordinator@terralink.demo' }
+  assert.match(describeEmailResult([log], 'reminder'), /Demo mode: 1 reminder simulated/i)
+  assert.match(describeTaskFollowUp('TL-109', [log]), /Email simulated in demo mode \(no real email sent to Rahim Uddin\)/)
+})

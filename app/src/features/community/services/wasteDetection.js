@@ -1,14 +1,13 @@
 /**
  * Prototype waste detection for community report photos.
  *
- * No trained model runs here yet. The detector reads the photo's real texture and colour on a coarse grid and marks
- * the busiest, least natural-looking areas, so the boxes land on clutter rather than at random. For predictable demos
- * the filename decides the verdict: a name containing "waste", "dump", "garbage", "trash", "plastic" or "litter" is a
- * positive and "clean" is a negative; any other name falls back to the image heuristic.
+ * The detector reads the photo's real texture and colour on a coarse grid and marks
+ * the busiest, least natural-looking areas, so the boxes land on clutter rather than at random.
+ * Classification relies strictly on pixel features — never on the filename.
  * Swap `detectWaste` for a call to a real model (e.g. YOLOv8 behind an API) and keep the same result shape.
  */
 
-import { SEVERITY } from '@/domain/waste'
+import { SEVERITY } from '../../../domain/waste.js'
 
 export const WASTE_MODEL = 'TerraLink WasteNet v0 (prototype)'
 
@@ -18,9 +17,6 @@ const SAMPLE_WIDTH = 120
 const MAX_REGIONS = 3
 const ANNOTATED_EDGE = 1280
 export const WASTE_GREEN = '#22c55e'
-
-const WASTE_WORDS = /(waste|dump|garbage|trash|rubbish|plastic|litter|debris)/i
-const CLEAN_WORDS = /(clean|no[-_ ]?waste)/i
 
 function measureCells(bitmap) {
   const width = SAMPLE_WIDTH
@@ -83,17 +79,17 @@ function wasteType(members) {
 
 function findRegions(cells) {
   const top = Math.max(...cells.map((cell) => cell.score)) || 1
-  cells.forEach((cell) => { cell.norm = cell.score / top })
+  const scored = cells.map((cell) => ({ ...cell, norm: cell.score / top }))
   const near = (a, b) => Math.abs(a.col - b.col) <= 1 && Math.abs(a.row - b.row) <= 1
   const used = new Set()
   const regions = []
-  for (const seed of [...cells].sort((a, b) => b.score - a.score)) {
+  for (const seed of [...scored].sort((a, b) => b.score - a.score)) {
     if (regions.length === MAX_REGIONS) break
     if (used.has(seed.index) || seed.norm < (regions.length ? 0.72 : 0)) continue
     if (regions.some((members) => members.some((cell) => near(cell, seed)))) continue
     const members = [seed]
     used.add(seed.index)
-    cells.forEach((cell) => {
+    scored.forEach((cell) => {
       if (!used.has(cell.index) && near(cell, seed) && cell.norm >= 0.55) {
         members.push(cell)
         used.add(cell.index)
@@ -104,7 +100,7 @@ function findRegions(cells) {
   return regions
 }
 
-function toDetection(members, boosted) {
+function toDetection(members) {
   const cols = members.map((cell) => cell.col)
   const rows = members.map((cell) => cell.row)
   const strength = members.reduce((sum, cell) => sum + cell.norm, 0) / members.length
@@ -114,7 +110,7 @@ function toDetection(members, boosted) {
   const y = (Math.min(...rows) + inset) / GRID_ROWS
   const w = (Math.max(...cols) - Math.min(...cols) + 1 - inset * 2) / GRID_COLS
   const h = (Math.max(...rows) - Math.min(...rows) + 1 - inset * 2) / GRID_ROWS
-  const confidence = Math.min(0.97, 0.62 + 0.3 * strength + (boosted ? 0.04 : 0))
+  const confidence = Math.min(0.97, 0.62 + 0.3 * strength)
   return { label: wasteType(members), confidence: Math.round(confidence * 100) / 100, box: { x, y, w, h } }
 }
 
@@ -124,20 +120,12 @@ function severityFor(detections, coverage) {
   return 'low'
 }
 
-/** Analyses one photo file and resolves the detection result. */
-export async function detectWaste(file) {
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(`${file.name} could not be opened as an image.`)
-  })
-  const cells = measureCells(bitmap)
-  bitmap.close?.()
-
+/** Pure image-cell classifier used by `detectWaste`. Depends only on visual cell metrics, never filenames. */
+export function classifyWasteCells(cells, analysedAt = new Date().toISOString()) {
   const strongest = [...cells].sort((a, b) => b.score - a.score).slice(0, 3)
   const peak = strongest.reduce((sum, cell) => sum + cell.score, 0) / strongest.length
   const clutter = cells.reduce((sum, cell) => sum + cell.clutter, 0) / cells.length
-  const named = WASTE_WORDS.test(file.name)
-  const hasWaste = named || (!CLEAN_WORDS.test(file.name) && peak >= 22 && clutter >= 0.4)
-  const analysedAt = new Date().toISOString()
+  const hasWaste = peak >= 22 && clutter >= 0.4
 
   if (!hasWaste) {
     return {
@@ -147,7 +135,7 @@ export async function detectWaste(file) {
     }
   }
 
-  const detections = findRegions(cells).map((members) => toDetection(members, named))
+  const detections = findRegions(cells).map((members) => toDetection(members))
   const coverage = Math.round(detections.reduce((sum, item) => sum + item.box.w * item.box.h, 0) * 100)
   const severity = severityFor(detections, coverage)
   const types = [...new Set(detections.map((item) => item.label))]
@@ -157,6 +145,16 @@ export async function detectWaste(file) {
     summary: `${detections.length} waste ${detections.length === 1 ? 'area' : 'areas'} detected covering about ${coverage}% of the photo. Main type: ${types[0].toLowerCase()}.`,
     recommendation: SEVERITY[severity].recommendation,
   }
+}
+
+/** Analyses one photo file and resolves the detection result. */
+export async function detectWaste(file) {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(`${file.name} could not be opened as an image.`)
+  })
+  const cells = measureCells(bitmap)
+  bitmap.close?.()
+  return classifyWasteCells(cells)
 }
 
 /** Draws the photo with green detection boxes and labels, as a JPEG blob. */

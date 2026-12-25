@@ -11,6 +11,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' })
   }
   res.setHeader('Cache-Control', 'no-store')
+  if (String(process.env.ALLOW_PUBLIC_DEMO_EMAIL ?? '').trim().toLowerCase() !== 'true') {
+    return res.status(403).json({ error: 'Live email sending is disabled in public demo mode.' })
+  }
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})
     const result = await createEmailHandler(process.env, nodemailer).send(body)

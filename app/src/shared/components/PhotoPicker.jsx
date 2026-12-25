@@ -10,6 +10,16 @@ export function PhotoPicker({ photos, onChange, max = PHOTO_RULES.maxFiles, erro
   const urls = useRef(new Set())
 
   useEffect(() => {
+    const active = new Set(photos.map((photo) => photo.url))
+    urls.current.forEach((url) => {
+      if (!active.has(url)) {
+        URL.revokeObjectURL(url)
+        urls.current.delete(url)
+      }
+    })
+  }, [photos])
+
+  useEffect(() => {
     const set = urls.current
     return () => set.forEach((url) => URL.revokeObjectURL(url))
   }, [])

@@ -60,7 +60,6 @@ class ReportsService:
 
         They get their own tracking link for it; what they wrote is shown with the report, and their contact is kept for
         the update when it is fixed."""
-        photos = await self._waste_photos(data.photo_ids)
         token = secrets.token_urlsafe(24)
         async with self.pool.acquire() as connection, connection.transaction():
             reports = ReportsRepository(connection)
@@ -71,6 +70,7 @@ class ReportsService:
                 raise Invalid("That report is already closed. Send yours as a new report.", code="report_closed")
             if target["metres"] > JOIN_RADIUS_M:
                 raise Invalid("That report is too far from your pin. Send yours as a new report.", code="too_far")
+            photos = await self._checked_photos(data.photo_ids, require_waste=target["category"] == "waste_dumping")
             await reports.attach_photos(report_id, [photo["id"] for photo in photos])
             await reports.mark_photo_evidence(report_id)
             await reports.add_follower(
@@ -183,12 +183,12 @@ class ReportsService:
             raise NotFound("No such report.")
         return report
 
-    async def _waste_photos(self, photo_ids):
-        """The resident's stored photos; at least one must show waste."""
+    async def _checked_photos(self, photo_ids, *, require_waste: bool = True):
+        """The resident's stored photos; waste dumping reports require at least one photo showing waste."""
         photos = await ReportsRepository(self.pool).photos(photo_ids)
         if len(set(photo_ids)) != len(photos):
             raise Invalid("One of the photos was not found. Upload it again.", code="photo_missing")
-        if not any(photo["has_waste"] for photo in photos):
+        if require_waste and not any(photo["has_waste"] for photo in photos):
             raise Invalid("None of your photos shows waste. Try a closer photo.", code="no_waste_in_photos")
         return photos
 
@@ -202,11 +202,12 @@ class ReportsService:
         photos = await repo.photos(data.photo_ids) if data.photo_ids else []
         if len(set(data.photo_ids)) != len(photos):
             raise Invalid("One of the photos was not found. Upload it again.", code="photo_missing")
+        requires_waste = data.category == "waste_dumping"
         shows_waste = any(photo["has_waste"] for photo in photos)
         if by is None:
             if not photos:
                 raise Invalid("Add at least one photo of the problem.", code="photo_needed")
-            if not shows_waste:
+            if requires_waste and not shows_waste:
                 raise Invalid("None of your photos shows waste. Try a closer photo.", code="no_waste_in_photos")
 
         site = await repo.site_for_pin(data.location.lat, data.location.lon)
@@ -229,7 +230,7 @@ class ReportsService:
                 reporter_email=(data.reporter_email or "").strip().lower() or None,
                 submitted_via="staff" if by else "web",
                 entered_by=by.id if by else None,
-                has_photo_evidence=shows_waste if by else True,
+                has_photo_evidence=(shows_waste if requires_waste else bool(photos)) if by else True,
                 token_hash=token_hash(token) if token else None,
                 possible_duplicate_of=duplicate_of,
             )

@@ -4,6 +4,7 @@
  * Pure functions of the saved workspace; no React and no browser APIs.
  */
 import { OPEN_REPORT_STATUSES } from './reports'
+import { pendingReservedBudget } from './budget'
 import { buildSite, dashboardSites } from '@/data/pilotSites'
 import { describeComparison } from './observationFormat'
 import { dueLabel } from './tasks'
@@ -22,7 +23,9 @@ export function deriveTasks(workspace) {
     const extraBudget = (task.budgetTopUps ?? []).reduce((total, item) => total + Number(item.amount || 0), 0)
     const budget = Number(task.estimatedCost || 0) + extraBudget
     const actualCost = sum('approved')
-    return { ...task, due: dueLabel(task.dueDate), actualCost, pendingCost: sum('pending'), extraBudget, budget, remainingBudget: budget - actualCost }
+    const pendingReserved = pendingReservedBudget(task.id, own)
+    const availableBudget = Math.max(0, budget - actualCost - pendingReserved)
+    return { ...task, due: dueLabel(task.dueDate), actualCost, pendingCost: sum('pending'), pendingReserved, extraBudget, budget, remainingBudget: budget - actualCost, availableBudget }
   })
 }
 

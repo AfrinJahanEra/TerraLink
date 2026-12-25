@@ -2,6 +2,7 @@ import { ArrowRight, Layers, ScanLine } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { VERDICT } from '@/domain/observations'
 import { formatAcquired, formatHa, formatPercent, formatSignedHa } from '@/domain/observationFormat'
+import { comparisonLinkFor } from '@/features/compare/hooks/comparisonDates'
 import { PhotoImage } from '@/shared/components/PhotoImage'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
@@ -52,7 +53,7 @@ export function MeasuredComparison({ site, showActions = true }) {
             <div><dt className="text-slate-400">Percent</dt><dd className="mt-0.5 text-lg font-bold text-slate-900">{unreliable ? 'Not reported' : formatPercent(result.percent)}</dd></div>
           </dl>
           <p className="mt-4 text-xs leading-5 text-slate-500">{VERDICT[result.verdict].detail} Uncertainty ± {formatHa(result.uncertaintyM2)}.{result.reliable ? '' : ' Treat as indicative.'}</p>
-          {showActions && <Button as={Link} to={`/compare/${site.id}?from=${earlier.requestedDate}&to=${later.requestedDate}&w=${earlier.windowDays}`} variant="secondary" className="mt-4 self-start">Open full comparison <ArrowRight size={15} /></Button>}
+          {showActions && <Button as={Link} to={comparisonLinkFor(site)} variant="secondary" className="mt-4 self-start">Open full comparison <ArrowRight size={15} /></Button>}
         </div>
       </div>
     </section>

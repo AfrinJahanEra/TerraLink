@@ -155,7 +155,7 @@ class ReportsRepository:
     async def duplicate_target(self, report_id: str, lat: float | None = None, lon: float | None = None):
         """A report that others may be joined or merged into: its state, locked, and its distance in metres to a pin."""
         return await self.db.fetchrow(
-            """select c.status, c.merged_into, c.has_photo_evidence, c.tracking_token_hash,
+            """select c.status, c.category, c.merged_into, c.has_photo_evidence, c.tracking_token_hash,
                       c.reporter_name, c.reporter_contact, c.reporter_email, c.description, c.created_at,
                       exists (select 1 from tasks t where t.report_id = c.id and t.status = 'completed'
                                 and t.resolution ->> 'outcome' = 'resolved') as resolved,
