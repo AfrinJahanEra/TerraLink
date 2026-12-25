@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import wetlandImage from '@/assets/bangladesh-wetland-hero.png'
+import wetlandImage from '@/assets/bangladesh-wetland-hero.jpg'
 import { ROLES } from '@/domain/roles'
 import { cn } from '@/shared/utils/cn'
 import { Logo } from '@/shared/components/Logo'
@@ -122,6 +122,7 @@ export function AuthShell({ mode, onSubmit, alternateTo, api = false, notice = '
                 <input id="auth-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" placeholder={api ? 'Your password' : 'At least 6 characters'} className={cn(inputClass(false, errors.password), 'pr-16')} />
               </Field>
 
+              {api && <p className="-mt-1 text-right text-xs"><Link to="/forgot-password" className="font-semibold text-slate-500 hover:text-slate-800">Forgot your password?</Link></p>}
               {errors.form && <p role="alert" className="text-xs font-medium text-rose-600">{errors.form}</p>}
               <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60">
                 {busy ? 'Signing in…' : 'Log in'}

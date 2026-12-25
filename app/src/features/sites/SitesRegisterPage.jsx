@@ -26,11 +26,11 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /** A dash for an empty cell, read out as "none". */
 function Empty() {
-  return <span className="text-slate-300"><span aria-hidden="true">—</span><span className="sr-only">none</span></span>
+  return <span className="text-slate-500"><span aria-hidden="true">—</span><span className="sr-only">none</span></span>
 }
 
 function Count({ label, value }) {
-  return <span className={cn('hidden text-right text-xs tabular-nums lg:block', value ? 'font-semibold text-slate-900' : 'text-slate-300')}><span className="sr-only">{label}: </span>{value}</span>
+  return <span className={cn('hidden text-right text-xs tabular-nums lg:block', value ? 'font-semibold text-slate-900' : 'text-slate-500')}><span className="sr-only">{label}: </span>{value}</span>
 }
 
 /** One lake. The whole row opens its page; on phones the number columns become one short line. */

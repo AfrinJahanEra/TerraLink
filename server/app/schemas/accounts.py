@@ -32,6 +32,9 @@ class CreateAccountIn(BaseModel):
     role: AppRole
     job_title: Literal[*JOB_TITLES] | None = None
     delivery: Literal["password", "invite"] = "password"
+    # What the dialog asked for. Left out, a new coordinator is "available" with the default limit of open tasks.
+    availability: Literal["available", "limited", "leave"] | None = None
+    capacity: int | None = Field(default=None, ge=1, le=20)
     # Required for delivery="password": a temporary password the person should change.
     password: str | None = Field(default=None, min_length=8, max_length=72)
 

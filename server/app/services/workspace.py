@@ -204,6 +204,8 @@ def meeting_record(m: MeetingOut) -> dict:
         "calendarStatus": "synced" if m.calendar_url else "none",
         "calendarUrl": m.calendar_url or "",
         "meetUrl": m.meet_url or "",
+        "googleEventId": m.google_event_id or "",
+        "cancelReason": m.cancel_reason or "",
         "createdAt": iso(m.created_at),
     }
 
@@ -218,7 +220,8 @@ def team_record(m: Member, viewer: Member) -> dict:
         "availability": m.availability,
         "capacity": m.capacity,
         # Who may be given work (a field coordinator who can sign in), and what the admin set up for them.
-        "canBeAssigned": m.app_role == "coordinator" and m.can_sign_in and not m.deactivated,
+        "canBeAssigned": m.app_role == "coordinator" and m.can_sign_in and not m.deactivated and not m.invite_pending,
+        "invitePending": m.invite_pending,
         "appRole": m.app_role,
         "canSignIn": m.can_sign_in,
         "hasLogin": m.auth_user_id is not None,

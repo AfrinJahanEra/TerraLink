@@ -75,6 +75,27 @@ class NotificationsRepository:
             meeting_id,
         )
 
+    async def report(self, report_id: str):
+        return await self.db.fetchrow(
+            """select r.id, r.category, r.status, r.resolved, s.name as site_name
+               from v_reports r left join sites s on s.id = r.site_id where r.id = $1""",
+            report_id,
+        )
+
+    async def report_contacts(self, report_id: str) -> list[tuple[str, str | None]]:
+        """Everyone who can be emailed about a report: the person who sent it and those who added their photos."""
+        rows = await self.db.fetch(
+            """select reporter_email as email, reporter_name as name from community_reports
+               where id = $1 and reporter_email is not null
+               union
+               select f.email, f.name from report_followers f where f.report_id = $1 and f.email is not null""",
+            report_id,
+        )
+        seen: dict[str, str | None] = {}
+        for row in rows:
+            seen.setdefault(row["email"].strip().lower(), row["name"])
+        return list(seen.items())
+
     async def site_name(self, site_id: str) -> str | None:
         return await self.db.fetchval("select name from sites where id = $1", site_id)
 

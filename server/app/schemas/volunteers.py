@@ -129,6 +129,9 @@ class AssignIn(BaseModel):
     site_id: str = Field(max_length=80)
     task_id: str | None = Field(default=None, max_length=40)
     note: str | None = Field(default=None, max_length=500)
+    # When and where to turn up. A time without an offset is taken as Dhaka time.
+    starts_at: datetime | None = None
+    meeting_place: str | None = Field(default=None, max_length=200)
 
 
 class RespondIn(BaseModel):
@@ -159,6 +162,8 @@ class AssignmentOut(BaseModel):
     created_at: datetime
     responded_at: datetime | None
     completed_at: datetime | None
+    starts_at: datetime | None = None
+    meeting_place: str | None = None
 
 
 class CertificateOut(BaseModel):
@@ -168,12 +173,18 @@ class CertificateOut(BaseModel):
     kind: Literal["contribution", "milestone"]
     tasks_count: int
     title: str
-    status: Literal["pending", "issued"]
+    status: Literal["pending", "issued", "revoked"]
     code: str | None
     issued_at: datetime | None
     created_at: datetime
     site_name: str | None = None
     task_title: str | None = None
+    revoked_at: datetime | None = None
+    revoke_reason: str | None = None
+
+
+class CertificateRevokeIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
 
 
 class VerifiedCertificateOut(BaseModel):
@@ -185,3 +196,6 @@ class VerifiedCertificateOut(BaseModel):
     kind: Literal["contribution", "milestone"]
     tasks_count: int
     issued_at: datetime
+    # "revoked": the code is real, but the certificate was withdrawn and must not be relied on.
+    status: Literal["issued", "revoked"] = "issued"
+    revoked_at: datetime | None = None

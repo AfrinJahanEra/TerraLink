@@ -1,6 +1,7 @@
 """Community reports: the public form, staff entry for residents without a smartphone, and the manager's review."""
 
 import hashlib
+import re
 import secrets
 from datetime import date
 
@@ -13,6 +14,7 @@ from app.repositories.media import MediaRepository
 from app.repositories.reports import ReportsRepository
 from app.schemas.reports import Created, JoinIn, MergeIn, MineOut, PublicReportOut, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.team import Member
+from app.services import notify
 from app.services.tasks import TasksService
 from app.services.waste import summarize
 from app.services.workflow import check_report_move, need_reason, need_text, not_in_future
@@ -24,6 +26,19 @@ JOIN_RADIUS_M = 100
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+EMAIL_SHAPE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+def contact_and_email(contact: str | None, email: str | None) -> tuple[str | None, str | None]:
+    """The web form has one box, "phone or email". When an email was typed there, keep it as the email too, so the resident
+    can be written to; a phone number stays a phone number."""
+    contact = (contact or "").strip() or None
+    email = (email or "").strip().lower() or None
+    if email is None and contact and EMAIL_SHAPE.match(contact):
+        email = contact.lower()
+    return contact, email
 
 
 class ReportsService:
@@ -71,14 +86,15 @@ class ReportsService:
             if target["metres"] > JOIN_RADIUS_M:
                 raise Invalid("That report is too far from your pin. Send yours as a new report.", code="too_far")
             photos = await self._checked_photos(data.photo_ids, require_waste=target["category"] == "waste_dumping")
+            if await reports.lock_photos([photo["id"] for photo in photos]) != len(photos):
+                raise Invalid("One of the photos was already sent. Upload it again.", code="photo_missing")
             await reports.attach_photos(report_id, [photo["id"] for photo in photos])
             await reports.mark_photo_evidence(report_id)
             await reports.add_follower(
                 report_id,
                 token_hash(token),
                 (data.reporter_name or "").strip() or None,
-                (data.reporter_contact or "").strip() or None,
-                (data.reporter_email or "").strip().lower() or None,
+                *contact_and_email(data.reporter_contact, data.reporter_email),
                 (data.description or "").strip() or None,
             )
             await reports.add_history(report_id, target["status"], None, "Another resident added a photo")
@@ -99,7 +115,10 @@ class ReportsService:
 
     async def photo_checks_for_site(self, site_id: str) -> list[tuple[StaffReportOut, dict | None]]:
         """Each report at one water body with what the photo check found (None when no photo was scanned)."""
-        reports = [r for r in await self.staff_list() if r.site_id == site_id]
+        # A rejected report is not evidence of anything, and a resolved one describes a problem that was cleaned up.
+        reports = [
+            r for r in await self.staff_list() if r.site_id == site_id and r.status != "rejected" and not r.resolved
+        ]
         scans = await MediaRepository(self.pool).analyses_for([r.id for r in reports]) if reports else {}
         return [(report, summarize(scans.get(report.id, []))) for report in reports]
 
@@ -127,6 +146,9 @@ class ReportsService:
             )
             if data.task:
                 # Verify and assign in one step: the task goes in first, so if it fails the report does not move.
+                # A task on a report that is being rejected or only put under review would be work nobody approved.
+                if data.status != "verified":
+                    raise Invalid("A task can only be created while verifying the report.", code="task_needs_verified")
                 if not can(by.app_role, "tasks.create"):
                     raise Forbidden("You cannot create tasks.")
                 tasks = TasksService(self.pool, self.today)
@@ -134,6 +156,8 @@ class ReportsService:
                 await tasks.create_in(connection, by, task, report_must_be_reviewed=False)
             await reports.set_status(report_id, data.status)
             await reports.add_history(report_id, data.status, by.id, note or None)
+            if data.status in ("verified", "rejected") and data.status != current["status"]:
+                await notify.report_update(connection, report_id, data.status, note)
         return await self._staff_one(report_id)
 
     async def merge(self, by: Member, report_id: str, data: MergeIn) -> StaffReportOut:
@@ -230,8 +254,8 @@ class ReportsService:
                 lon=data.location.lon,
                 observed_at=data.observed_at,
                 reporter_name=(data.reporter_name or "").strip() or None,
-                reporter_contact=(data.reporter_contact or "").strip() or None,
-                reporter_email=(data.reporter_email or "").strip().lower() or None,
+                reporter_contact=contact_and_email(data.reporter_contact, data.reporter_email)[0],
+                reporter_email=contact_and_email(data.reporter_contact, data.reporter_email)[1],
                 submitted_via="staff" if by else "web",
                 entered_by=by.id if by else None,
                 has_photo_evidence=(shows_waste if requires_waste else bool(photos)) if by else True,
@@ -239,6 +263,11 @@ class ReportsService:
                 possible_duplicate_of=duplicate_of,
             )
             if photos:
+                # Two submits of the same photos (a double tap, or a retry after a lost answer) take the lock in turn;
+                # the second finds them already used and fails, which rolls back its report instead of leaving one
+                # with no photos.
+                if await reports.lock_photos(data.photo_ids) != len(set(data.photo_ids)):
+                    raise Invalid("One of the photos was already sent. Upload it again.", code="photo_missing")
                 await reports.attach_photos(report_id, data.photo_ids)
             note = f"Entered by {by.name} for a resident" if by else "Report submitted"
             await reports.add_history(report_id, "pending", by.id if by else None, note)

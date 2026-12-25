@@ -1,7 +1,7 @@
 import { HeartHandshake } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import wetlandImage from '@/assets/bangladesh-wetland-hero.png'
+import wetlandImage from '@/assets/bangladesh-wetland-hero.jpg'
 import { homePathFor } from '@/domain/roles'
 import { Logo } from '@/shared/components/Logo'
 import { api, apiMode } from '@/shared/services/api'
@@ -99,6 +99,7 @@ export function VolunteerAuthPage({ mode }) {
                 <Field id="vol-password" label="Password" error={errors.password} hint={signingUp ? 'At least 8 characters' : ''}>
                   <input id="vol-password" type="password" value={values.password} onChange={set('password')} autoComplete={signingUp ? 'new-password' : 'current-password'} className={input} />
                 </Field>
+                {!signingUp && <p className="-mt-2 text-right text-xs"><Link to="/volunteer/forgot-password" className="font-semibold text-slate-500 hover:text-slate-800">Forgot your password?</Link></p>}
                 {signingUp && (
                   <div>
                     <label className="flex items-start gap-2.5 text-xs leading-5 text-slate-600">

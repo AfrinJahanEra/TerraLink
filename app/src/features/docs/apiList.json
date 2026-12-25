@@ -1,7 +1,7 @@
 {
   "about": "Written by server/scripts/export_api_list.py from the API's OpenAPI description. Do not edit.",
   "version": "0.1.0",
-  "api_total": 110,
+  "api_total": 116,
   "api_public": 14,
   "api": [
     {
@@ -322,6 +322,18 @@
           "access": "signed in"
         },
         {
+          "method": "PATCH",
+          "path": "/api/v1/meetings/{meeting_id}",
+          "summary": "Change a meeting's title, agenda, date, start or length. Everyone invited is emailed what is different.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/meetings/{meeting_id}/cancel",
+          "summary": "Cancel a meeting. Everyone invited is emailed, and its reminders stop.",
+          "access": "signed in"
+        },
+        {
           "method": "POST",
           "path": "/api/v1/meetings/{meeting_id}/resend",
           "summary": "Resend Invitations",
@@ -515,6 +527,12 @@
           "access": "signed in"
         },
         {
+          "method": "PATCH",
+          "path": "/api/v1/sites/{site_id}",
+          "summary": "Correct a lake the manager added (name, place, kind, authority, note). The five reference lakes are fixed.",
+          "access": "signed in"
+        },
+        {
           "method": "GET",
           "path": "/api/v1/sites/{site_id}",
           "summary": "Get Site",
@@ -530,6 +548,12 @@
           "method": "POST",
           "path": "/api/v1/sites/{site_id}/decisions",
           "summary": "The manager's call on a lake: needs review, confirmed for follow-up, or inconclusive. Kept as history.",
+          "access": "signed in"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/sites/{site_id}/decisions/revoke",
+          "summary": "Undo the latest decision on a lake, with a reason. It stays in the history.",
           "access": "signed in"
         }
       ]
@@ -638,6 +662,12 @@
           "access": "admin"
         },
         {
+          "method": "POST",
+          "path": "/api/v1/admin/certificates/{certificate_id}/revoke",
+          "summary": "Withdraw an issued certificate, with a reason. Its code then says \"revoked\" on the public check page.",
+          "access": "admin"
+        },
+        {
           "method": "GET",
           "path": "/api/v1/admin/volunteers",
           "summary": "Everyone who signed up, requests waiting first.",
@@ -659,6 +689,12 @@
           "method": "GET",
           "path": "/api/v1/me/volunteer",
           "summary": "The volunteer's form, where they are in the process, and what is still missing before they can ask the admin.",
+          "access": "signed in"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/me/volunteer",
+          "summary": "Delete my volunteer account: my details are removed, open offers are cancelled and I am signed out. The certificates I earned stay as a record of the work…",
           "access": "signed in"
         },
         {
@@ -797,6 +833,16 @@
             "required": false
           },
           {
+            "name": "availability",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "capacity",
+            "type": "integer",
+            "required": false
+          },
+          {
             "name": "password",
             "type": "string",
             "required": false
@@ -854,6 +900,19 @@
         }
       ],
       "body": null
+    },
+    "POST /api/v1/admin/certificates/{certificate_id}/revoke": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "reason",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
     },
     "POST /api/v1/admin/docs/sections": {
       "query": [],
@@ -1344,6 +1403,46 @@
         ]
       }
     },
+    "PATCH /api/v1/meetings/{meeting_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "title",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "agenda",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "date",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "start_time",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "duration_minutes",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
+    "POST /api/v1/meetings/{meeting_id}/cancel": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": []
+      }
+    },
     "POST /api/v1/public/reports": {
       "query": [],
       "body": {
@@ -1791,6 +1890,44 @@
         ]
       }
     },
+    "PATCH /api/v1/sites/{site_id}": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "name_bn",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "location",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "authority",
+            "type": "array",
+            "required": false
+          },
+          {
+            "name": "review_note",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    },
     "PUT /api/v1/sites/{site_id}/budget": {
       "query": [],
       "body": {
@@ -1821,6 +1958,19 @@
           },
           {
             "name": "note",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    },
+    "POST /api/v1/sites/{site_id}/decisions/revoke": {
+      "query": [],
+      "body": {
+        "kind": "json",
+        "fields": [
+          {
+            "name": "reason",
             "type": "string",
             "required": true
           }
@@ -2161,6 +2311,16 @@
           },
           {
             "name": "note",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "starts_at",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "meeting_place",
             "type": "string",
             "required": false
           }

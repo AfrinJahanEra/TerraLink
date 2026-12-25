@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.schemas.limits import NAME_MAX, NOTE_MAX, SHORT_MAX, RecordDate
 from app.schemas.tasks import TaskDraft
 
 Category = Literal["waste_dumping", "water_pollution", "encroachment", "water_level", "other"]
@@ -20,12 +21,12 @@ class ReportIn(BaseModel):
     """A report from the public form, or entered by staff for a resident (BACKEND_PLAN.md §2a)."""
 
     category: Category
-    description: str
+    description: str = Field(max_length=2000)
     location: PinIn
-    observed_at: date
-    reporter_name: str | None = None
-    reporter_contact: str | None = None
-    reporter_email: str | None = None
+    observed_at: RecordDate
+    reporter_name: str | None = Field(default=None, max_length=NAME_MAX)
+    reporter_contact: str | None = Field(default=None, max_length=SHORT_MAX)
+    reporter_email: str | None = Field(default=None, max_length=SHORT_MAX)
     # Media ids from the photo upload step. The photos were scanned when they were uploaded.
     photo_ids: list[UUID] = Field(default_factory=list, max_length=3)
     # The resident was shown this open report nearby and said theirs is a different problem: a hint for the manager.
@@ -39,9 +40,9 @@ class JoinIn(BaseModel):
     photo_ids: list[UUID] = Field(min_length=1, max_length=3)
     # What this resident saw, shown under the report's own description.
     description: str | None = Field(default=None, max_length=1000)
-    reporter_name: str | None = None
-    reporter_contact: str | None = None
-    reporter_email: str | None = None
+    reporter_name: str | None = Field(default=None, max_length=NAME_MAX)
+    reporter_contact: str | None = Field(default=None, max_length=SHORT_MAX)
+    reporter_email: str | None = Field(default=None, max_length=SHORT_MAX)
 
 
 class MergeIn(BaseModel):
@@ -158,7 +159,7 @@ class MineOut(BaseModel):
 
 class ReviewIn(BaseModel):
     status: ReportStatus
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=NOTE_MAX)
     # Verify and assign in one step: the task is created first, in the same transaction, so if it fails nothing changes.
     task: TaskDraft | None = None
 
@@ -173,3 +174,8 @@ class PublicSiteOut(BaseModel):
     outline: list[list[float]]
     holes: list[list[list[float]]]
     public_group: Literal["stable", "attention", "neutral"]
+    # A lake the manager added (not one of the five reference lakes the app already knows), and what the page needs to
+    # draw it.
+    is_custom: bool = False
+    bbox: list[float] = []
+    boundary_source: str | None = None

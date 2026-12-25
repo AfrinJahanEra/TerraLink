@@ -1,11 +1,13 @@
 import { CalendarDays, ClipboardPlus, FileText, Mail, UserRound, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { priorityForReport, REPORT_CATEGORIES } from '@/domain/reports'
 import { TASK_PRIORITIES } from '@/domain/expenses'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 export function TaskFormModal({ open, sites, members, initialSiteId, initialAssignee, report = null, onClose, onCreate }) {
+  const dialogRef = useDialogFocus(onClose)
   const [title, setTitle] = useState(report ? `Respond to ${REPORT_CATEGORIES[report.category].label.toLowerCase()} (${report.id})` : '')
   const [description, setDescription] = useState(report ? `Report ${report.id}: ${report.description}\n\nVisit the site, photograph the problem and the work done, and record the cost.` : '')
   const [siteId, setSiteId] = useState(report?.siteId ?? initialSiteId ?? sites[0]?.id ?? '')
@@ -15,14 +17,6 @@ export function TaskFormModal({ open, sites, members, initialSiteId, initialAssi
   const [estimatedCost, setEstimatedCost] = useState('')
   const [priority, setPriority] = useState(() => priorityForReport(report))
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
 
   if (!open) return null
 
@@ -38,7 +32,7 @@ export function TaskFormModal({ open, sites, members, initialSiteId, initialAssi
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="create-task-title">
+    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="create-task-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close task form" />
       <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-pop">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-slate-100 bg-white px-5 py-4">
@@ -55,7 +49,7 @@ export function TaskFormModal({ open, sites, members, initialSiteId, initialAssi
             <label className="block"><span className="text-xs font-semibold text-slate-700">Site</span><select value={siteId} disabled={Boolean(report?.siteId)} onChange={(event) => setSiteId(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400">{sites.map((site) => <option key={site.id} value={site.id}>{site.name} · {site.location}</option>)}</select></label>
             <label className="block"><span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><UserRound size={14} className="text-slate-500" />Assignee</span><select value={assignee} onChange={(event) => setAssignee(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400">{members.map((member) => <option key={member.id} value={member.name}>{member.name}</option>)}</select><span className={`mt-1 block text-[10px] ${members.length ? 'text-slate-400' : 'font-medium text-amber-700'}`}>{members.length ? 'Work can only be given to a field coordinator.' : 'Add a field coordinator on the Team page first.'}</span></label>
             <label className="block"><span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><CalendarDays size={14} className="text-slate-500" />Deadline</span><input type="date" min={todayInDhaka()} value={dueDate} onChange={(event) => setDueDate(event.target.value)} required className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /></label>
-            <label className="block"><span className="text-xs font-semibold text-slate-700">Budget given (BDT)</span><input type="number" min="0" step="100" value={estimatedCost} onChange={(event) => setEstimatedCost(event.target.value)} required className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /></label>
+            <label className="block"><span className="text-xs font-semibold text-slate-700">Budget given (BDT)</span><input type="number" min="0" step="any" value={estimatedCost} onChange={(event) => setEstimatedCost(event.target.value)} required className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-700 outline-none focus:border-brand-400" /></label>
           </div>
 
           <label className="block"><span className="text-xs font-semibold text-slate-700">Priority</span><select value={priority} onChange={(event) => setPriority(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none focus:border-brand-400">{TASK_PRIORITIES.map((item) => <option key={item}>{item}</option>)}</select></label>

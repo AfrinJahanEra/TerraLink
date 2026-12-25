@@ -10,12 +10,22 @@ from app.core.errors import Invalid
 
 SATELLITE_MIN_HA = 1  # below this a lake is only a few 10 m satellite pixels wide
 MIN_OUTLINE_HA = 0.01
+# Bangladesh with a margin: south, west, north, east. An outline outside it is a slip (the wrong place on the map, or
+# latitude and longitude swapped), and would be measured against satellite scenes of somewhere else.
+BANGLADESH_BOX = (20.4, 88.0, 26.8, 92.9)
 
 
 def outline_polygon(points: list[list[float]], holes: list[list[list[float]]] | None = None) -> Polygon:
     """The outline (and any islands inside it) as a valid polygon, or 422 with the dialog's own words."""
     if len(points) < 3:
         raise Invalid("Click at least three points on the map around the water.", code="outline_too_short")
+    south, west, north, east = BANGLADESH_BOX
+    every_point = [*points, *(point for hole in holes or [] for point in hole)]
+    if any(not (south <= lat <= north and west <= lon <= east) for lat, lon in every_point):
+        raise Invalid(
+            "This outline is outside Bangladesh. Check the place on the map: latitude comes first, then longitude.",
+            code="outline_outside_bangladesh",
+        )
     ring = [(lon, lat) for lat, lon in points]
     polygon = Polygon(ring, [[(lon, lat) for lat, lon in hole] for hole in holes or [] if len(hole) >= 3])
     if not polygon.is_valid:

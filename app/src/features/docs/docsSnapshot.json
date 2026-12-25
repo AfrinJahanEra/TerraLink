@@ -66,7 +66,7 @@
       "file": "segformer_b0.onnx",
       "role": "Satellite waste segmentation (the one the backend uses)",
       "metrics": "MARIDA+MADOS test: macro F1 0.893, debris F1 0.712; 28 ms per tile on CPU",
-      "licence": "Encoder starts from nvidia/mit-b0"
+      "licence": "Encoder starts from nvidia/mit-b0: NVIDIA SegFormer licence, non-commercial use"
     },
     {
       "name": "unet_r34",

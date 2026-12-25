@@ -1,10 +1,10 @@
 import { Check, Circle, LoaderCircle, Send } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { VOLUNTEER_STATUS, canAsk, formProgress, missingFromDraft, nextMilestone, sitesBody, withChoice } from '@/domain/volunteer'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
-import { api } from '@/shared/services/api'
+import { api, session } from '@/shared/services/api'
 import { cn } from '@/shared/utils/cn'
 import { useAction, useLoad } from './useLoad'
 
@@ -43,6 +43,45 @@ export function VolunteerProfilePage() {
   if (!form.data) return <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">{form.error || 'Your details could not be loaded.'}</p>
   // The form starts from what the server holds; it is not rebuilt when the server's copy is refreshed after a change.
   return <ProfileForm form={form} />
+}
+
+/**
+ * "Delete my account": what identifies the volunteer is removed (phone, area, lakes, requests), open offers are cancelled, and they
+ * are signed out for good. Certificates they earned stay as a record of the work, without their name.
+ */
+function DeleteAccount() {
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+  const [state, setState] = useState({ busy: false, problem: '' })
+
+  async function confirm() {
+    setState({ busy: true, problem: '' })
+    try {
+      await api.delete('/me/volunteer')
+      await session.signOut()
+      navigate('/', { replace: true })
+    } catch (error) {
+      setState({ busy: false, problem: error instanceof Error ? error.message : 'The account could not be deleted. Try again.' })
+    }
+  }
+
+  return (
+    <section aria-label="Delete my account" className={card}>
+      <h2 className="text-sm font-semibold text-slate-900">Delete my account</h2>
+      {asking ? (
+        <>
+          <p className="mt-2 text-xs leading-5 text-slate-600">This removes your details and cancels any open offers, and you are signed out. It cannot be undone. Certificates you earned stay, without your name.</p>
+          {state.problem && <p role="alert" className="mt-2 text-xs font-medium text-rose-600">{state.problem}</p>}
+          <div className="mt-3 flex gap-2">
+            <Button type="button" disabled={state.busy} onClick={confirm} className="bg-rose-600 hover:bg-rose-700">{state.busy ? 'Deleting…' : 'Yes, delete my account'}</Button>
+            <Button type="button" variant="secondary" disabled={state.busy} onClick={() => setAsking(false)}>Keep it</Button>
+          </div>
+        </>
+      ) : (
+        <Button type="button" variant="secondary" className="mt-3 w-full" onClick={() => setAsking(true)}>Delete my account…</Button>
+      )}
+    </section>
+  )
 }
 
 function ProfileForm({ form }) {
@@ -160,6 +199,7 @@ function ProfileForm({ form }) {
             ) : <p className="mt-4 text-xs leading-5 text-slate-500">{status.volunteer}</p>}
             {ask.error && <p role="alert" className="mt-2 text-xs font-medium leading-5 text-rose-600">{ask.error.message}</p>}
           </section>
+          <DeleteAccount />
         </aside>
       </div>
     </div>

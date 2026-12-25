@@ -1,9 +1,10 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { FIELD_ROLE } from '@/domain/tasks'
 import { Button } from '@/shared/components/Button'
 import { APP_ROLES, defaultAppRole } from './appRoles'
 import { AccountProblem, DeliveryFields, SignInPanel } from './SignInPanel'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 const roles = ['Project Manager', FIELD_ROLE, 'Office Operator', 'GIS Analyst', 'Finance Officer']
 const field = 'mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-700 outline-none focus:border-brand-400 sm:text-xs'
@@ -11,6 +12,7 @@ const label = 'text-xs font-semibold text-slate-700'
 
 /** `accounts` is only given to the admin (accounts.manage): it adds the sign-in controls to adding and editing a person. */
 export function MemberModal({ open, member, onClose, onSave, accounts = null, onAccountDone = () => {} }) {
+  const dialogRef = useDialogFocus(onClose)
   const [name, setName] = useState(member?.name ?? '')
   const [role, setRole] = useState(member?.role ?? FIELD_ROLE)
   const [email, setEmail] = useState(member?.email ?? '')
@@ -23,14 +25,6 @@ export function MemberModal({ open, member, onClose, onSave, accounts = null, on
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
 
   if (!open) return null
 
@@ -41,7 +35,7 @@ export function MemberModal({ open, member, onClose, onSave, accounts = null, on
       setError(null)
       setSaving(true)
       try {
-        await accounts.create({ email: email.trim(), name: name.trim(), role: appRole, jobTitle: role, delivery, password })
+        await accounts.create({ email: email.trim(), name: name.trim(), role: appRole, jobTitle: role, delivery, password, availability, capacity: role === FIELD_ROLE ? Number(capacity) : null })
         onAccountDone(`${name.trim()} added with a sign-in.`)
       } catch (failure) {
         setError(failure)
@@ -54,7 +48,7 @@ export function MemberModal({ open, member, onClose, onSave, accounts = null, on
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
+    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" />
       <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white shadow-pop">
         <div className="flex items-center justify-between gap-3 px-5 pt-4">

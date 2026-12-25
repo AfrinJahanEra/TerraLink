@@ -10,10 +10,10 @@ from datetime import date
 import asyncpg
 
 from app.core.clock import today_in_dhaka
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.repositories.meetings import MeetingsRepository
 from app.repositories.notifications import NotificationsRepository
-from app.schemas.meetings import MeetingIn, MeetingOut
+from app.schemas.meetings import MeetingCancelIn, MeetingIn, MeetingOut, MeetingPatchIn
 from app.schemas.team import Member
 from app.services import notify
 from app.services import workflow as w
@@ -91,23 +91,75 @@ class MeetingsService:
             attendees = [by.id, *await repo.members_by_email(guests)]
             await repo.add_attendees(meeting_id, list(dict.fromkeys(attendees)))
             await repo.add_guests(meeting_id, guests)
-            # The link goes to everyone picked, once the meeting is saved. Without a link there is nothing to send.
-            if meet_url:
-                names = await repo.names_by_email(guests)
-                await notify.meeting_invites(connection, meeting_id, [(g, names.get(g)) for g in guests])
+            # Everyone picked is emailed once the meeting is saved: with the video link when there is one, and with just the
+            # time and place when there is not (Google is optional).
+            names = await repo.names_by_email(guests)
+            await notify.meeting_invites(connection, meeting_id, [(g, names.get(g)) for g in guests])
         return await self._one(meeting_id), True
 
     async def resend(self, by: Member, meeting_id: str) -> dict:
         """Sends the link again to the people whose latest invitation failed, and to no one else."""
         meeting = await self.get(by, meeting_id)
-        if not meeting.meet_url:
-            raise Invalid("This meeting has no link to send.", code="no_link")
+        if meeting.status == "cancelled":
+            raise Conflict("This meeting was cancelled, so there is nothing to send.", code="already_cancelled")
         async with self.pool.acquire() as connection, connection.transaction():
             # Lock the meeting so two clicks at once cannot queue the same invitation twice.
             await connection.execute("select 1 from meetings where id = $1 for update", meeting_id)
             failed = await NotificationsRepository(connection).failed_invites(meeting_id)
             queued = await notify.meeting_invites(connection, meeting_id, failed)
         return {"queued": queued}
+
+    async def update(self, by: Member, meeting_id: str, patch: MeetingPatchIn) -> MeetingOut:
+        """The organiser, or any manager, changes a meeting that has not happened or been cancelled. Everyone invited
+        is told what is different. (The Google Calendar event is changed by the browser that holds the Google sign-in.)"""
+        changes = {key: getattr(patch, key) for key in patch.model_fields_set if getattr(patch, key) is not None}
+        if not changes:
+            raise Invalid("Nothing to change.", code="nothing_to_change")
+        async with self.pool.acquire() as connection, connection.transaction():
+            repo = MeetingsRepository(connection)
+            current = await repo.lock(meeting_id)
+            self._must_be_changeable(by, current)
+            if "title" in changes:
+                changes["title"] = w.need_text(changes["title"], 3, "Give the meeting a title.", code="title_needed")
+            if "date" in changes and changes["date"] < (self.today or today_in_dhaka()):
+                raise Invalid("The meeting date can't be in the past.", code="date_in_past")
+            shown = []
+            for key, label in (
+                ("date", "Date"),
+                ("start_time", "Start"),
+                ("duration_minutes", "Length"),
+                ("title", "Title"),
+            ):
+                if key in changes and changes[key] != current[key]:
+                    shown.append([label, f"{current[key]} → {changes[key]}"])
+            await repo.update(meeting_id, changes)
+            if shown:
+                await notify.meeting_changed(
+                    connection, meeting_id, await repo.recipients(meeting_id, except_member=by.id), shown
+                )
+        return await self._one(meeting_id)
+
+    async def cancel(self, by: Member, meeting_id: str, data: MeetingCancelIn) -> MeetingOut:
+        """Cancels a meeting that has not been cancelled. Everyone invited is told, and reminders stop."""
+        async with self.pool.acquire() as connection, connection.transaction():
+            repo = MeetingsRepository(connection)
+            current = await repo.lock(meeting_id)
+            self._must_be_changeable(by, current)
+            reason = (data.reason or "").strip() or None
+            await repo.cancel(meeting_id, by.id, reason)
+            await notify.meeting_cancelled(
+                connection, meeting_id, await repo.recipients(meeting_id, except_member=by.id)
+            )
+        return await self._one(meeting_id)
+
+    @staticmethod
+    def _must_be_changeable(by: Member, meeting) -> None:
+        if meeting is None:
+            raise NotFound("No such meeting.")
+        if by.app_role != "manager" and meeting["organizer_id"] != by.id:
+            raise Forbidden("Only the person who set up the meeting, or a manager, can change it.")
+        if meeting["status"] == "cancelled":
+            raise Conflict("This meeting was already cancelled.", code="already_cancelled")
 
     async def _one(self, meeting_id: str) -> MeetingOut:
         meeting = await MeetingsRepository(self.pool).get(meeting_id)

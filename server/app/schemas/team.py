@@ -22,6 +22,8 @@ class Member(BaseModel):
     capacity: int | None
     # The manager a field coordinator reports to. None = every manager sees them.
     manager_id: UUID | None = None
+    # Invited, and has not opened the invitation yet: they cannot see work, so they cannot be given any.
+    invite_pending: bool = False
 
 
 class RosterMember(BaseModel):

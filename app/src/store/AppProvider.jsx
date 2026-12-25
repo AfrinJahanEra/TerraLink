@@ -11,6 +11,7 @@ import { clearPhotos } from '@/shared/services/photoStore'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
 import { useLocalStorage } from '@/shared/hooks/useLocalStorage'
 import { api, apiMode } from '@/shared/services/api'
+import { cancelCalendarEvent, forgetGoogleSignIn, getGoogleCalendarConfiguration } from '@/shared/services/calendar'
 import { createApiActions, inviteStatuses, queuedInvites } from './apiActions'
 import { useWorkspace } from './useWorkspace'
 import { useAuth } from './useAuth'
@@ -109,6 +110,14 @@ function workspaceReducer(state, action) {
           [action.payload.siteId]: action.payload,
         },
       }
+    case 'REVOKE_DECISION': {
+      // Withdrawing a decision removes it and the status it set, so the lake shows what its measurements and reports say.
+      const decisions = { ...state.decisions }
+      const siteUpdates = { ...state.siteUpdates }
+      delete decisions[action.payload.siteId]
+      delete siteUpdates[action.payload.siteId]
+      return { ...state, decisions, siteUpdates }
+    }
     case 'ADD_SITE':
       return { ...state, customSites: [...state.customSites, action.payload] }
     case 'ADD_TASK_BUDGET':
@@ -342,6 +351,25 @@ export function AppProvider({ children }) {
   const recordDecision = useCallback((decision) => {
     guard('sites.decide', 'Only the project manager can record a review decision.')
     dispatch({ type: 'RECORD_DECISION', payload: decision })
+  }, [dispatch, guard])
+
+  /** Changes a meeting's title, agenda, date, start or length. */
+  const changeMeeting = useCallback((meetingId, changes) => {
+    guard('schedule.manage', 'Only the project manager can change a meeting.')
+    dispatch({ type: 'UPDATE_MEETING', payload: { meetingId, changes } })
+  }, [dispatch, guard])
+
+  /** Cancels a meeting. Resolves { googleRemoved }: whether its Google Calendar event is gone too (the demo has none). */
+  const cancelMeeting = useCallback(async (meetingId, reason) => {
+    guard('schedule.manage', 'Only the project manager can cancel a meeting.')
+    dispatch({ type: 'UPDATE_MEETING', payload: { meetingId, changes: { status: 'cancelled', cancelReason: reason || '' } } })
+    return { googleRemoved: true }
+  }, [dispatch, guard])
+
+  /** Undoes the lake's decision (a wrong click). The reason is kept with the history on the server. */
+  const revokeDecision = useCallback((siteId) => {
+    guard('sites.decide', 'Only the project manager can withdraw a review decision.')
+    dispatch({ type: 'REVOKE_DECISION', payload: { siteId } })
   }, [dispatch, guard])
 
   /** Adds a water body from a drawn outline. Returns the new site id. */
@@ -683,7 +711,10 @@ export function AppProvider({ children }) {
     dispatch({ type: 'RESET_DEMO' })
     void clearPhotos()
   }, [dispatch, guard])
-  const signOut = useCallback(() => (apiMode ? auth.signOut() : setRoleId(null)), [auth, setRoleId])
+  const signOut = useCallback(() => {
+    forgetGoogleSignIn() // the next person at this browser must not create events in this manager's calendar
+    return apiMode ? auth.signOut() : setRoleId(null)
+  }, [auth, setRoleId])
 
   // With the API each action goes to its endpoint instead of the reducer. The local versions above stay for the demo without a server.
   const live = useMemo(() => {
@@ -703,15 +734,26 @@ export function AppProvider({ children }) {
     })
     return {
       ...actions,
+      // The server cancels the meeting and tells everyone; the Google event is removed here, in the manager's browser, which holds the Google sign-in.
+      async cancelMeeting(meetingId, reason) {
+        guard('schedule.manage', 'Only the project manager can cancel a meeting.')
+        const meeting = workspace.meetings.find((item) => item.id === meetingId)
+        await actions.cancelMeeting(meetingId, reason)
+        const removed = await cancelCalendarEvent(meeting?.googleEventId).catch(() => false)
+        return { googleRemoved: !meeting?.googleEventId || removed }
+      },
       // The Google event is made here, in the manager's browser; the server then stores the meeting and who is in it.
       async scheduleMeeting({ task = null, siteId = '', title, date, startTime, durationMinutes, agenda, guests }) {
         guard('schedule.manage', 'Only the project manager can schedule meetings.')
         const site = sites.find((item) => item.id === (task?.siteId ?? siteId))
         const meeting = { id: 'MTG-new', title, date, startTime, durationMinutes, agenda }
-        const result = await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification, sendEmails: false })
+        // Google is optional: without it the meeting is saved with no video link and everyone is still emailed the details.
+        const result = getGoogleCalendarConfiguration().configured
+          ? await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification, sendEmails: false })
+          : { meetUrl: '', calendarUrl: '', eventId: '', logs: [] }
         const saved = await actions.saveMeeting({
           ...meeting, siteId: site?.id ?? '', taskId: task?.id ?? '', guests: guests.map((guest) => guest.email),
-          meetUrl: result.meetUrl, calendarUrl: result.calendarUrl,
+          meetUrl: result.meetUrl, calendarUrl: result.calendarUrl, googleEventId: result.eventId,
         })
         // The server emails the link once the meeting is saved; these let the dialog follow each one and send again.
         return {
@@ -722,7 +764,7 @@ export function AppProvider({ children }) {
         }
       },
     }
-  }, [guard, recordNotification, refresh, role, setMyReportIds, setReportTokens, sites, workspace.teamMembers])
+  }, [guard, recordNotification, refresh, role, setMyReportIds, setReportTokens, sites, workspace.meetings, workspace.teamMembers])
 
   const value = useMemo(
     () => ({
@@ -754,6 +796,9 @@ export function AppProvider({ children }) {
       addNotificationLog: recordNotification,
       budgetSummary,
       recordDecision,
+      revokeDecision,
+      changeMeeting,
+      cancelMeeting,
       addSite,
       addTaskBudget,
       scheduleMeeting,
@@ -774,7 +819,7 @@ export function AppProvider({ children }) {
       ...live,
       reportTokens,
     }),
-    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, revokeDecision, changeMeeting, cancelMeeting, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

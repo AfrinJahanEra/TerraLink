@@ -38,7 +38,7 @@ export function PublicLayout() {
             ))}
           </nav>
           <div className="col-start-3 flex items-center gap-2">
-            <Link to="/volunteer/login" className="hidden h-9 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white sm:inline-flex">Volunteer login</Link>
+            <Link to="/volunteer/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white sm:px-3"><span className="sm:hidden">Volunteer</span><span className="hidden sm:inline">Volunteer login</span></Link>
             <Link to="/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Staff log in</Link>
           </div>
         </div>

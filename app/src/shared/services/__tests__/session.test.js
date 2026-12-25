@@ -142,3 +142,55 @@ test('a password cannot be set without a link session, and a weak one is explain
   weak.session.adopt({ access_token: 'inv', refresh_token: 'rt' })
   await assert.rejects(weak.session.setPassword('password'), /longer/)
 })
+
+test('a tab that slept takes the session another tab renewed instead of spending its old token', async () => {
+  const storage = memory()
+  const first = make([reply(200, token)], { storage })
+  await first.session.signIn('a@b.co', 'secret') // this tab holds r1
+  // Another tab renewed the session meanwhile: the shared storage now holds r2.
+  storage.setItem('terralink.session', JSON.stringify({ access_token: 'a2', refresh_token: 'r2', expires_at: 9_999_999_999 }))
+  assert.equal(await first.session.refresh(), true)
+  assert.equal(first.session.accessToken(), 'a2')
+  assert.equal(first.calls.length, 1) // only the sign-in: no refresh request was made with the old token
+})
+
+test('a refused old token does not end a session another tab already renewed', async () => {
+  const storage = memory()
+  const slow = make([reply(200, token), reply(400, {})], { storage })
+  await slow.session.signIn('a@b.co', 'secret')
+  const refreshing = slow.session.refresh() // asks with r1 ...
+  storage.setItem('terralink.session', JSON.stringify({ access_token: 'a2', refresh_token: 'r2', expires_at: 9_999_999_999 })) // ... while another tab stores r2
+  assert.equal(await refreshing, true)
+  assert.equal(slow.session.isSignedIn(), true)
+  assert.equal(slow.session.accessToken(), 'a2')
+})
+
+test('a busy sign-in service (429) does not end the session either', async () => {
+  const busy = make([reply(200, token), reply(429, {})])
+  await busy.session.signIn('a@b.co', 'secret')
+  assert.equal(await busy.session.refresh(), false)
+  assert.equal(busy.session.isSignedIn(), true)
+})
+
+test('another tab signing out signs this one out', async () => {
+  const storage = memory()
+  const tab = make([reply(200, token)], { storage })
+  await tab.session.signIn('a@b.co', 'secret')
+  const seen = []
+  tab.session.subscribe((next) => seen.push(next))
+  storage.removeItem('terralink.session')
+  assert.equal(tab.session.reload(), true)
+  assert.equal(tab.session.isSignedIn(), false)
+  assert.deepEqual(seen, [null])
+  assert.equal(tab.session.reload(), false) // nothing more changed
+})
+
+test('asking for a password reset always looks the same, and says when it could not be reached', async () => {
+  const known = make([reply(200, {})])
+  await known.session.recover('a@b.co', 'https://app.test/set-password')
+  assert.equal(known.calls[0].url, 'http://auth.test/auth/v1/recover')
+  assert.deepEqual(JSON.parse(known.calls[0].init.body), { email: 'a@b.co', redirect_to: 'https://app.test/set-password' })
+  const unknown = make([reply(404, {})]) // an unknown email must not give a different answer
+  await unknown.session.recover('nobody@b.co')
+  await assert.rejects(make([new Error('offline')]).session.recover('a@b.co'), /Could not be reached/)
+})

@@ -8,6 +8,7 @@ from uuid import uuid4
 import asyncpg
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
@@ -26,6 +27,7 @@ from app.mcp.server import build_mcp
 from app.ml.waste_detector import DetectorUnavailable, WasteDetector
 
 API_VERSION = "0.1.0"
+MAX_JSON_BYTES = 1_000_000  # one megabyte of JSON; photos and PDFs are multipart uploads with their own caps
 log = logging.getLogger("terralink.api")
 
 
@@ -47,6 +49,12 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
                 log.warning("%s", error.message)
         if app.state.vision_verifier is not None:
             log.info("OpenRouter vision fallback enabled (%s)", ", ".join(app.state.vision_verifier.models))
+        if settings.turnstile_secret:
+            # A silent trap otherwise: the secret makes every public submit demand a token the web app cannot make.
+            log.warning(
+                "TURNSTILE_SECRET is set, but the web app has no human-check widget: public reports, photo uploads and "
+                "volunteer sign-ups will be refused. Leave TURNSTILE_SECRET empty until the widget is added."
+            )
         async with app.state.mcp.session_manager.run():  # the MCP server at /mcp (docs/MCP.md)
             yield
         if app.state.vision_verifier is not None:
@@ -56,7 +64,17 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
         if opened:
             await opened.close()
 
-    app = FastAPI(title="TerraLink API", version=API_VERSION, lifespan=lifespan)
+    # The interactive pages list every route, admin ones included, so they are off in production unless asked for.
+    # Everything inside the server that needs the schema calls app.openapi() directly and is not affected.
+    show_api_docs = settings.expose_api_docs or not settings.is_production
+    app = FastAPI(
+        title="TerraLink API",
+        version=API_VERSION,
+        lifespan=lifespan,
+        docs_url="/docs" if show_api_docs else None,
+        redoc_url="/redoc" if show_api_docs else None,
+        openapi_url="/openapi.json" if show_api_docs else None,
+    )
     configure_logging(json_logs=settings.is_production)
     app.state.settings = settings
     app.state.pool = pool
@@ -75,12 +93,26 @@ def create_app(settings: Settings | None = None, pool: asyncpg.Pool | None = Non
     async def request_logging_and_headers(request: Request, call_next):
         req_id = (request.headers.get("x-request-id") or "").strip() or uuid4().hex[:16]
         started = time.perf_counter()
-        response = await call_next(request)
+        # No form or comment is anywhere near this size, so a bigger JSON body is a mistake or an attack. Uploads are
+        # multipart (photos 10 MB, PDFs 25 MB, capped where they are read) and are not affected.
+        declared = request.headers.get("content-length", "")
+        if "json" in request.headers.get("content-type", "") and declared.isdigit() and int(declared) > MAX_JSON_BYTES:
+            response = JSONResponse(
+                status_code=413,
+                content={
+                    "error": {"code": "too_large", "message": "That request is too large to send.", "details": None}
+                },
+            )
+        else:
+            response = await call_next(request)
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         response.headers["X-Request-ID"] = req_id
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if settings.is_production:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         log.info(
             "%s %s -> %s",
             request.method,

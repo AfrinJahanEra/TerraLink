@@ -42,6 +42,8 @@ export function taskBody(task, teamMembers) {
     description: trim(task.description) || null,
     site_id: task.siteId,
     report_id: task.reportId || null,
+    // A task made from a satellite waste finding names it, so the finding is linked to the task and cannot be given a second.
+    satellite_detection_id: task.satelliteDetectionId || null,
     assignee_id: memberIdFor(teamMembers, { id: task.assigneeId, name: task.assignee }),
     due_date: isoDay(task.dueDate),
     priority: task.priority ?? 'Medium',
@@ -148,7 +150,33 @@ export function inviteStatuses(lines, rows) {
   })
 }
 
-export function createApiActions({ api, refresh, teamMembers, rememberReport = () => {}, offline = {} }) {
+const JOB_POLL_MS = 2000
+const JOB_GIVE_UP_MS = 120000
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * The server's own measurement of the image near a date. It answers at once when it already has one, and otherwise queues a
+ * job that takes a few seconds to a minute: this waits for it. The server saves the measurement it made itself, so what is
+ * stored is exactly what its method produced, whatever this browser showed.
+ */
+export async function serverObservationId(api, siteId, observation, { sleep = wait, pollMs = JOB_POLL_MS, giveUpMs = JOB_GIVE_UP_MS } = {}) {
+  const date = observation?.requestedDate || isoDay(observation?.acquiredAt)
+  if (!date) throw new Error('This measurement has no date to save it under. Choose the dates again.')
+  const answer = await api.post('/satellite/observations', { site_id: siteId, date, window_days: observation.windowDays ?? 15 })
+  if (answer.status === 'cached') return answer.observation.id
+  for (let waited = 0; waited < giveUpMs; waited += pollMs) {
+    await sleep(pollMs)
+    const job = await api.get(`/satellite/jobs/${answer.job_id}`)
+    if (job.status === 'succeeded') {
+      if (job.result?.observation_id) return job.result.observation_id
+      throw new Error(`The server found no usable satellite image near ${date}. Try other dates.`)
+    }
+    if (job.status === 'failed') throw new Error(job.error || 'The satellite measurement failed. Try again in a moment.')
+  }
+  throw new Error('The server is still measuring the images. Try saving again in a minute.')
+}
+
+export function createApiActions({ api, refresh, teamMembers, rememberReport = () => {}, offline = {}, polling = {} }) {
   /** Send a change, then pull the new workspace. The refresh failing must not turn a saved change into an error. */
   async function change(request) {
     const result = await request
@@ -161,6 +189,7 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
 
   return {
     recordDecision: (decision) => change(api.post(`/sites/${encodeURIComponent(decision.siteId)}/decisions`, { status: decision.status, note: trim(decision.note) })),
+    revokeDecision: (siteId, reason) => change(api.post(`/sites/${encodeURIComponent(siteId)}/decisions/revoke`, { reason: trim(reason) })),
 
     async addSite(site) {
       const saved = await change(api.post('/sites', {
@@ -259,6 +288,15 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       google_event_id: meeting.googleEventId || null,
     })),
 
+    changeMeeting: (meetingId, changes) => change(api.patch(`/meetings/${encodeURIComponent(meetingId)}`, {
+      ...(changes.title !== undefined ? { title: trim(changes.title) } : {}),
+      ...(changes.agenda !== undefined ? { agenda: trim(changes.agenda) } : {}),
+      ...(changes.date !== undefined ? { date: isoDay(changes.date) } : {}),
+      ...(changes.startTime !== undefined ? { start_time: changes.startTime } : {}),
+      ...(changes.durationMinutes !== undefined ? { duration_minutes: Number(changes.durationMinutes) } : {}),
+    })),
+    cancelMeeting: (meetingId, reason) => change(api.post(`/meetings/${encodeURIComponent(meetingId)}/cancel`, { reason: trim(reason) || null })),
+
     /** The history rows about one meeting, for following its invitations as they go out. */
     meetingEmails: (meetingId) => api.get(`/communications?meeting=${encodeURIComponent(meetingId)}`),
     /** Sends the link again to the people it failed for. Resolves to { queued }. */
@@ -277,13 +315,23 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       role: account.role,
       job_title: account.jobTitle || null,
       delivery: account.delivery,
+      // What the dialog asked for (availability and the most open tasks) is kept, not replaced by the server's defaults.
+      availability: account.availability || null,
+      capacity: account.capacity || null,
       password: account.delivery === 'password' ? account.password : null,
     })),
     changeAccount: (memberId, changes) => change(api.patch(`/admin/accounts/${encodeURIComponent(memberId)}`, accountBody(changes))),
     setAccountPassword: (memberId, password) => change(api.post(`/admin/accounts/${encodeURIComponent(memberId)}/password`, { password })),
     resendInvite: (memberId) => api.post(`/admin/accounts/${encodeURIComponent(memberId)}/invite`),
 
-    saveComparison: unavailable(offline.saveComparison ?? 'Saving a satellite measurement arrives with the satellite release of the server.'),
+    async saveComparison(comparison) {
+      if (!comparison?.siteId) throw new Error('Choose a water body first.')
+      const [earlier, later] = await Promise.all([
+        serverObservationId(api, comparison.siteId, comparison.earlier, polling),
+        serverObservationId(api, comparison.siteId, comparison.later, polling),
+      ])
+      return change(api.post('/satellite/comparisons', { site_id: comparison.siteId, earlier_obs_id: earlier, later_obs_id: later }))
+    },
     resetDemo: unavailable(offline.resetDemo ?? 'The demo cannot be reset from the app while it is connected to the server.'),
   }
 }

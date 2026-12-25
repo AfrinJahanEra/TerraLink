@@ -27,11 +27,12 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
   const { can, saveComparison } = useApp()
   const { earlier, later, result, siteReport, saved } = comparison
   const [tab, setTab] = useState('summary')
+  const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState(dates)
   const [formError, setFormError] = useState('')
   const [hotspotId, setHotspotId] = useState('')
-  const [notice, showNotice] = useNotice(3500)
+  const [notice, showNotice, noticeTone] = useNotice(3500)
   const hotspot = siteReport.wasteReports.find((report) => report.id === hotspotId) ?? null
   const loading = earlier.state === 'loading' || later.state === 'loading'
   const verdict = result ? VERDICT[result.verdict] : null
@@ -61,11 +62,14 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
   }
 
   async function save() {
+    setSaving(true)
     try {
       await saveComparison({ siteId: site.id, earlier: earlier.observation, later: later.observation, result })
       showNotice('Measurement saved to the site record.')
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : 'The measurement could not be saved.')
+      showNotice(error instanceof Error ? error.message : 'The measurement could not be saved.', 'error')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -119,7 +123,7 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
               )}
             </div>
             {result && can('measurement.save') && (
-              <Button type="button" onClick={save} disabled={saved} className="mt-4 h-10 w-full">{saved ? <><Check size={15} />Saved to site record</> : 'Save to site record'}</Button>
+              <Button type="button" onClick={save} disabled={saved || saving} className="mt-4 h-10 w-full">{saved ? <><Check size={15} />Saved to site record</> : saving ? 'Saving… the server is measuring the images' : 'Save to site record'}</Button>
             )}
             {siteReport.pdf.error && <p role="alert" className="mt-2 text-xs font-medium text-rose-600">{siteReport.pdf.error}</p>}
           </section>
@@ -138,7 +142,7 @@ export function SatelliteComparison({ site, comparison, dates, onDatesChange, fi
       {hotspot && later.observation && (
         <HotspotEvidenceCard site={site} report={hotspot} later={later.observation} pdf={siteReport.pdf} onDownloadPdf={siteReport.downloadPdf} onClose={() => setHotspotId('')} />
       )}
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </>
   )
 }

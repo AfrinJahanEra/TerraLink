@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { publicShape } from '../workspaceSync.js'
-import { accountBody, createApiActions, draftBody, expenseBody, expenseResult, inviteStatuses, memberBody, memberIdFor, planBody, queuedInvites, reportBody, taskBody } from '../apiActions.js'
+import { accountBody, createApiActions, serverObservationId, draftBody, expenseBody, expenseResult, inviteStatuses, memberBody, memberIdFor, planBody, queuedInvites, reportBody, taskBody } from '../apiActions.js'
 
 const team = [
   { id: 'u-1', name: 'Nusrat Jahan', role: 'Project Manager' },
@@ -39,9 +39,15 @@ test('a plan change sends only what changed, in the API names', () => {
 test('a new task carries the assignee id, not the name', () => {
   const body = taskBody({ title: ' Clear ', description: '', siteId: 'hatirjheel', assignee: 'Rahim Uddin', dueDate: '2026-12-20', estimatedCost: 900, reportId: 'RPT-001' }, team)
   assert.deepEqual(body, {
-    title: 'Clear', description: null, site_id: 'hatirjheel', report_id: 'RPT-001', assignee_id: 'u-2', due_date: '2026-12-20',
-    priority: 'Medium', estimated_cost: 900, notify_email: true, notify_calendar: true,
+    title: 'Clear', description: null, site_id: 'hatirjheel', report_id: 'RPT-001', satellite_detection_id: null, assignee_id: 'u-2',
+    due_date: '2026-12-20', priority: 'Medium', estimated_cost: 900, notify_email: true, notify_calendar: true,
   })
+})
+
+test('a task made from a satellite finding names the finding, so it cannot be given a second task', () => {
+  const body = taskBody({ title: 'Check it', siteId: 'ramna-lake', assignee: 'Rahim Uddin', dueDate: '2026-12-20', satelliteDetectionId: 'det-1' }, team)
+  assert.equal(body.satellite_detection_id, 'det-1')
+  assert.equal(body.report_id, null)
 })
 
 test('a team member keeps the job title under job_title', () => {
@@ -114,9 +120,49 @@ test('a report is remembered for "my reports" and returns the server id and toke
   assert.deepEqual([remembered[0].id, remembered[0].token, remembered[0].category], ['RPT-12', 'tok', 'waste'])
 })
 
-test('what the server cannot do yet says so plainly', async () => {
+const observation = (day) => ({ requestedDate: day, acquiredAt: `${day}T04:30:00Z`, windowDays: 15 })
+const instantly = { sleep: async () => {}, pollMs: 1, giveUpMs: 5 }
+
+test('saving a measurement asks the server for each image and then saves the pair', async () => {
+  const { made, calls, refreshed } = actions({
+    'POST /satellite/observations': { status: 'cached', observation: { id: 'obs-1' } },
+    'POST /satellite/comparisons': { id: 'CMP-1' },
+  })
+  await made.saveComparison({ siteId: 'ramna-lake', earlier: observation('2025-02-15'), later: observation('2026-02-15') })
+  const asked = calls.filter((call) => call.path === '/satellite/observations')
+  assert.deepEqual(asked.map((call) => call.body), [
+    { site_id: 'ramna-lake', date: '2025-02-15', window_days: 15 },
+    { site_id: 'ramna-lake', date: '2026-02-15', window_days: 15 },
+  ])
+  assert.deepEqual(calls.at(-1), { method: 'POST', path: '/satellite/comparisons', body: { site_id: 'ramna-lake', earlier_obs_id: 'obs-1', later_obs_id: 'obs-1' } })
+  assert.equal(refreshed(), 1) // and the workspace is read again, so the saved measurement shows
+})
+
+test('a measurement the server has to make is waited for, and the saved id is the one it made', async () => {
+  let polls = 0
+  const api = {
+    post: async () => ({ status: 'queued', job_id: 7 }),
+    get: async (path) => {
+      assert.equal(path, '/satellite/jobs/7')
+      polls += 1
+      return polls < 3 ? { status: 'running' } : { status: 'succeeded', result: { observation_id: 'obs-made' } }
+    },
+  }
+  assert.equal(await serverObservationId(api, 'ramna-lake', observation('2025-02-15'), instantly), 'obs-made')
+  assert.equal(polls, 3)
+})
+
+test('a measurement that finds no image, fails, or takes too long says so, in words a person can act on', async () => {
+  const queued = (job) => ({ post: async () => ({ status: 'queued', job_id: 1 }), get: async () => job })
+  await assert.rejects(serverObservationId(queued({ status: 'succeeded', result: { status: 'none' } }), 's', observation('2025-02-15'), instantly), /no usable satellite image near 2025-02-15/)
+  await assert.rejects(serverObservationId(queued({ status: 'failed', error: 'Earth Search is down' }), 's', observation('2025-02-15'), instantly), /Earth Search is down/)
+  await assert.rejects(serverObservationId(queued({ status: 'running' }), 's', observation('2025-02-15'), instantly), /still measuring/)
+  await assert.rejects(serverObservationId({ post: async () => ({}) }, 's', {}, instantly), /no date/)
+})
+
+test('a measurement cannot be saved without a water body', async () => {
   const { made } = actions()
-  await assert.rejects(made.saveComparison({}), /satellite/)
+  await assert.rejects(made.saveComparison({}), /Choose a water body/)
 })
 
 test('proof of work names the uploaded photos and the server does the rest', async () => {

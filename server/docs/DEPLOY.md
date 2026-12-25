@@ -39,7 +39,9 @@ Most other free hosts do not fit: a 512 MB web service cannot hold the models pl
    npx supabase@3.6.0 db push --remote
    ```
    Run them one at a time and type the real reference ID without angle brackets (the shell reads `<` as a redirect). Without `--remote`, `db push` targets a local Supabase stack, and the first line it prints names the target, so check that it says your hosted project.
-   Do not run `seed.sql`: it is demo data and a known admin password.
+   Do not run `seed.sql`: it is demo data and a known admin password. (The five reference lakes the app always shows are in a
+   migration now, so `db push` creates them without it; before, they were only in the seed and a hosted database had none, so a
+   budget or task for Dhanmondi Lake was refused with "No such water body".)
 3. Authentication, URL Configuration: set the Site URL to your Vercel address and add `https://<your-vercel-address>/set-password` to the redirect URLs (invite links land there).
 
 4. Authentication, SMTP: add your own SMTP settings (a Gmail app password works). The built-in sender allows only a few emails an hour.
@@ -48,8 +50,8 @@ Most other free hosts do not fit: a 512 MB web service cannot hold the models pl
 
 ```sql
 insert into public.team_members (id, auth_user_id, name, initials, email, job_title, app_role, can_sign_in)
-select id, id, 'Naybur Rahman Sinha', 'YN', email, 'Office Operator', 'admin', true
-from auth.users where email = 'sinha@advanced-ai-lab.com';
+select id, id, 'Your Name', 'YN', email, 'Office Operator', 'admin', true
+from auth.users where email = 'admin@your-organisation.example';  -- the email you used when adding the user above
 ```
 
 After that the admin makes everyone else from the Team page.

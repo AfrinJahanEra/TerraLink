@@ -64,21 +64,58 @@ def test_ip_rate_limiter_enforces_window_and_isolates_ips():
     limiter.check("public_submit", "1.2.3.4", limit=2, window_seconds=60.0, now=161.0)
 
 
-def test_client_ip_prefers_cloudflare_then_xff_then_socket():
-    req_cf = SimpleNamespace(
-        headers={"cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "10.0.0.1, 10.0.0.2"},
-        client=SimpleNamespace(host="127.0.0.1"),
+def _request(headers: dict, host: str | None, **settings) -> SimpleNamespace:
+    """A stand-in for a Starlette request whose app carries settings (client_ip reads them from app.state)."""
+    state = SimpleNamespace(settings=SimpleNamespace(**settings))
+    return SimpleNamespace(
+        headers=headers,
+        client=SimpleNamespace(host=host) if host else None,
+        app=SimpleNamespace(state=state),
     )
-    assert client_ip(req_cf) == "203.0.113.9"
 
-    req_xff = SimpleNamespace(
-        headers={"x-forwarded-for": "198.51.100.4, 10.0.0.2"},
-        client=SimpleNamespace(host="127.0.0.1"),
-    )
-    assert client_ip(req_xff) == "198.51.100.4"
 
-    req_direct = SimpleNamespace(headers={}, client=SimpleNamespace(host="192.0.2.5"))
-    assert client_ip(req_direct) == "192.0.2.5"
+def test_client_ip_ignores_headers_a_client_can_forge_by_default():
+    # Nothing is trusted unless an operator names a header: a made-up CF-Connecting-IP must not give a fresh bucket.
+    forged = {"cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "10.0.0.1, 10.0.0.2"}
+    assert client_ip(_request(forged, "192.0.2.5")) == "192.0.2.5"
+    assert client_ip(_request({}, None)) == "unknown"
+    # A request object that has no app (as in older tests) is still handled.
+    assert client_ip(SimpleNamespace(headers=forged, client=SimpleNamespace(host="192.0.2.7"))) == "192.0.2.7"
+
+
+def test_client_ip_trusts_only_the_header_an_operator_names():
+    behind_cloudflare = {"client_ip_header": "cf-connecting-ip", "client_ip_hops": 1}
+    both = {"cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.4"}
+    assert client_ip(_request(both, "127.0.0.1", **behind_cloudflare)) == "203.0.113.9"
+    # The header is named but absent (a direct call): fall back to the socket, never to another header.
+    assert client_ip(_request({"x-forwarded-for": "198.51.100.4"}, "127.0.0.1", **behind_cloudflare)) == "127.0.0.1"
+
+    # Behind one proxy of ours, the right-most X-Forwarded-For entry is what that proxy saw; the rest is client input.
+    behind_caddy = {"client_ip_header": "X-Forwarded-For", "client_ip_hops": 1}
+    spoofed = {"x-forwarded-for": "1.1.1.1, 2.2.2.2, 198.51.100.4"}
+    assert client_ip(_request(spoofed, "10.0.0.2", **behind_caddy)) == "198.51.100.4"
+    two_hops = {"client_ip_header": "x-forwarded-for", "client_ip_hops": 2}
+    assert client_ip(_request(spoofed, "10.0.0.2", **two_hops)) == "2.2.2.2"
+    # A value longer than any address cannot be used to bloat the limiter's keys.
+    assert len(client_ip(_request({"cf-connecting-ip": "9" * 500}, "127.0.0.1", **behind_cloudflare))) <= 64
+
+
+def test_ip_rate_limiter_forgets_quiet_addresses_and_caps_its_size():
+    limiter = IpRateLimiter()
+    # A flood of different made-up addresses...
+    for number in range(limiter.SWEEP_EVERY):
+        limiter.check("public_submit", f"198.51.100.{number}", limit=5, window_seconds=60.0, now=100.0)
+    assert len(limiter._hits) == limiter.SWEEP_EVERY
+    # ...is cleared once their window has passed, the next time the limiter sweeps.
+    for number in range(limiter.SWEEP_EVERY):
+        limiter.check("public_submit", "203.0.113.1", limit=10_000, window_seconds=60.0, now=1000.0 + number)
+    assert len(limiter._hits) == 1
+
+    capped = IpRateLimiter()
+    capped.MAX_KEYS = 100
+    for number in range(400):
+        capped.check("public_submit", f"address-{number}", limit=5, window_seconds=60.0, now=100.0)
+    assert len(capped._hits) <= 100 + capped.SWEEP_EVERY
 
 
 # ---------------------------------------------------------------------------
@@ -202,3 +239,54 @@ async def test_security_headers_turnstile_and_public_rate_limit():
         assert r1.status_code == 200
         assert r2.status_code == 429
         assert "Retry-After" in r2.headers
+
+
+# ---------------------------------------------------------------------------
+# 6. Body size, production headers and the interactive API pages
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_oversized_json_body_is_refused_with_the_error_envelope():
+    app = create_app(settings=Settings())
+    app.state.pool = AsyncMock()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        big = await client.post(
+            "/api/v1/public/reports",
+            content=b'{"description": "' + b"x" * 1_100_000 + b'"}',
+            headers={"content-type": "application/json"},
+        )
+        assert big.status_code == 413
+        assert big.json()["error"]["code"] == "too_large"
+        assert big.headers["X-Request-ID"]
+        # A normal-sized body still reaches the route (here it fails validation, which is a 4xx but not 413).
+        small = await client.post("/api/v1/public/reports", json={"description": "x"})
+        assert small.status_code != 413
+
+
+@pytest.mark.asyncio
+async def test_production_hides_the_api_pages_and_sends_hsts_while_local_keeps_them():
+    production = Settings(app_env="production", supabase_service_role_key="service", supabase_anon_key="anon")
+    app = create_app(settings=production)
+    app.state.pool = AsyncMock()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert (await client.get(path)).status_code == 404
+        health = await client.get("/health")
+        assert "max-age" in health.headers["Strict-Transport-Security"]
+    # The server's own docs page still builds the API list from the schema.
+    assert app.openapi()["paths"]
+
+    opted_in = Settings(
+        app_env="production", supabase_service_role_key="service", supabase_anon_key="anon", expose_api_docs=True
+    )
+    shown = create_app(settings=opted_in)
+    shown.state.pool = AsyncMock()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=shown), base_url="http://test") as client:
+        assert (await client.get("/openapi.json")).status_code == 200
+
+    local = create_app(settings=Settings())
+    local.state.pool = AsyncMock()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=local), base_url="http://test") as client:
+        assert (await client.get("/docs")).status_code == 200
+        assert "Strict-Transport-Security" not in (await client.get("/health")).headers

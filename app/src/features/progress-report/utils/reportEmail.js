@@ -48,7 +48,7 @@ ${htmlTable(['Site', 'Water-area change', 'Status'], tables.sites.rows.map((row)
 ${heading('Costs')}
 ${htmlTable(tables.costs.head, [...tables.costs.rows, tables.costs.total], { alignRight: [1, 2, 3], boldLast: true })}
 ${link ? `<p style="margin:18px 0 0"><a href="${escapeHtml(link)}" style="display:inline-block;background:#1e6166;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;padding:10px 16px;border-radius:8px">Open the reports page</a></p>` : ''}
-<p style="margin:22px 0 0;font-size:12px;color:#64748b">This is sample data from the TerraLink prototype. Water-area figures appear only where a satellite measurement has been saved.</p>
+<p style="margin:22px 0 0;font-size:12px;color:#64748b">${report.sample ? 'This is sample data from the TerraLink prototype. ' : ''}Water-area figures appear only where a satellite measurement has been saved.</p>
 </div>
 </div>`
 }

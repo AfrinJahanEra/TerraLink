@@ -156,7 +156,7 @@ export function ReportReview({ report, site, onDone }) {
             <input type="date" min={todayInDhaka()} value={dueDate} onChange={(event) => setDueDate(event.target.value)} className={field(errors.dueDate)} />
           </Label>
           <Label text="Budget (BDT)" required error={errors.budget}>
-            <input type="number" min="0" step="100" inputMode="numeric" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="e.g. 3000" className={field(errors.budget)} />
+            <input type="number" min="0" step="any" inputMode="numeric" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="e.g. 3000" className={field(errors.budget)} />
           </Label>
         </fieldset>
       )}

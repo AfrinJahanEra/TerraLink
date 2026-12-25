@@ -3,10 +3,14 @@ import { SEVERITY } from '@/domain/waste'
 import { formatAcquired, formatHa, formatPercent, formatSignedHa } from '@/domain/observationFormat'
 import { formatShortDate } from '@/shared/utils/dates'
 
-/** Reports at this site in which the AI detected waste, newest first. */
+/**
+ * Reports at this site in which the AI detected waste, newest first. A report the manager rejected (a merged duplicate is
+ * closed the same way) proves nothing, and one that was fixed describes a problem that is gone, so neither counts as
+ * waste on the ground: otherwise a lake keeps asking for a cleanup that already happened.
+ */
 export function wasteReportsFor(reports, siteId) {
   return reports
-    .filter((report) => report.siteId === siteId && report.aiAnalysis?.hasWaste)
+    .filter((report) => report.siteId === siteId && report.aiAnalysis?.hasWaste && report.status !== 'rejected' && !report.resolved)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
 }
 

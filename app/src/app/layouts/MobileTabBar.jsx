@@ -1,8 +1,8 @@
-import { Award, Camera, Compass, Earth, HeartHandshake, Inbox, ListChecks, MapIcon, Users, Wallet, Waves } from 'lucide-react'
+import { Award, Camera, Compass, Earth, FileText, HeartHandshake, Inbox, ListChecks, MapIcon, PenLine, Users, Wallet, Waves } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
 
-const ICONS = { '/community': Inbox, '/sites': Waves, '/tasks': ListChecks, '/map': MapIcon, '/budget': Wallet, '/team': Users, '/report': Camera, '/explore': Compass, '/atlas': Earth, '/volunteers': HeartHandshake, '/volunteer': HeartHandshake, '/volunteer/assignments': ListChecks, '/volunteer/certificates': Award }
+const ICONS = { '/community': Inbox, '/sites': Waves, '/tasks': ListChecks, '/map': MapIcon, '/budget': Wallet, '/team': Users, '/report': Camera, '/explore': Compass, '/atlas': Earth, '/volunteers': HeartHandshake, '/volunteer': HeartHandshake, '/volunteer/assignments': ListChecks, '/volunteer/certificates': Award, '/documents': FileText, '/docs/edit': PenLine }
 
 /**
  * The main tabs on phones: a bar along the bottom of the screen, within reach of a thumb.

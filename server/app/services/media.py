@@ -116,8 +116,13 @@ class MediaService:
 
     async def staff_file(self, member: Member, media_id: UUID) -> tuple[bytes, str]:
         repo = MediaRepository(self.pool)
-        if member.app_role == "coordinator" and not await repo.coordinator_ok(media_id, member.id):
-            # Report photos are public; this is only for a coordinator who asked for someone else's proof or receipt.
-            if not await repo.public_ok(media_id):
+        if member.app_role == "coordinator":
+            # Report photos are public; beyond those, a coordinator may open only their own proof, receipts and uploads.
+            if not await repo.coordinator_ok(media_id, member.id) and not await repo.public_ok(media_id):
                 raise Forbidden("You can only open photos from your own tasks.", code="forbidden")
+        elif member.app_role != "manager":
+            # An admin (who never sees the programme) and a volunteer may open the report photos anyone can see, but not
+            # a receipt or proof of work, even if they somehow learn its id.
+            if not await repo.public_ok(media_id):
+                raise Forbidden("You can only open report photos.", code="forbidden")
         return await self._read(media_id)

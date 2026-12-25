@@ -104,6 +104,15 @@ class ExpensesRepository:
             expense_id, decision, by, note, lake_added or None,
         )  # fmt: skip
 
+    async def reject_pending_for_task(self, task_id: str, by: UUID, note: str) -> list[str]:
+        """Closes the money requests still waiting on a task that has just been cancelled. Returns their ids."""
+        rows = await self.db.fetch(
+            """update expenses set approval_status = 'rejected', reviewed_by = $2, reviewed_at = now(), review_note = $3
+               where task_id = $1 and approval_status = 'pending' returning id""",
+            task_id, by, note,
+        )  # fmt: skip
+        return [row["id"] for row in rows]
+
     async def lake_position(self, site_id: str):
         return await self.db.fetchrow(
             "select planned::float8, actual::float8 from v_site_budgets where site_id = $1", site_id

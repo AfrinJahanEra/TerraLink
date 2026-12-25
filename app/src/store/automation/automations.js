@@ -209,7 +209,7 @@ export async function createTaskMeeting({ meeting, task, site, guests, organizer
       extraParams: { message_html: email.html, message_text: email.text },
     })
   })))
-  return { meetUrl, calendarUrl: created.htmlLink ?? '', logs }
+  return { meetUrl, calendarUrl: created.htmlLink ?? '', eventId: created.id ?? '', logs }
 }
 
 /**

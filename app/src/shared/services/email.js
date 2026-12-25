@@ -1,5 +1,5 @@
 import emailjs from '@emailjs/browser'
-import { apiMode } from './api'
+import { apiMode, session } from './api'
 import { createEmailService } from './emailDelivery'
 
 const service = createEmailService({
@@ -7,6 +7,7 @@ const service = createEmailService({
   fetchImpl: (...args) => fetch(...args),
   emailjsSend: (...args) => emailjs.send(...args),
   apiMode,
+  getToken: () => session.accessToken(),
 })
 
 export const { isDemoEmailMode, getEmailConfiguration, resolveEmailSetup, sendEmailNotification } = service

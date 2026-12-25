@@ -1,11 +1,13 @@
 import { ArrowRight, Camera, ChevronDown, Earth, HeartHandshake, Waves } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import bangladeshWetlandHero from '@/assets/bangladesh-wetland-hero.png'
+import bangladeshWetlandHero from '@/assets/bangladesh-wetland-hero.jpg'
 import lakeClean from '@/assets/landing/gulshan-lake-clean.jpg'
 import lakeWaste from '@/assets/landing/gulshan-lake-waste.jpg'
-import pondAfter from '@/assets/pond-a-after.png'
+import pondAfter from '@/assets/pond-a-after.jpg'
+import { ErrorBoundary } from '@/shared/components/ErrorBoundary'
 import { Logo } from '@/shared/components/Logo'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { BeforeAfter } from '@/features/landing/components/BeforeAfter'
 import { Evidence } from '@/features/landing/components/Evidence'
 import { Eyebrow } from '@/features/landing/components/Eyebrow'
@@ -27,6 +29,11 @@ const WASTE_PHOTO = 'https://commons.wikimedia.org/wiki/File:Plastic_waste_float
 
 export function LandingPage() {
   const [scrollY, setScrollY] = useState(0)
+  // The orbit scene is hidden below 768 px and is pure decoration, so it is not even loaded on a phone or for someone
+  // who asked for less motion.
+  const wideScreen = useMediaQuery('(min-width: 768px)')
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const roomForScene = wideScreen && !reducedMotion
 
   useEffect(() => {
     let frame = 0
@@ -70,9 +77,9 @@ export function LandingPage() {
           <div className="flex items-center gap-3">
             <Link
               to="/volunteer/login"
-              className="hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white sm:inline-flex"
+              className="inline-flex h-10 items-center rounded-full px-3 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white sm:px-4"
             >
-              Volunteer login
+              <span className="sm:hidden">Volunteer</span><span className="hidden sm:inline">Volunteer login</span>
             </Link>
             <Link
               to="/login"
@@ -174,9 +181,13 @@ export function LandingPage() {
       {/* Satellite monitoring story: the only white section between hero and workspace */}
       <section id="satellite" className="relative overflow-hidden bg-white md:min-h-[700px]">
         <div className="pointer-events-none absolute -left-28 top-1/2 hidden h-[640px] w-[640px] -translate-y-1/2 md:block">
-          <Suspense fallback={null}>
-            <OrbitScene />
-          </Suspense>
+          {roomForScene && (
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <OrbitScene />
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </div>
 
         <div className="relative mx-auto flex w-full max-w-6xl flex-col items-center gap-20 px-10 py-28 sm:px-16 md:min-h-[700px] md:flex-row md:gap-16 md:py-24 lg:px-20">

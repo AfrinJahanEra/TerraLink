@@ -37,10 +37,15 @@ export function deriveReports(workspace, tasks) {
     return {
       ...report,
       tasks: linked.map((task) => ({ id: task.id, title: task.title, status: task.status, resolution: task.resolution ?? null })),
-      resolved: linked.some((task) => task.status === 'completed' && task.resolution?.outcome === 'resolved'),
+      // The public view has no tasks to look at: the server says the report is resolved through its stage, and that is kept.
+      resolved: report.stage === 'resolved' || linked.some((task) => task.status === 'completed' && task.resolution?.outcome === 'resolved'),
     }
   })
 }
+
+/** The starting notes of a lake that has not been measured yet: once it has been, they are no longer true. */
+const WAITING_NOTES = [/^Sample classification/i, /^Queued for a dated satellite comparison/i, /waiting for its first satellite comparison/i]
+export const waitingForMeasurement = (note) => !note || WAITING_NOTES.some((pattern) => pattern.test(note))
 
 /** Every water body with its current status, latest measurement and number of open reports. */
 export function deriveSites(workspace, communityReports) {
@@ -52,6 +57,9 @@ export function deriveSites(workspace, communityReports) {
     if (!workspace.decisions[site.id] && measured) {
       if (measured.result.verdict === 'decrease') merged.status = 'needs_review'
       else if (measured.result.reliable && measured.result.verdict !== 'not_reliable') merged.status = 'no_change'
+      merged.reviewNote = describeComparison(measured)
+    } else if (measured && waitingForMeasurement(merged.reviewNote)) {
+      // A manager decided, but the note is still the starting text saying nothing was measured, right beside a measurement.
       merged.reviewNote = describeComparison(measured)
     }
     return !workspace.decisions[site.id] && openReports ? { ...merged, status: 'reported_issue' } : merged

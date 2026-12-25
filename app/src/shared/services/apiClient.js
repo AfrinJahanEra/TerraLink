@@ -15,6 +15,7 @@ export class ApiError extends Error {
   }
 }
 
+const RENEWAL_MESSAGE = 'Your sign-in could not be renewed just now. Try again in a moment.'
 const NETWORK_MESSAGE = 'TerraLink could not be reached. Check your connection and try again.'
 
 /**
@@ -55,7 +56,14 @@ export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetch
   /** Resolves `{ status, data, etag }`. A 304 has no data. Any other failure throws an ApiError with the server's message. */
   async function request(method, path, options = {}) {
     let response = await send(method, path, options)
-    if (response.status === 401 && refresh && (await refresh())) response = await send(method, path, options)
+    // The token was refused. Renewing it can fail for a reason that will pass (the sign-in service is busy or unreachable); the
+    // session is then kept, and this is a "try again", not a reason to sign the person out and lose what they were typing.
+    let renewalFailedForNow = false
+    if (response.status === 401 && refresh) {
+      if (await refresh()) response = await send(method, path, options)
+      else if (getToken?.()) renewalFailedForNow = true
+    }
+    if (renewalFailedForNow && response.status === 401) throw new ApiError(RENEWAL_MESSAGE, { code: 'network' })
     if (response.status === 304) return { status: 304, data: null, etag: response.headers.get('ETag') }
     // A file (a photo): its bytes are the answer. Errors are still JSON, read below.
     if (options.blob && response.ok) return { status: response.status, data: await response.blob(), etag: null }
@@ -86,6 +94,7 @@ export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetch
     post: (path, body) => call('POST', path, body ?? {}),
     put: (path, body) => call('PUT', path, body ?? {}),
     patch: (path, body) => call('PATCH', path, body ?? {}),
+    delete: (path) => call('DELETE', path),
     /** Uploads a file: `fields` are the form fields, the file goes under `fileField`. */
     upload: (path, fileField, file, fields = {}) => {
       const form = new FormData()

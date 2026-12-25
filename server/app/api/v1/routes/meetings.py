@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.deps import get_pool, require_permission
-from app.schemas.meetings import MeetingIn, MeetingOut
+from app.schemas.meetings import MeetingCancelIn, MeetingIn, MeetingOut, MeetingPatchIn
 from app.schemas.team import Member
 from app.services.meetings import MeetingsService
 
@@ -42,6 +42,28 @@ async def get_meeting(
     meeting_id: str, member: Annotated[Member, Depends(require_permission("tasks.view"))], meetings: Meetings
 ):
     return await meetings.get(member, meeting_id)
+
+
+@router.patch("/{meeting_id}", response_model=MeetingOut)
+async def change_meeting(
+    meeting_id: str,
+    manager: Annotated[Member, Depends(require_permission("schedule.manage"))],
+    meetings: Meetings,
+    body: MeetingPatchIn,
+):
+    """Change a meeting's title, agenda, date, start or length. Everyone invited is emailed what is different."""
+    return await meetings.update(manager, meeting_id, body)
+
+
+@router.post("/{meeting_id}/cancel", response_model=MeetingOut)
+async def cancel_meeting(
+    meeting_id: str,
+    manager: Annotated[Member, Depends(require_permission("schedule.manage"))],
+    meetings: Meetings,
+    body: MeetingCancelIn | None = None,
+):
+    """Cancel a meeting. Everyone invited is emailed, and its reminders stop."""
+    return await meetings.cancel(manager, meeting_id, body or MeetingCancelIn())
 
 
 @router.post("/{meeting_id}/resend", status_code=202)

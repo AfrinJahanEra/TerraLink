@@ -7,7 +7,7 @@ import asyncpg
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.permissions import can
 from app.repositories.sites import SitesRepository
-from app.schemas.sites import BudgetIn, DecisionIn, SiteBudgetOut, SiteCreateIn, SiteOut
+from app.schemas.sites import BudgetIn, DecisionIn, DecisionRevokeIn, SiteBudgetOut, SiteCreateIn, SiteOut, SiteUpdateIn
 from app.schemas.team import Member
 from app.services import geo, notify
 from app.services.workflow import need_text
@@ -101,6 +101,50 @@ class SitesService:
                 raise NotFound("No such water body.")
             # Remember the comparison the decision was made on, so a newer one can supersede it (§2a).
             await sites.add_decision(site_id, data.status, note, by.id, await sites.latest_comparison_id(site_id))
+        return await self.get(site_id)
+
+    async def update(self, by: Member, site_id: str, data: SiteUpdateIn) -> SiteOut:
+        """Corrects a lake the manager added: its name, local name, place, kind, authority or note. The five reference
+        lakes are fixed (the app draws them from its own data), and an outline cannot be changed once drawn."""
+        changes = {key: getattr(data, key) for key in data.model_fields_set if getattr(data, key) is not None}
+        if not changes:
+            raise Invalid("Nothing to change.", code="nothing_to_change")
+        async with self.pool.acquire() as connection, connection.transaction():
+            sites = SitesRepository(connection)
+            row = await sites.lock_basics(site_id)
+            if row is None:
+                raise NotFound("No such water body.")
+            if not row["is_custom"]:
+                raise Conflict(
+                    "The five reference lakes are fixed. Only lakes you added can be edited.", code="site_fixed"
+                )
+            if "name" in changes:
+                changes["name"] = need_text(changes["name"], 2, "Enter the name of the water body.", code="name_needed")
+                if await sites.name_taken(changes["name"], except_id=site_id):
+                    raise Conflict("A site with this name is already in the register.", code="name_taken")
+            if "location" in changes:
+                changes["location"] = need_text(
+                    changes["location"], 2, "For example Mirpur, Dhaka.", code="location_needed"
+                )
+            for key in ("name_bn", "review_note"):
+                if key in changes:
+                    changes[key] = changes[key].strip() or None
+            try:
+                await sites.update(site_id, changes)
+            except asyncpg.UniqueViolationError as error:  # two edits to the same name at once
+                raise Conflict("A site with this name is already in the register.", code="name_taken") from error
+        return await self.get(site_id)
+
+    async def revoke_decision(self, by: Member, site_id: str, data: DecisionRevokeIn) -> SiteOut:
+        """Undoes the manager's latest decision about a lake (a wrong click). The history keeps who, when and why; the
+        lake returns to the decision before it, or to what its measurements and reports say."""
+        reason = need_text(data.reason, 3, "Say why the decision is being withdrawn.", code="reason_needed")
+        async with self.pool.acquire() as connection, connection.transaction():
+            sites = SitesRepository(connection)
+            if await sites.lock_basics(site_id) is None:
+                raise NotFound("No such water body.")
+            if await sites.revoke_latest_decision(site_id, by.id, reason) is None:
+                raise Conflict("This lake has no decision to withdraw.", code="no_decision")
         return await self.get(site_id)
 
     async def set_budget(self, by: Member, site_id: str, data: BudgetIn) -> SiteBudgetOut:

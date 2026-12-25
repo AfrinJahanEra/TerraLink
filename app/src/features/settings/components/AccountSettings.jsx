@@ -1,6 +1,6 @@
 import { apiMode } from '@/shared/services/api'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ROLE_ACCESS } from '@/domain/access'
 import { homePathFor } from '@/domain/roles'
 import { useApp } from '@/store/useApp'
@@ -53,6 +53,16 @@ export function AccountSettings({ onClose }) {
               <AccessList label="You can" items={access.can} tone="text-brand-700" />
               <AccessList label="You can't" items={access.cannot} tone="text-slate-400" />
             </div>
+          </section>
+        )}
+
+        {apiMode && (
+          <section aria-labelledby="password-title" className={`${card} flex flex-wrap items-center gap-3`}>
+            <div className="mr-auto">
+              <h3 id="password-title" className="text-sm font-semibold text-slate-900">Password</h3>
+              <p className="mt-0.5 text-xs text-slate-500">Choose a new one. You stay signed in.</p>
+            </div>
+            <Link to="/set-password" onClick={onClose} className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Change password</Link>
           </section>
         )}
 

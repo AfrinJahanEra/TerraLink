@@ -69,6 +69,15 @@ export function publicShape({ sites, reports, mine, own = [] }) {
   return {
     ...EMPTY_WORKSPACE,
     siteUpdates: Object.fromEntries(sites.map((site) => [site.id, { status: STATUS_OF_GROUP[site.public_group] ?? 'insufficient_data' }])),
+    // A lake the manager added is drawn like any other: without this the public pages knew only the five reference lakes.
+    customSites: sites.filter((site) => site.is_custom).map((site) => ({
+      body: { id: site.id, name: site.name, location: site.location, areaHa: site.area_ha, center: site.center, bbox: site.bbox ?? [], ring: site.outline, holes: site.holes ?? [] },
+      status: STATUS_OF_GROUP[site.public_group] ?? 'insufficient_data',
+      reviewNote: '',
+      boundarySource: site.boundary_source ?? '',
+      plannedBudget: 0,
+      createdBy: '',
+    })),
     communityReports: [...reports, ...sent].map((report) => {
       const stage = own_.get(report.id)?.stage ?? report.stage
       const note = own_.get(report.id)?.note
@@ -90,7 +99,8 @@ export function publicShape({ sites, reports, mine, own = [] }) {
         reporter: { name: '', email: '', contact: '' },
         // Followed from this browser: sent from it, joined with a photo, or merged into from a report sent from it.
         ...(own_.has(report.id) ? { yours: true } : {}),
-        history: note ? [{ id: `h-${report.id}-note`, status: STATUS_OF_STAGE[stage] ?? 'pending', by: '', at, note }] : [],
+        // An empty author reads as the reporter (shown as "You" to the sender), so the reviewer's note is named for what it is.
+        history: note ? [{ id: `h-${report.id}-note`, status: STATUS_OF_STAGE[stage] ?? 'pending', by: 'The reviewer', at, note }] : [],
       }
     }),
   }

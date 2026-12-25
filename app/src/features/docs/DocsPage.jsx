@@ -123,7 +123,7 @@ function Contents({ groups, numbers, active, onPick }) {
                     aria-current={here ? 'location' : undefined}
                     className={cn('-ml-px flex items-baseline gap-2.5 border-l-2 py-[5px] pl-3.5 pr-2 text-[13.5px] leading-5 transition-colors', here ? 'border-brand-700 font-semibold text-slate-900' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900')}
                   >
-                    <span className={cn('w-4 shrink-0 text-[11px] tabular-nums', here ? 'text-brand-700' : 'text-slate-300')}>{numbers[section.id]}</span>
+                    <span className={cn('w-4 shrink-0 text-[11px] tabular-nums', here ? 'text-brand-700' : 'text-slate-500')}>{numbers[section.id]}</span>
                     <span className="min-w-0">{section.title}</span>
                   </a>
                 </li>

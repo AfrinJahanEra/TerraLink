@@ -18,7 +18,7 @@ pyjwt[crypto]==2.15.1
 httpx==0.29.0
 
 # File uploads (report and evidence photos)
-python-multipart==0.0.34
+python-multipart==0.0.37
 
 # Run the ONNX models (phone waste detector, satellite waste segmenter) and handle their arrays
 onnxruntime==1.32.0
@@ -54,4 +54,4 @@ safe-sql-mcp @ https://github.com/AfrinJahanEra/mcp-servers/archive/0cf5b8bec5a8
 
 # Document search for the assistant: read the text of a PDF (BSD licence; PyMuPDF is AGPL, so not used). The vectors go in
 # Postgres (pgvector) and are made by Gemini through google-genai above.
-pypdf==7.3.1
+pypdf==7.4.2

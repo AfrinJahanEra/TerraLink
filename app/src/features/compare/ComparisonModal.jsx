@@ -1,14 +1,16 @@
 import { Download, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SITE_STATUS } from '@/domain/status'
-import { DEFAULT_DATES, useComparison } from '@/features/compare/hooks/useComparison'
+import { resolveComparisonDates } from '@/features/compare/hooks/comparisonDates'
+import { useComparison } from '@/features/compare/hooks/useComparison'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { SatelliteComparison } from '@/features/compare/components/SatelliteComparison'
 
 /** The full satellite comparison of one water body, as a floating page over the page behind it. */
 export function ComparisonModal({ site, onClose }) {
-  const [dates, setDates] = useState(DEFAULT_DATES)
+  // The dates the lake's own page shows (its saved measurement), not the same two for every lake, so the two never disagree.
+  const [dates, setDates] = useState(() => resolveComparisonDates(site, null))
   const comparison = useComparison(site, dates)
   const { result, siteReport } = comparison
   const status = SITE_STATUS[site.status]

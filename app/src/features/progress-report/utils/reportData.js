@@ -8,6 +8,14 @@ function inDateRange(value, from, to) {
   return (!from || date >= from) && (!to || date <= to)
 }
 
+/**
+ * A task belongs to a period when it was due in it or finished in it. Counting only the deadline left out work approved
+ * today whose deadline is next week, so a report on the day two tasks were completed showed none.
+ */
+export function taskInPeriod(task, from, to) {
+  return inDateRange(task.dueDate, from, to) || inDateRange(task.completedAt ?? task.resolution?.at, from, to)
+}
+
 export function formatReportDate(value) {
   if (!value) return 'Not recorded'
   return new Intl.DateTimeFormat('en-GB', {
@@ -49,10 +57,10 @@ export function findCleanup(site, tasks, communityReports) {
   }
 }
 
-export function buildReportData({ sites, tasks, decisions, expenses, siteBudgets, communityReports = [], siteId, from, to }) {
+export function buildReportData({ sites, tasks, decisions, expenses, siteBudgets, communityReports = [], siteId, from, to, sample = true }) {
   const selectedSites = siteId === 'all' ? sites : sites.filter((site) => site.id === siteId)
   const selectedSiteIds = new Set(selectedSites.map((site) => site.id))
-  const selectedTasks = tasks.filter((task) => selectedSiteIds.has(task.siteId) && inDateRange(task.dueDate, from, to))
+  const selectedTasks = tasks.filter((task) => selectedSiteIds.has(task.siteId) && taskInPeriod(task, from, to))
   const selectedExpenses = expenses.filter((expense) => selectedSiteIds.has(expense.siteId) && inDateRange(expense.date, from, to))
   const budgetRows = buildSiteBudgetRows(selectedSites, selectedTasks, siteBudgets, selectedExpenses)
   const observations = selectedSites.map((site) => {
@@ -67,6 +75,8 @@ export function buildReportData({ sites, tasks, decisions, expenses, siteBudgets
 
   return {
     generatedAt: new Date().toISOString(),
+    // True when the records are the demonstration's sample data; false for a real workspace (the wording follows).
+    sample,
     siteId,
     from,
     to,

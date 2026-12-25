@@ -126,7 +126,7 @@ def build_groups(
                 for t in overdue if t.status != "awaiting_verification"
             ]),
             ("decide", "Lakes to decide", "/sites", [
-                InboxItem(id=f"decide:{s.id}", title=s.name, detail="Satellite change to review", to=f"/sites/{s.id}",
+                InboxItem(id=f"decide:{s.id}", title=s.name, detail="Needs your decision", to=f"/sites/{s.id}",
                           since=lake_since.get(s.id, start_of(today)))
                 for s in sites if s.status == "needs_review"
             ]),

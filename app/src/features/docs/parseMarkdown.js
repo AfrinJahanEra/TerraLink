@@ -30,7 +30,8 @@ const TABLE_DIVIDER = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/
 /** Only these addresses become links. `javascript:`, `data:` and the like are left as plain text. */
 export function safeHref(url) {
   const value = String(url ?? '').trim()
-  return /^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(value) ? value : null
+  // A backslash after the first slash is read as a second slash by browsers ("/\evil.example" is "//evil.example").
+  return /^(https?:\/\/|mailto:|#|\/(?![/\\]))/i.test(value) ? value : null
 }
 
 /** Is this link inside the app (so the page can use the router) rather than another site? */
@@ -95,7 +96,7 @@ export function parseGallery(text) {
     if (split < 0) return null
     const src = line.slice(0, split).trim()
     const caption = line.slice(split + 1).trim()
-    const safe = /^(https:\/\/|\/(?!\/))/i.test(src) && !/\s/.test(src)
+    const safe = /^(https:\/\/|\/(?![/\\]))/i.test(src) && !/\s/.test(src)
     return safe && caption ? { src, caption } : null
   }).filter(Boolean)
 }

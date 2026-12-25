@@ -167,3 +167,18 @@ async def test_an_unreachable_mail_server_is_worth_another_try():
     mailer = SmtpMailer(host="127.0.0.1", port=port, user="a@b.co", password="x", require_tls=False, timeout=3)
     with pytest.raises(EmailFailed):
         await mailer.send(Email("rahim@t.test", None, "s", "t", "<p>h</p>"))
+
+
+def test_an_invitation_without_a_video_link_says_so_and_has_no_join_button():
+    common = dict(
+        title="Field sync", day=date(2026, 12, 20), start=time(10, 0), minutes=30, agenda="Gate keys", recipient_name="Rahim",
+        organizer_name="Nusrat", calendar_url="", task_id="", task_title="", site_name="Dhanmondi Lake",
+        site_location="Dhaka", task_url="",
+    )  # fmt: skip
+    with_link = t.meeting_invite(**common, meet_url="https://meet.google.com/abc-defg")
+    without = t.meeting_invite(**common, meet_url="")
+    assert "Join with Google Meet" in with_link.html and "meet.google.com/abc-defg" in with_link.text
+    assert "Join with Google Meet" not in without.html and "no video link" in without.text
+    assert (
+        "Gate keys" in without.text and "Dhanmondi Lake" in without.text
+    )  # the time, place and agenda are all still there

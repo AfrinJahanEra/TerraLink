@@ -12,7 +12,7 @@ import json
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.core.hardening import IpRateLimiter, RateLimited
+from app.core.hardening import IpRateLimiter, RateLimited, pick_client_ip
 
 PER_KEY_PER_MINUTE = 120
 PER_ADDRESS_PER_MINUTE = 240
@@ -25,13 +25,11 @@ def _header(scope: Scope, name: bytes) -> str:
     return ""
 
 
-def _address(scope: Scope) -> str:
-    """The same order as core/hardening.client_ip: Cloudflare, then the first proxy hop, then the socket."""
-    forwarded = _header(scope, b"cf-connecting-ip") or _header(scope, b"x-forwarded-for").split(",")[0].strip()
-    if forwarded:
-        return forwarded
+def _address(scope: Scope, trusted_header: str = "", hops: int = 1) -> str:
+    """The same rule as core/hardening.client_ip: the socket address, unless an operator trusts one proxy header."""
+    headers = {key.decode("latin-1").lower(): value.decode("latin-1") for key, value in scope.get("headers") or []}
     client = scope.get("client")
-    return client[0] if client else "unknown"
+    return pick_client_ip(headers, client[0] if client else None, trusted_header=trusted_header, hops=hops)
 
 
 async def _refuse(send: Send, status: int, code: str, message: str, headers: dict[str, str] | None = None) -> None:
@@ -45,10 +43,20 @@ async def _refuse(send: Send, status: int, code: str, message: str, headers: dic
 class McpGate:
     """Wraps the SDK's ASGI app. `state` is the FastAPI app's state: the pool is read on each request."""
 
-    def __init__(self, inner: ASGIApp, state, allowed_origins: list[str]):
+    def __init__(
+        self,
+        inner: ASGIApp,
+        state,
+        allowed_origins: list[str],
+        *,
+        client_ip_header: str = "",
+        client_ip_hops: int = 1,
+    ):
         self.inner = inner
         self.state = state
         self.allowed_origins = {origin.rstrip("/") for origin in allowed_origins}
+        self.client_ip_header = client_ip_header
+        self.client_ip_hops = client_ip_hops
         self.limiter = IpRateLimiter()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -63,11 +71,14 @@ class McpGate:
             await _refuse(send, 403, "origin_not_allowed", "This web page may not call TerraLink's MCP server.")
             return
         try:
-            self.limiter.check("mcp-address", _address(scope), limit=PER_ADDRESS_PER_MINUTE)
+            address = _address(scope, self.client_ip_header, self.client_ip_hops)
+            self.limiter.check("mcp-address", address, limit=PER_ADDRESS_PER_MINUTE)
             authorization = _header(scope, b"authorization")
             if authorization:
-                # Bucket by a hash, so the key itself is never held in memory longer than this request.
-                bucket = hashlib.sha256(authorization.encode()).hexdigest()
+                # Bucket by a hash of the token alone ("Bearer  x" and "bearer x" are the same key), so the key itself
+                # is never held in memory longer than this request.
+                token = authorization.split()[-1]
+                bucket = hashlib.sha256(token.encode()).hexdigest()
                 self.limiter.check("mcp-key", bucket, limit=PER_KEY_PER_MINUTE)
         except RateLimited as error:
             await _refuse(send, 429, error.code, error.message, error.headers)

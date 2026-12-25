@@ -6,6 +6,7 @@ import { resolveEmailSetup } from '@/shared/services/email'
 import { getReportsLink } from '@/shared/utils/links'
 import { downloadReportPdf, reportPdfAttachment } from '@/features/progress-report/services/reportPdf'
 import { buildReportData, buildReportEmailSummary } from '@/features/progress-report/utils/reportData'
+import { apiMode } from '@/shared/services/api'
 import { reportPeriod, reportScope } from '@/features/progress-report/utils/reportDocument'
 import { buildReportEmailHtml, reportEmailSubject } from '@/features/progress-report/utils/reportEmail'
 import { addDays, todayInDhaka } from '@/shared/utils/dates'
@@ -29,7 +30,7 @@ export function ReportPanel() {
   const [attachment, setAttachment] = useState(null)
   const [attachmentError, setAttachmentError] = useState('')
   const [downloading, setDownloading] = useState(false)
-  const [notice, showNotice] = useNotice(3500)
+  const [notice, showNotice, noticeTone] = useNotice(3500)
   const [emailSetup, setEmailSetup] = useState({ configured: false, checking: true, missing: [] })
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function ReportPanel() {
   }, [])
 
   const valid = Boolean(siteId && from && to && from <= to)
-  const report = useMemo(() => (valid ? buildReportData({ sites, tasks, decisions, expenses, siteBudgets, communityReports, siteId, from, to }) : null), [communityReports, decisions, expenses, from, siteBudgets, siteId, sites, tasks, to, valid])
+  const report = useMemo(() => (valid ? buildReportData({ sites, tasks, decisions, expenses, siteBudgets, communityReports, siteId, from, to, sample: !apiMode }) : null), [communityReports, decisions, expenses, from, siteBudgets, siteId, sites, tasks, to, valid])
   const title = report ? `${reportScope(report)}, ${reportPeriod(report)}` : ''
 
   async function download() {
@@ -47,7 +48,7 @@ export function ReportPanel() {
     try {
       showNotice(`Saved ${await downloadReportPdf(report)}`)
     } catch (error) {
-      showNotice(error instanceof Error ? `The PDF could not be created: ${error.message}` : 'The PDF could not be created.')
+      showNotice(error instanceof Error ? `The PDF could not be created: ${error.message}` : 'The PDF could not be created.', 'error')
     } finally {
       setDownloading(false)
     }
@@ -115,7 +116,7 @@ export function ReportPanel() {
         onClose={() => setSendOpen(false)}
         onSend={send}
       />
-      <Toast message={notice} />
+      <Toast message={notice} tone={noticeTone} />
     </>
   )
 }

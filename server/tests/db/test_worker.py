@@ -115,6 +115,61 @@ async def test_a_job_whose_worker_died_goes_back_in_the_queue(pool):
     assert await run_one(pool) is True and (await row(pool, job_id))["status"] == "succeeded"
 
 
+async def test_a_stale_job_that_has_used_all_its_attempts_is_failed_not_queued_for_ever(pool):
+    # A job that kills the worker every time (for example by running it out of memory) must not loop for ever.
+    jobs = JobsRepository(pool)
+    job_id = await jobs.enqueue("ping")
+    await pool.execute("update jobs set max_attempts = 1 where id = $1", job_id)
+    await jobs.claim()  # attempt 1 of 1, then the worker dies
+    await pool.execute("update jobs set locked_at = now() - interval '30 minutes' where id = $1", job_id)
+    assert await jobs.requeue_stale() == 0
+    stuck = await row(pool, job_id)
+    assert (
+        stuck["status"] == "failed" and "used all its attempts" in stuck["error"] and stuck["finished_at"] is not None
+    )
+    assert await run_one(pool) is False
+
+
+async def test_a_slow_worker_cannot_overwrite_the_job_another_worker_took_over(pool):
+    jobs = JobsRepository(pool)
+    job_id = await jobs.enqueue("ping")
+    slow = await jobs.claim()  # worker A takes it and stalls
+    await pool.execute("update jobs set locked_at = now() - interval '30 minutes' where id = $1", job_id)
+    assert await jobs.requeue_stale() == 1
+    fast = await jobs.claim()  # worker B takes it over
+    assert fast.id == slow.id and fast.locked_at != slow.locked_at
+
+    await jobs.succeed(slow.id, {"from": "A"}, slow.locked_at)  # A wakes up and reports, but no longer holds the job
+    assert (await row(pool, job_id))["status"] == "running"
+    await jobs.fail(slow.id, "A's late failure", slow.locked_at)
+    assert (await row(pool, job_id))["status"] == "running"
+
+    await jobs.succeed(fast.id, {"from": "B"}, fast.locked_at)
+    done = await row(pool, job_id)
+    assert done["status"] == "succeeded" and done["result"] == {"from": "B"}
+    # Once it is finished nothing, not even a call with no claim, can change it again.
+    await jobs.retry_later(job_id, "late", 5)
+    assert (await row(pool, job_id))["status"] == "succeeded"
+
+
+async def test_emails_go_before_older_jobs_and_each_lane_takes_only_its_own_jobs(pool):
+    jobs = JobsRepository(pool)
+    scan = await jobs.enqueue("satellite_observe")  # heavy, and the oldest
+    ping = await jobs.enqueue("ping")  # light
+    mail = await jobs.enqueue("send_email", {"kind": "task_reminder"})  # light and urgent, the newest
+
+    assert (await jobs.claim("heavy")).id == scan  # the heavy lane never takes an email or a ping
+    assert (await jobs.claim("heavy")) is None
+    assert (await jobs.claim("light")).id == mail  # urgent first, although it was queued last
+    assert (await jobs.claim("light")).id == ping
+    assert await jobs.claim("light") is None
+
+    again = await jobs.enqueue("satellite_waste_scan")
+    mail_two = await jobs.enqueue("send_whatsapp", {"report_id": "R-1"})
+    assert (await jobs.claim("all")).id == mail_two  # one worker doing everything also puts people first
+    assert (await jobs.claim("all")).id == again
+
+
 async def test_the_loop_drains_the_queue_and_stops_when_told(pool):
     jobs, stop = JobsRepository(pool), asyncio.Event()
     for n in range(3):

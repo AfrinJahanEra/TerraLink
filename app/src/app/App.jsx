@@ -2,11 +2,14 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
+import { DemoOnlyPage } from '@/shared/components/DemoOnlyPage'
+import { NotFoundPage } from '@/shared/components/NotFoundPage'
 import { PageSkeleton } from '@/shared/components/PageSkeleton'
 import { homePathFor } from '@/domain/roles'
 import { AppProvider } from '@/store/AppProvider'
 import { useApp } from '@/store/useApp'
 import { LandingPage } from '@/features/landing/LandingPage'
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { SetPasswordPage } from '@/features/auth/SetPasswordPage'
 import { apiMode } from '@/shared/services/api'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -72,10 +75,12 @@ function Unreachable({ message, onRetry }) {
 
 function ProtectedLayout() {
   const { role, auth, workspaceLoaded, workspaceError, refresh } = useApp()
+  const location = useLocation()
   // After a reload the session is still being checked with the server; do not bounce to the sign-in page meanwhile.
   if (auth.status === 'loading') return <PageSkeleton />
   if (auth.status === 'offline') return <Unreachable message={auth.notice} onRetry={auth.retry} />
-  if (!role) return <Navigate to="/login" replace />
+  // Keep the page they were going to (a link in an email, say), so signing in lands them there and not on the home page.
+  if (!role) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />
   // A volunteer has their own pages; the staff workspace is not theirs.
   if (role.volunteer) return <Navigate to="/volunteer" replace />
   if (!workspaceLoaded) return workspaceError ? <Unreachable message={workspaceError.message} onRetry={refresh} /> : <PageSkeleton />
@@ -96,20 +101,30 @@ function AtlasLayout() {
   return role?.staff ? <ProtectedLayout /> : <PublicLayout />
 }
 
-function AppRoutes() {
-  const { role } = useApp()
+/** Volunteers have accounts, which only the TerraLink server can keep, so the browser-only demo explains instead of failing. */
+function VolunteerDemoNotice() {
+  return (
+    <DemoOnlyPage title="Volunteering needs the server">
+      <p>Volunteers sign up, are approved by the admin and are given lakes to help at. That needs real accounts, which this browser-only demo does not have.</p>
+      <p>On a TerraLink deployment with its server, the Volunteer link on the start page opens the sign-up.</p>
+    </DemoOnlyPage>
+  )
+}
 
+function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
         {/* An invite email sends the person to the site root with tokens in the fragment; hand them to the password page. */}
         <Route path="/" element={apiMode && /[#&]access_token=|[#&]error_code=/.test(window.location.hash) ? <Navigate to={{ pathname: '/set-password', hash: window.location.hash }} replace /> : <LandingPage />} />
         <Route path="/set-password" element={apiMode ? <SetPasswordPage /> : <Navigate to="/login" replace />} />
+        <Route path="/forgot-password" element={apiMode ? <ForgotPasswordPage /> : <Navigate to="/login" replace />} />
+        <Route path="/volunteer/forgot-password" element={apiMode ? <ForgotPasswordPage back="/volunteer/login" /> : <Navigate to="/volunteer/login" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         {/* Volunteers sign up themselves and have their own login and pages; the admin adds them after they ask. */}
-        <Route path="/volunteer/login" element={<VolunteerAuthPage mode="login" />} />
-        <Route path="/volunteer/signup" element={<VolunteerAuthPage mode="signup" />} />
+        <Route path="/volunteer/login" element={apiMode ? <VolunteerAuthPage mode="login" /> : <VolunteerDemoNotice />} />
+        <Route path="/volunteer/signup" element={apiMode ? <VolunteerAuthPage mode="signup" /> : <VolunteerDemoNotice />} />
         <Route path="/verify/:code" element={<CertificateVerifyPage />} />
         {/* The pitch deck and technical documentation: open to anyone while the admin has it on (its editor is below). */}
         <Route path="/docs" element={<DocsPage />} />
@@ -148,7 +163,7 @@ function AppRoutes() {
           {/* The progress report is a floating page now; old links open it over the Reports tab. */}
           <Route path="/reports" element={<Navigate to="/community?sheet=report" replace />} />
         </Route>
-        <Route path="*" element={<Navigate to={role ? homePathFor(role.id) : '/login'} replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   )

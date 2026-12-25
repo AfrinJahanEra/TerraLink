@@ -30,11 +30,41 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
     kind = payload["kind"]
     task_url, budget_url = _urls(settings.app_url)
 
-    if kind in ("task_assigned", "task_reminder", "task_returned", "task_completed"):
+    if kind in (
+        "task_assigned", "task_reminder", "task_returned", "task_completed",
+        "task_blocked", "task_cancelled", "task_unassigned", "task_changed",
+    ):  # fmt: skip
         task = await repo.task(payload["task_id"])
         if task is None:
             return None
         about = {"task_id": task["id"]}
+        common_for_notice = {
+            "task_id": task["id"], "title": task["title"], "site_name": task["site_name"], "task_url": task_url(task["id"]),
+        }  # fmt: skip
+        if kind == "task_blocked":
+            if task["status"] != "blocked":  # it was resumed, cancelled or finished before the worker got here
+                return None
+            return templates.task_blocked(
+                **common_for_notice, assignee_name=payload["by"], manager_name=name, reason=payload["reason"]
+            ), about
+        if kind == "task_cancelled":
+            if task["status"] != "cancelled":
+                return None
+            return templates.task_cancelled(
+                **common_for_notice, assignee_name=name, cancelled_by=payload["by"], reason=payload["reason"]
+            ), about
+        if kind == "task_unassigned":
+            # Only while it is still someone else's and still open: if it came back to them, or closed, drop it.
+            if task["assignee_id"] == member_id or task["status"] in CLOSED:
+                return None
+            return templates.task_unassigned(**common_for_notice, assignee_name=name, changed_by=payload["by"]), about
+        if kind == "task_changed":
+            if task["status"] in CLOSED or task["assignee_id"] != member_id:
+                return None
+            return templates.task_changed(
+                **common_for_notice, assignee_name=name, changed_by=payload["by"],
+                changes=[(label, value) for label, value in payload["changes"]],
+            ), about  # fmt: skip
         if kind == "task_completed":
             if task["status"] != "awaiting_verification":
                 return None
@@ -72,6 +102,24 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
             with_calendar=task["notify_calendar"], organizer_email=settings.smtp_user,
         ), about  # fmt: skip
 
+    if kind == "report_update":
+        report = await repo.report(payload["report_id"])
+        outcome = payload["outcome"]
+        if report is None:
+            return None
+        # Say only what is still true: a report that was rejected, then reopened, gets no "rejected" email.
+        if (outcome == "rejected" and report["status"] != "rejected") or (
+            outcome == "verified" and report["status"] != "verified"
+        ):
+            return None
+        if outcome == "resolved" and not report["resolved"]:
+            return None
+        return templates.report_update(
+            name=name or "", report_id=report["id"], outcome=outcome, category=report["category"],
+            site_name=report["site_name"] or "", note=payload.get("note") or "",
+            url=f"{settings.app_url.rstrip('/')}/explore",
+        ), {"report_id": report["id"]}  # fmt: skip
+
     if kind == "over_budget":
         site = await repo.site_name(payload["site_id"])
         if site is None:
@@ -96,6 +144,28 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
             reviewer_name=expense["reviewer"] or "The manager", link_url=task_url(task_id) if task_id else budget_url,
         ), {"task_id": task_id}  # fmt: skip
 
+    if kind in ("meeting_cancelled", "meeting_changed"):
+        meeting = await repo.meeting(payload["meeting_id"])
+        if meeting is None:
+            return None
+        points_at = {"meeting_id": meeting["id"], "task_id": meeting["task_id"]}
+        if kind == "meeting_cancelled":
+            if meeting["status"] != "cancelled":
+                return None
+            return templates.meeting_cancelled(
+                title=meeting["title"], day=meeting["date"], start=meeting["start_time"],
+                minutes=meeting["duration_minutes"], recipient_name=name,
+                organizer_name=meeting["organizer"] or "TerraLink", reason=payload.get("reason") or "",
+            ), points_at  # fmt: skip
+        if meeting["status"] == "cancelled":
+            return None
+        return templates.meeting_changed(
+            title=meeting["title"], day=meeting["date"], start=meeting["start_time"],
+            minutes=meeting["duration_minutes"], recipient_name=name,
+            organizer_name=meeting["organizer"] or "TerraLink", meet_url=meeting["meet_url"] or "",
+            changes=[(label, value) for label, value in payload["changes"]],
+        ), points_at  # fmt: skip
+
     if kind in ("meeting_invite", "meeting_reminder"):
         meeting = await repo.meeting(payload["meeting_id"])
         if meeting is None or meeting["status"] == "cancelled":
@@ -110,8 +180,6 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
         )  # fmt: skip
         points_at = {"meeting_id": meeting["id"], "task_id": task_id}
         if kind == "meeting_invite":
-            if not meeting["meet_url"]:
-                return None
             return templates.meeting_invite(**about, calendar_url=meeting["calendar_url"] or ""), points_at
         # Only on the day itself: a reminder the worker reaches late is dropped.
         if meeting["date"] != today_in_dhaka():
@@ -161,9 +229,14 @@ async def _write_volunteer(repo: NotificationsRepository, settings, payload: dic
         if row is None or row["status"] != "offered":
             return None
         location = await repo.db.fetchval("select location from sites where id = $1", row["site_id"])
+        starts = row.get("starts_at")
+        when = (
+            f"{starts.astimezone(DHAKA):%A %d %B %Y, %I:%M %p}".replace(" 0", " ") + " (Dhaka time)" if starts else ""
+        )
         return templates.volunteer_assigned(
             name=name, site_name=row["site_name"], site_location=location or "", task_title=row["task_title"] or "",
             assigned_by=row["assigned_by"], note=row["note"] or "", url=f"{base}/volunteer/assignments",
+            when=when, place=row.get("meeting_place") or "",
         ), {"task_id": row["task_id"]}  # fmt: skip
     certificate = await volunteers.certificate(payload["certificate_id"])
     if certificate is None or certificate["status"] != "issued":
@@ -220,7 +293,7 @@ async def remind_due_tasks(pool, today=None) -> dict:
     queued = 0
     async with pool.acquire() as connection, connection.transaction():
         for task in await NotificationsRepository(connection).due_for_reminder(today, today + timedelta(days=1)):
-            queued += await notify.task_reminder(connection, task["id"], task["assignee_id"])
+            queued += await notify.task_reminder(connection, task["id"], task["assignee_id"], respect_preference=True)
     return {"queued": queued}
 
 

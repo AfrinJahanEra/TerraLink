@@ -168,6 +168,77 @@ def task_returned(
     return Rendered(f"More work needed: {task_id} · {title}", html, text)
 
 
+def task_blocked(
+    *, task_id: str, title: str, site_name: str, assignee_name: str, manager_name: str, reason: str, task_url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{assignee_name} cannot continue {task_id}.",
+        eyebrow="Work is blocked",
+        title=f"{title} is blocked",
+        greeting=f"Dear {manager_name},",
+        intro=f"{assignee_name} marked this task as blocked. Read the reason below, help them get moving again, or reassign or cancel the task.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Blocked by", assignee_name)],
+        note_title="Why it is blocked",
+        note=reason,
+        button={"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task blocked: {task_id} · {title}", html, text)
+
+
+def task_cancelled(
+    *, task_id: str, title: str, site_name: str, assignee_name: str, cancelled_by: str, reason: str, task_url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{cancelled_by} cancelled {task_id}.",
+        eyebrow="Task cancelled",
+        title=f"{title} was cancelled",
+        greeting=f"Dear {assignee_name},",
+        intro=f"{cancelled_by} cancelled this task. You do not need to do anything more on it, and any calendar reminder for it can be removed.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Cancelled by", cancelled_by)],
+        note_title="Reason",
+        note=reason,
+        button={"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task cancelled: {task_id} · {title}", html, text)
+
+
+def task_unassigned(
+    *, task_id: str, title: str, site_name: str, assignee_name: str, changed_by: str, task_url: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{changed_by} gave {task_id} to someone else.",
+        eyebrow="Task reassigned",
+        title=f"{title} is no longer yours",
+        greeting=f"Dear {assignee_name},",
+        intro=f"{changed_by} gave this task to another field coordinator. You do not need to do anything more on it, and any calendar reminder for it can be removed.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Changed by", changed_by)],
+        button={"label": "Open TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task reassigned: {task_id} · {title}", html, text)
+
+
+def task_changed(
+    *,
+    task_id: str,
+    title: str,
+    site_name: str,
+    assignee_name: str,
+    changed_by: str,
+    changes: list[tuple[str, str]],
+    task_url: str,
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{changed_by} changed the plan for {task_id}.",
+        eyebrow="Plan changed",
+        title=f"{title} was updated",
+        greeting=f"Dear {assignee_name},",
+        intro=f"{changed_by} changed the plan for this task. What changed is listed below; the rest stays as it was.",
+        rows=[("Task", task_id), ("Water body", site_name), ("Changed by", changed_by), *changes],
+        button={"label": "Open task in TerraLink", "url": task_url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"Task updated: {task_id} · {title}", html, text)
+
+
 def task_completed(
     *, task_id: str, title: str, site_name: str, assignee_name: str, manager_name: str, summary: str, task_url: str
 ) -> Rendered:
@@ -183,6 +254,50 @@ def task_completed(
         button={"label": "Review the work", "url": task_url, "color": BRAND_BUTTON},
     )
     return Rendered(f"Task reported complete: {task_id}", html, text)
+
+
+REPORT_KINDS = {
+    "waste_dumping": "waste dumping",
+    "water_pollution": "water pollution",
+    "encroachment": "encroachment",
+    "water_level": "a water level problem",
+    "other": "a problem",
+}
+
+
+def report_update(
+    *, name: str, report_id: str, outcome: str, category: str, site_name: str, note: str, url: str
+) -> Rendered:
+    """What happened to a resident's report. `outcome` is verified, rejected or resolved."""
+    kind = REPORT_KINDS.get(category, "a problem")
+    place = f" at {site_name}" if site_name else ""
+    wording = {
+        "verified": (
+            "Your report was checked",
+            f"A reviewer checked your report about {kind}{place} and confirmed it. A field task is being arranged.",
+        ),
+        "rejected": (
+            "Your report was reviewed",
+            f"A reviewer looked at your report about {kind}{place} and could not act on it. The reason is below.",
+        ),
+        "resolved": (
+            "Your report led to a fix",
+            f"The problem you reported ({kind}{place}) was dealt with and checked by the team. Thank you for telling us.",
+        ),
+    }[outcome]
+    title, intro = wording
+    html, text = render_email(
+        preheader=title,
+        eyebrow="Your report",
+        title=title,
+        greeting=f"Dear {name}," if name else "Hello,",
+        intro=intro,
+        rows=[("Report", report_id), ("Where", site_name)],
+        note_title="Note from the reviewer" if note else "",
+        note=note,
+        button={"label": "See the report", "url": url, "color": BRAND_BUTTON},
+    )
+    return Rendered(f"{title}: {report_id}", html, text)
 
 
 def over_budget(*, site_name: str, planned: float, actual: float, manager_name: str, budget_url: str) -> Rendered:
@@ -293,19 +408,63 @@ def meeting_invite(
     if task_url:
         links.append({"label": "Open task in TerraLink", "url": task_url})
     html, text = render_email(
-        preheader=f"{long_date(day)}, {time_range(day, start, minutes)}. Join with Google Meet.",
+        preheader=f"{long_date(day)}, {time_range(day, start, minutes)}."
+        + (" Join with Google Meet." if meet_url else ""),
         eyebrow="Meeting invitation",
         title=title,
         greeting=f"Dear {recipient_name}," if recipient_name else "Hello,",
-        intro=f"{organizer_name} has invited you to an online meeting about {about}. The meeting has been added to your Google Calendar. Please join on time using the link below.",
+        intro=(
+            f"{organizer_name} has invited you to an online meeting about {about}. The meeting has been added to your Google Calendar. Please join on time using the link below."
+            if meet_url
+            else f"{organizer_name} has invited you to a meeting about {about}. There is no video link, so it is held in person or by the arrangement the organiser gives you. Please be there on time."
+        ),
         rows=rows,
         note_title="Agenda",
         note=agenda,
-        button=_meet_button(meet_url),
+        button=_meet_button(meet_url) if meet_url else None,
         links=links,
         footer="Please be ready with your updates and questions. If you cannot attend, reply to this email.",
     )
     return Rendered(f"Invitation: {title} · {long_date(day)}, {clock(day, start)}", html, text)
+
+
+def meeting_cancelled(
+    *, title: str, day: date, start: time, minutes: int, recipient_name: str, organizer_name: str, reason: str
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{title} on {long_date(day)} will not take place.",
+        eyebrow="Meeting cancelled",
+        title=f"{title} was cancelled",
+        greeting=f"Dear {recipient_name}," if recipient_name else "Hello,",
+        intro=f"{organizer_name} cancelled this meeting. You do not need to join, and the calendar entry can be removed.",
+        rows=[("Was on", f"{long_date(day)}, {time_range(day, start, minutes)}"), ("Cancelled by", organizer_name)],
+        note_title="Reason",
+        note=reason,
+    )
+    return Rendered(f"Meeting cancelled: {title}", html, text)
+
+
+def meeting_changed(
+    *,
+    title: str,
+    day: date,
+    start: time,
+    minutes: int,
+    recipient_name: str,
+    organizer_name: str,
+    meet_url: str,
+    changes: list[tuple[str, str]],
+) -> Rendered:
+    html, text = render_email(
+        preheader=f"{organizer_name} changed {title}.",
+        eyebrow="Meeting changed",
+        title=f"{title} was changed",
+        greeting=f"Dear {recipient_name}," if recipient_name else "Hello,",
+        intro=f"{organizer_name} changed this meeting. What is different is listed below; the link stays the same.",
+        rows=[("Now", f"{long_date(day)}, {time_range(day, start, minutes)}"), *changes],
+        button=_meet_button(meet_url) if meet_url else None,
+    )
+    return Rendered(f"Meeting changed: {title}", html, text)
 
 
 def meeting_reminder(
@@ -441,14 +600,21 @@ def volunteer_decided(*, name: str, approved: bool, note: str, url: str) -> Rend
 
 
 def volunteer_assigned(*, name: str, site_name: str, site_location: str, task_title: str, assigned_by: str, note: str,
-                       url: str) -> Rendered:  # fmt: skip
+                       url: str, when: str = "", place: str = "") -> Rendered:  # fmt: skip
     html, text = render_email(
         preheader=f"You were asked to help at {site_name}.",
         eyebrow="Volunteering",
         title=f"You were asked to help at {site_name}",
         greeting=f"Dear {name},",
         intro=f"{assigned_by} would like you to volunteer at a lake you marked. Please accept or decline on your volunteer page.",
-        rows=[("Lake", site_name), ("Where", site_location), ("Task", task_title), ("Note", note)],
+        rows=[
+            ("Lake", site_name),
+            ("Where", site_location),
+            ("Task", task_title),
+            ("When", when),
+            ("Meet at", place),
+            ("Note", note),
+        ],  # fmt: skip
         button={"label": "Answer the request", "url": url, "color": BRAND_BUTTON},
     )
     return Rendered(f"Volunteer assignment: {site_name}", html, text)

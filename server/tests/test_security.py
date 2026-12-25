@@ -129,6 +129,16 @@ async def test_a_rotated_key_is_picked_up_without_a_restart():
     assert await v.verify(new.token())
 
 
+async def test_made_up_key_ids_cannot_make_the_server_fetch_keys_on_every_request():
+    pair, calls = KeyPair("real"), []
+    v = verifier(jwks_handler(pair, calls=calls))
+    await v.verify(pair.token())  # the first fetch
+    for number in range(50):
+        await refused(v, KeyPair(f"made-up-{number}").token(), "invalid_token")
+    assert len(calls) <= 3  # a rotation needs one fetch or two; 50 guesses must not cost 50 calls
+    assert await v.verify(pair.token())  # and the real key still works from the cache
+
+
 async def test_when_the_key_server_is_down_the_answer_is_503_not_401():
     pair = KeyPair()
     v = verifier(lambda request: httpx.Response(500))

@@ -97,7 +97,8 @@ function CompletionForm({ onSubmit, onCancel }) {
     try {
       const [stored, location] = await Promise.all([storePhotos(photos.map((item) => item.file), 'completion'), currentLocation()])
       const aiPrecheck = photoChecks.map((check, index) => ({ name: photos[index].file.name, status: check.status, waste: check.waste ?? null }))
-      onSubmit({ photos: stored, completedOn, summary: summary.trim(), expensesStatus, followUp: followUp.trim(), location, aiPrecheck })
+      const worked = await onSubmit({ photos: stored, completedOn, summary: summary.trim(), expensesStatus, followUp: followUp.trim(), location, aiPrecheck })
+      if (worked === false) setSaving(false)
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'The photos could not be saved.')
       setSaving(false)
@@ -155,8 +156,18 @@ export function TaskWorkflow({ task, role, onSetStatus, onSubmitCompletion, chil
   const active = ['open', 'in_progress', 'blocked'].includes(task.status)
   const close = () => setPanel(null)
 
-  const run = (action) => {
-    try { action(); close() } catch (error) { window.alert(error instanceof Error ? error.message : 'That change was not allowed.') }
+  // The panel closes only once the change has really been made. If it was refused or the server could not be reached, the page
+  // has already said why, and the form stays open with what was typed (before, it closed at once and the text and photos were lost).
+  const run = async (action) => {
+    try {
+      const worked = await action()
+      if (worked === false) return false
+      close()
+      return true
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'That change was not allowed.')
+      return false
+    }
   }
 
   const note = task.status === 'blocked' ? ['Blocked', task.blockedReason]

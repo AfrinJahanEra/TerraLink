@@ -7,8 +7,8 @@ TerraLink turns a possible change in a wetland, seen from satellite imagery or r
 | | |
 |---|---|
 | **Live demo** | [https://terralink-probah.vercel.app](https://terralink-probah.vercel.app) |
-| **Project type** | Interactive prototype: a React web app with a small Node server for shared data and email |
-| **Status** | Functional demonstration with sample monitoring data |
+| **Project type** | A React web app with a FastAPI + Supabase backend. Without the backend it runs as a browser-only demo with sample data |
+| **Status** | Working system. The live demo link is the browser-only demo with sample monitoring data; the backend is run separately (`server/docs/DEPLOY.md`) |
 
 
 ---
@@ -302,16 +302,16 @@ The **Site report PDF** collects the satellite images, the measurement, the hots
 - **Conversation:** it remembers the lake from the previous question (so "and what work is open there?" works), suggests follow-up questions, and can show the relevant photos in an answer.
 - **Honest by design:** when the information is not in the workspace it says so instead of guessing.
 
-**How it works.** The Copilot is a **rule-based engine that runs entirely in the browser** (`app/src/features/assistant/engine/assistantEngine.js`). It matches the intent of a question from English, Bangla and Banglish keywords, then builds the answer from the live workspace state. It does **not** call a language model or any external AI service, and it is not a general-purpose chatbot. Sample questions for testing are in `app/docs/copilot-test-questions.txt`.
+**How it works.** There are two engines, and the page says which one answered.
 
-A trained language model that answers in Bangla and is grounded on workspace records is on the roadmap (section 22).
+- **In the browser demo** the Copilot is a **rule-based engine** (`app/src/features/assistant/engine/assistantEngine.js`). It matches the intent of a question from English, Bangla and Banglish keywords, then builds the answer from the live workspace state. Nothing you type leaves your device, and it is not a general-purpose chatbot. It answers the questions it has a rule for and says so when it does not understand.
+- **With the server** a question is turned into a read-only database query by a language model: Google Gemini first (several keys can be set, and the next is used when one runs out), then a small local model served by Ollama, and the rule-based engine last. Names are removed from the question before it leaves the server, and only the question and the query are sent, never the rows. The query is checked by a four-layer guard and runs through a separate database login that can only read role-filtered views. Document questions use Gemini embeddings. Choosing the local model keeps everything on your own machine.
 
-## 11. Email, Calendar and Google Meet
+Sample questions for testing are in `app/docs/copilot-test-questions.txt`.
 
-Integrations appear as actions at the point of need, not as a standalone settings page. Every email, calendar event and meeting is written to a structured **communication history** that the task or meeting drawer shows, with the status **Sent** or **Failed** and the reason.
+A Bangla-language assistant grounded on workspace records is still on the roadmap (section 22): questions can be asked in Bangla, but answers are written in English.
 
-| Where | What happens | Service |
-|---|---|---|
+---|---|---|
 | Task creation or reassignment | The assignee gets a branded email with an **iCalendar invitation** for the deadline (Gmail and Outlook show Yes / Maybe / No), an **Add to Google Calendar** link and a directions link | Email (SMTP) |
 | Task submitted for verification | The project manager is emailed that the work is ready to review (when the task's email notification is on) | Email |
 | Task drawer | **Email reminder** to the assignee | Email |
@@ -367,7 +367,7 @@ TerraLink is open about what is real and what is illustrative.
 | Sharpened satellite images (section 9.2) | Real image processing for display only; adds no detail |
 | Aerial photos (Esri World Imagery) | Real imagery; the mosaic date can be older than the Sentinel-2 scene |
 | Discord updates | Real, when the bot is configured |
-| Authentication | Demo role selection, no real accounts |
+| Authentication | Real accounts (Supabase Auth, staff added by the admin, volunteers sign up themselves) when the backend runs; in the browser-only demo, a demo role chosen by email with no real password |
 
 All sample content is labelled **Sample** in the interface. A prototype banner is shown across the workspace.
 
@@ -396,7 +396,10 @@ All sample content is labelled **Sample** in the interface. A prototype banner i
 
 ## 14. Architecture
 
-TerraLink is a React single-page application. All analysis (satellite measurement, photo checks, the Copilot) runs in the browser. A small Node backend in `server/node`, which `npm run dev` and `npm run preview` start as Vite plugins, adds three things: a shared workspace file, uploaded photo files and an SMTP email endpoint. A production build never includes it. On a static host such as Vercel only the email function (`app/api`) exists, and each browser keeps its own workspace. The FastAPI + Supabase backend in `server/app` has its foundation built (sign-in, accounts, database, background worker) but does not hold the app's records yet (see [`server/README.md`](server/README.md)).
+TerraLink is a React single-page application that runs in two modes.
+
+- **With the backend** (`VITE_API_URL` set at build time) the app talks to the FastAPI + Supabase server in `server/app`: real sign-in, a Postgres database, photo storage, a job worker, email, and the AI services. The server holds every record and enforces the rules (who may do what, no self-review, budget arithmetic); the browser shows them and polls for changes. See [`server/README.md`](server/README.md) and [`server/docs/DEPLOY.md`](server/docs/DEPLOY.md).
+- **Without it** (the live demo) everything runs in the browser: satellite measurement, photo checks and the Copilot. A small Node backend in `server/node`, which `npm run dev` and `npm run preview` start as Vite plugins, adds a shared workspace file, uploaded photo files and an SMTP email endpoint, so several browsers on one machine share the data. A production build never includes it. On a static host such as Vercel only the email function (`app/api`) exists and each browser keeps its own workspace, so a report sent from one browser is not seen from another.
 
 **State management**
 - A single `AppContext` uses `useReducer` to hold sites, review decisions, tasks, meetings, expenses, budgets, team members and notification logs.
@@ -750,7 +753,7 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 - Water-body outlines come from OpenStreetMap contributors and are simplified. They are not an official survey, so each boundary is marked unverified.
 - A water body under about one hectare is only a few 10 m satellite pixels wide. TerraLink marks such sites (Gol Talab) as Insufficient data and points to field evidence instead.
 - A verified community report means its evidence was reviewed. It does not by itself establish the condition of the whole water body.
-- TerraLink Copilot is rule-based and answers only from workspace records. It is not a language model and cannot answer general questions.
+- TerraLink Copilot answers only from workspace records and cannot answer general questions. In the browser demo it is a rule-based engine; with the server a language model writes a read-only query, which is checked and filtered by role, and a small model can miss or misread a question, so check important figures.
 - In the browser-only demo the AI waste check is a general vision model, not one trained on waste. In our benchmark it found 97% of waste photos but also flagged 44% of clean scenes, so a reviewer must look at the photo. The server's trained detector flagged 1.5%.
 - The cleanup check uses a general-purpose vision model that was not trained on Bangladeshi water bodies. It gives a probability, not proof; it suggests and the manager decides. Its location check relies on the position the device reports.
 - Sharpening makes satellite images easier to read but adds no information, and it is never used for the water-area measurement.
@@ -760,9 +763,9 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 | Phase | Planned capability |
 |---|---|
 | Data | Validate the NDWI measurement against surveyed boundaries and add MNDWI, multi-year trends and scheduled monitoring |
-| Platform | Backend API and shared database so reports sync across devices, object storage for photos, real authentication and organisation accounts |
+| Platform | Offline drafts for field coordinators, push notifications, and multi-organisation accounts (the backend, shared database, photo storage and sign-in are built) |
 | Field | Offline-capable mobile capture, photo EXIF location checks and duplicate-report detection |
-| Intelligence | A trained, validated waste-detection model to replace the prototype detector, and a Bangla language model assistant grounded on workspace records |
+| Intelligence | Validate the satellite waste model on Bangladeshi lakes (it learned on sea scenes and has no local ground truth yet), and a Bangla language model assistant grounded on workspace records |
 | Finance | Approval workflows, receipts and donor-specific budget lines |
 | Reporting | Scheduled reports, donor templates and data export |
 | Collaboration | Reporter follow-up by SMS, and multi-organisation sharing |
@@ -772,8 +775,6 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 | Member | Role | Contact |
 |---|---|---|
 | Afrin Jahan Era | Full-Stack Developer and Product Design | [GitHub](https://github.com/AfrinJahanEra) · [LinkedIn](https://www.linkedin.com/in/afrin-jahan-era-054b22417/) |
-| *Member name* | *Role* | *Contact* |
-| *Member name* | *Role* | *Contact* |
 
 Institution: Islamic University of Technology (IUT), Bangladesh.
 

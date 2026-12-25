@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import pondAfter from '@/assets/pond-a-after.png'
+import pondAfter from '@/assets/pond-a-after.jpg'
 import { REFERENCE_PHOTOS } from '@/data/referencePhotos'
 import { waterBodies } from '@/data/waterBodies'
 import { cn } from '@/shared/utils/cn'
@@ -32,7 +32,7 @@ function OrbitFeatureVisual() {
         <span aria-hidden="true" className="absolute -inset-2 animate-[spin-slow_36s_linear_infinite] rounded-full border border-dashed border-white/30" />
         <span aria-hidden="true" className="absolute -left-3 -top-3 size-7 rounded-tl-lg border-l border-t border-cyan-100/70" />
         <span aria-hidden="true" className="absolute -bottom-3 -right-3 size-7 rounded-br-lg border-b border-r border-cyan-100/70" />
-        <img src={pondAfter} alt="Satellite view of a monitored wetland" className="size-full rounded-full border-4 border-white/15 object-cover shadow-2xl shadow-black/35" />
+        <img src={pondAfter} loading="lazy" decoding="async" alt="Satellite view of a monitored wetland" className="size-full rounded-full border-4 border-white/15 object-cover shadow-2xl shadow-black/35" />
         <div aria-hidden="true" className="absolute inset-1 overflow-hidden rounded-full">
           <div className="absolute inset-0 animate-[spin-slow_8s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,rgba(165,243,252,0.4)_55deg,transparent_105deg)]" />
         </div>

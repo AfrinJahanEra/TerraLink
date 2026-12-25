@@ -10,7 +10,9 @@ import asyncpg
 
 from app.core.clock import today_in_dhaka
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
+from app.core.money import taka
 from app.core.permissions import can
+from app.repositories.expenses import ExpensesRepository
 from app.repositories.satellite_waste import SatelliteWasteRepository
 from app.repositories.tasks import TasksRepository
 from app.repositories.team import TeamRepository
@@ -40,6 +42,21 @@ LABELS = {
 
 def with_reason(text: str, reason: str | None) -> str:
     return f"{text}: {reason}" if reason else text
+
+
+def plan_changes(task, changes: dict) -> list[list[str]]:
+    """What a plan edit changes, as [label, "before → after"] rows for the email to the assignee."""
+    shown = {"due_date": "Deadline", "priority": "Priority", "estimated_cost": "Budget", "title": "Title"}
+    rows = []
+    for key, label in shown.items():
+        if key not in changes:
+            continue
+        before, after = task[key], changes[key]
+        if key == "estimated_cost":
+            before, after = f"{float(before or 0):,.0f}", f"{float(after):,.0f}"
+        if str(before) != str(after):
+            rows.append([label, f"{before} → {after}"])
+    return rows
 
 
 class TasksService:
@@ -126,6 +143,10 @@ class TasksService:
                 raise NotFound("No such satellite finding.")
             if finding["status"] == "dismissed":
                 raise Conflict("Cannot create a task from a dismissed satellite finding.", code="finding_dismissed")
+            if finding["task_id"]:
+                raise Conflict(
+                    f"This satellite finding already has task {finding['task_id']}.", code="finding_has_task"
+                )
             if finding["site_id"] != data.site_id:
                 raise Invalid("This satellite finding is at a different water body.", code="site_mismatch")
 
@@ -145,7 +166,7 @@ class TasksService:
             notify_calendar=data.notify_calendar,
         )
         if data.satellite_detection_id:
-            await SatelliteWasteRepository(connection).link_task(data.satellite_detection_id, task_id)
+            await SatelliteWasteRepository(connection).link_task(data.satellite_detection_id, task_id, by.id)
         source = {
             "report": f"Task created from report {data.report_id}",
             "site_review": "Task created from the water body review",
@@ -172,6 +193,7 @@ class TasksService:
             if changes.get("estimated_cost", 0) < 0:
                 raise Invalid("The estimate cannot be negative.", code="estimate_negative")
             reassigned = "assignee_id" in changes and changes["assignee_id"] != task["assignee_id"]
+            told = [] if reassigned else plan_changes(task, changes)
             if reassigned:
                 new = await self._require_eligible(connection, changes["assignee_id"])
                 old = await TeamRepository(connection).by_id(task["assignee_id"]) if task["assignee_id"] else None
@@ -183,6 +205,10 @@ class TasksService:
             await repo.add_activity(task_id, "reassigned" if reassigned else "plan_updated", by.id, text)
             if reassigned:
                 await notify.task_assigned(connection, task_id)
+                if task["assignee_id"]:  # the person it was taken from is told too
+                    await notify.task_unassigned(connection, task_id, task["assignee_id"], by.name)
+            elif told:
+                await notify.task_changed(connection, task_id, told, by.name)
         return await self.get(by, task_id)
 
     # --- working the task --------------------------------------------------------------------------------------------
@@ -212,6 +238,20 @@ class TasksService:
                 "Work resumed" if data.status == "in_progress" and task["status"] == "blocked" else LABELS[data.status]
             )
             await repo.add_activity(task_id, "status", member.id, with_reason(label, reason or None))
+            if data.status == "blocked":
+                await notify.task_blocked(connection, task_id, reason, member.name)
+            elif data.status == "cancelled":
+                await notify.task_cancelled(connection, task_id, reason, member.name)
+                # Money requests still waiting on a task that will not happen are closed, and their owners told.
+                closed = await ExpensesRepository(connection).reject_pending_for_task(
+                    task_id, member.id, "The task was cancelled, so this request was closed."
+                )
+                for expense_id in closed:
+                    await notify.expense_decided(connection, expense_id, member.id)
+                if closed:
+                    await repo.add_activity(
+                        task_id, "expense", member.id, f"{len(closed)} waiting money request(s) closed with the task"
+                    )
         return await self.get(member, task_id)
 
     async def submit(self, member: Member, task_id: str, data: SubmissionIn) -> TaskOut:
@@ -273,6 +313,8 @@ class TasksService:
                 )
                 text = f"Completion approved, outcome: {data.outcome.replace('_', ' ')}" + (f". {note}" if note else "")
                 await repo.add_activity(task_id, "approved", by.id, text)
+                if data.outcome == "resolved" and task["report_id"]:
+                    await notify.report_update(connection, task["report_id"], "resolved")
             else:
                 note = w.need_reason(data.note, "the work is sent back")
                 await repo.decide_submission(latest["id"], "returned", note, by.id)
@@ -303,7 +345,7 @@ class TasksService:
             reason = (data.reason or "").strip()
             await repo.add_top_up(task_id, data.amount, reason or DEFAULT_TOP_UP_REASON)
             await repo.add_activity(
-                task_id, "budget", by.id, with_reason(f"Budget increased by {data.amount:g}", reason or None)
+                task_id, "budget", by.id, with_reason(f"Budget increased by {taka(data.amount)}", reason or None)
             )
         return await self.get(by, task_id)
 
@@ -347,5 +389,11 @@ class TasksService:
             raise Invalid(
                 "Tasks can only be given to a field coordinator who can sign in. Ask the admin to turn sign-in on.",
                 code="assignee_not_eligible",
+            )
+        if person.invite_pending:
+            raise Invalid(
+                f"{person.name} has not opened their invitation yet, so they cannot see the task. "
+                "Give it to them once they have signed in for the first time.",
+                code="invite_pending",
             )
         return person

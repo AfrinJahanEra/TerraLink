@@ -13,3 +13,20 @@ app/.env.*
 Terralink_Presentation_v12.pdf
 Terralink_Presentation_v12.pptx
 ~$*
+
+# The server and its local runtime data are not part of the web deploy, and some of it is private (reporters, photos, keys).
+server/.env
+server/.env.*
+!server/.env.example
+server/node/local-data
+server/models
+server/storage
+server/backups
+server/.cache
+server/.venv
+# Large presentation files and every local settings file
+docs/*.pptx
+docs/*.docx
+*.env
+*.env.*
+!*.env.example

@@ -14,7 +14,7 @@ PROFILE = """select m.id, m.name, m.email, m.deactivated_at is not null as deact
 
 ASSIGNMENT = """select a.id, a.volunteer_id, v.name as volunteer_name, a.site_id, s.name as site_name, a.task_id,
                        t.title as task_title, b.name as assigned_by, a.note, a.status, a.contributed, a.created_at,
-                       a.responded_at, a.completed_at
+                       a.responded_at, a.completed_at, a.starts_at, a.meeting_place
                 from volunteer_assignments a
                 join team_members v on v.id = a.volunteer_id
                 join team_members b on b.id = a.assigned_by
@@ -22,7 +22,8 @@ ASSIGNMENT = """select a.id, a.volunteer_id, v.name as volunteer_name, a.site_id
                 left join tasks t on t.id = a.task_id"""
 
 CERTIFICATE = """select c.id, c.volunteer_id, v.name as volunteer_name, c.kind, c.tasks_count, c.title, c.status, c.code,
-                        c.issued_at, c.created_at, s.name as site_name, t.title as task_title
+                        c.issued_at, c.created_at, s.name as site_name, t.title as task_title, c.revoked_at,
+                        c.revoke_reason
                  from certificates c
                  join team_members v on v.id = c.volunteer_id
                  left join volunteer_assignments a on a.id = c.assignment_id
@@ -162,11 +163,13 @@ class VolunteersRepository:
 
     # --- assignments ------------------------------------------------------------------------------------------
 
-    async def add_assignment(self, *, volunteer_id, site_id, task_id, by, note) -> int:
+    async def add_assignment(
+        self, *, volunteer_id, site_id, task_id, by, note, starts_at=None, meeting_place=None
+    ) -> int:
         return await self.db.fetchval(
-            """insert into volunteer_assignments (volunteer_id, site_id, task_id, assigned_by, note)
-               values ($1, $2, $3, $4, $5) returning id""",
-            volunteer_id, site_id, task_id, by, note,
+            """insert into volunteer_assignments (volunteer_id, site_id, task_id, assigned_by, note, starts_at, meeting_place)
+               values ($1, $2, $3, $4, $5, $6, $7) returning id""",
+            volunteer_id, site_id, task_id, by, note, starts_at, meeting_place,
         )  # fmt: skip
 
     async def assignment(self, assignment_id: int, *, lock: bool = False) -> dict | None:
@@ -236,8 +239,37 @@ class VolunteersRepository:
         return updated is not None
 
     async def verified(self, code: str) -> dict | None:
-        row = await self.db.fetchrow(f"{CERTIFICATE} where c.code = $1 and c.status = 'issued'", code.strip().upper())
+        row = await self.db.fetchrow(
+            f"{CERTIFICATE} where c.code = $1 and c.status in ('issued', 'revoked')", code.strip().upper()
+        )
         return dict(row) if row else None
+
+    async def revoke_certificate(self, certificate_id: int, by: UUID, reason: str) -> bool:
+        """Withdraws an issued certificate. False when it was not issued (nothing to withdraw)."""
+        updated = await self.db.fetchval(
+            """update certificates set status = 'revoked', revoked_at = now(), revoked_by = $2, revoke_reason = $3
+               where id = $1 and status = 'issued' returning id""",
+            certificate_id, by, reason,
+        )  # fmt: skip
+        return updated is not None
+
+    async def erase_volunteer(self, member_id: UUID) -> None:
+        """Removes what identifies a volunteer. Their certificates and assignments stay (they are a record of work
+        done), but with the name gone, and they can no longer sign in or be offered anything."""
+        await self.db.execute(
+            "update volunteer_assignments set status = 'cancelled' where volunteer_id = $1 and status in ('offered', 'accepted')",
+            member_id,
+        )
+        await self.db.execute("delete from volunteer_sites where member_id = $1", member_id)
+        await self.db.execute("delete from volunteer_requests where member_id = $1", member_id)
+        await self.db.execute("delete from volunteer_profiles where member_id = $1", member_id)
+        await self.db.execute(
+            """update team_members
+               set name = 'Former volunteer', initials = 'FV', email = 'deleted-' || id::text || '@deleted.invalid',
+                   can_sign_in = false, auth_user_id = null, deactivated_at = coalesce(deactivated_at, now())
+               where id = $1""",
+            member_id,
+        )
 
     async def active_admins(self) -> list[UUID]:
         rows = await self.db.fetch(
