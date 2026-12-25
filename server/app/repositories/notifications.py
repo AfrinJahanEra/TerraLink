@@ -53,6 +53,7 @@ class NotificationsRepository:
     async def expense(self, expense_id: str):
         return await self.db.fetchrow(
             """select e.id, e.amount::float8 as amount, e.topup_amount::float8 as topup, e.description, e.task_id,
+                      (select sum(u.amount) from task_budget_topups u where u.expense_id = e.id)::float8 as granted,
                       e.approval_status, e.review_note, e.created_by, s.name as site_name, m.name as reviewer
                from expenses e
                join sites s on s.id = e.site_id

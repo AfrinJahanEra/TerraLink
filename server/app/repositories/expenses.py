@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from app.schemas.expenses import BudgetSummary, ExpenseOut, LakeBudgetRow, TopUpRequest
+from app.schemas.expenses import BudgetSummary, ExpenseOut, LakeBudgetRow, TopUpOut
 
 SELECT_EXPENSES = """
 select e.id, e.task_id, t.title as task_title, e.site_id, s.name as site_name, e.category, e.amount::float8 as amount,
        e.date, e.description, e.receipt_media_id, e.receipt_note, e.approval_status, e.auto_approved,
-       e.topup_amount::float8 as topup_amount, e.topup_reason, rv.name as reviewed_by, e.reviewed_at, e.review_note,
+       e.topup_amount::float8 as topup_amount, e.topup_reason,
+       (select sum(u.amount) from task_budget_topups u where u.expense_id = e.id)::float8 as topup_granted, rv.name as reviewed_by, e.reviewed_at, e.review_note,
        e.lake_budget_added::float8 as lake_budget_added, cb.name as created_by, e.created_at
 from expenses e
 join sites s on s.id = e.site_id
@@ -18,7 +19,9 @@ left join team_members cb on cb.id = e.created_by
 def to_expense(row) -> ExpenseOut:
     values = dict(row)
     amount, reason = values.pop("topup_amount"), values.pop("topup_reason")
-    return ExpenseOut(**values, top_up=TopUpRequest(amount=amount, reason=reason or "") if amount else None)
+    granted = values.pop("topup_granted")
+    top_up = TopUpOut(amount=amount, reason=reason or "", granted=granted) if amount else None
+    return ExpenseOut(**values, top_up=top_up)
 
 
 class ExpensesRepository:

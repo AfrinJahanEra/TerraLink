@@ -35,6 +35,15 @@ export function approvedTopUpAmount(task, expense) {
   return Math.max(requested, shortfall)
 }
 
+/** The extra budget to name on an expense: what was given once it is approved, otherwise what was asked for. */
+export const shownTopUp = (expense) => Number((expense.approvalStatus === 'approved' && expense.topUp?.granted) || expense.topUp?.amount || 0)
+
+/** Requests approved before the given amount was kept on the expense: it is read from the task that received it. */
+export function withGrantedTopUps(expenses, tasks) {
+  const given = new Map(tasks.flatMap((task) => task.budgetTopUps ?? []).filter((item) => item.expenseId).map((item) => [item.expenseId, Number(item.amount)]))
+  return expenses.map((expense) => (expense.topUp && !expense.topUp.granted && given.has(expense.id) ? { ...expense, topUp: { ...expense.topUp, granted: given.get(expense.id) } } : expense))
+}
+
 export function getDirectSiteExpenses(siteId, tasks, expenses) {
   const taskIds = new Set(tasks.filter((task) => task.siteId === siteId).map((task) => task.id))
   return expenses

@@ -1,10 +1,10 @@
 /**
- * Prototype waste detection for community report photos.
+ * Waste detection for community report photos in the demo, where there is no server to run the trained detector.
  *
- * The detector reads the photo's real texture and colour on a coarse grid and marks
- * the busiest, least natural-looking areas, so the boxes land on clutter rather than at random.
- * Classification relies strictly on pixel features — never on the filename.
- * Swap `detectWaste` for a call to a real model (e.g. YOLOv8 behind an API) and keep the same result shape.
+ * Two parts answer two questions. A vision model that sees the whole scene (`judgeScene`, see photoCheck.js) says whether the
+ * photo shows waste. The coarse grid below then marks the busiest, least natural-looking areas, so the boxes land on clutter.
+ * Texture and colour alone cannot answer the first question: rippling plastic looks calm and a misty shore looks busy. They
+ * are only used for it when the model cannot be loaded, and the result says so. The file name is never used.
  */
 
 import { SEVERITY } from '../../../domain/waste.js'
@@ -120,41 +120,54 @@ function severityFor(detections, coverage) {
   return 'low'
 }
 
-/** Pure image-cell classifier used by `detectWaste`. Depends only on visual cell metrics, never filenames. */
-export function classifyWasteCells(cells, analysedAt = new Date().toISOString()) {
+const round = (value) => Math.round(value * 100) / 100
+
+/**
+ * Turns the grid into a result. `scene` is the model's answer, `{ waste, hasWaste, model }` with `waste` from 0 to 1;
+ * without it the grid's own texture decides. Depends only on what is in the photo, never on its file name.
+ */
+export function classifyWasteCells(cells, analysedAt = new Date().toISOString(), scene = null) {
   const strongest = [...cells].sort((a, b) => b.score - a.score).slice(0, 3)
   const peak = strongest.reduce((sum, cell) => sum + cell.score, 0) / strongest.length
   const clutter = cells.reduce((sum, cell) => sum + cell.clutter, 0) / cells.length
-  const hasWaste = peak >= 22 && clutter >= 0.4
+  const hasWaste = scene ? scene.hasWaste : peak >= 22 && clutter >= 0.4
+
+  const model = scene?.model ?? WASTE_MODEL
 
   if (!hasWaste) {
     return {
-      model: WASTE_MODEL, analysedAt, hasWaste: false, confidence: 0.88, detections: [], coverage: 0, severity: null, types: [],
+      model, analysedAt, hasWaste: false, confidence: scene ? round(1 - scene.waste) : 0.88, detections: [], coverage: 0, severity: null, types: [],
       summary: 'No visible waste was detected in this photo.',
       recommendation: 'Take a closer photo of the waste itself so it can be detected.',
     }
   }
 
-  const detections = findRegions(cells).map((members) => toDetection(members))
+  // The model scores the scene, not each box, so a box is never surer than the scene it is in.
+  const detections = findRegions(cells).map((members) => toDetection(members)).map((item) => (scene ? { ...item, confidence: round(scene.waste * item.confidence) } : item))
   const coverage = Math.round(detections.reduce((sum, item) => sum + item.box.w * item.box.h, 0) * 100)
   const severity = severityFor(detections, coverage)
   const types = [...new Set(detections.map((item) => item.label))]
-  const confidence = Math.max(...detections.map((item) => item.confidence))
+  const confidence = scene ? round(scene.waste) : Math.max(...detections.map((item) => item.confidence))
   return {
-    model: WASTE_MODEL, analysedAt, hasWaste: true, confidence, detections, coverage, severity, types,
+    model, analysedAt, hasWaste: true, confidence, detections, coverage, severity, types,
     summary: `${detections.length} waste ${detections.length === 1 ? 'area' : 'areas'} detected covering about ${coverage}% of the photo. Main type: ${types[0].toLowerCase()}.`,
     recommendation: SEVERITY[severity].recommendation,
   }
 }
 
-/** Analyses one photo file and resolves the detection result. */
-export async function detectWaste(file) {
+/**
+ * Analyses one photo file and resolves the detection result. `judgeScene(file)` asks the model whether the photo shows waste;
+ * when it fails (no connection, say) the photo still gets the quick texture check, and the summary says which one was used.
+ */
+export async function detectWaste(file, judgeScene) {
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error(`${file.name} could not be opened as an image.`)
   })
   const cells = measureCells(bitmap)
   bitmap.close?.()
-  return classifyWasteCells(cells)
+  const scene = judgeScene ? await judgeScene(file).catch(() => null) : null
+  const result = classifyWasteCells(cells, undefined, scene)
+  return judgeScene && !scene ? { ...result, summary: `${result.summary} The photo model could not be loaded, so this is only a quick check of colour and texture.` } : result
 }
 
 /** Draws the photo with green detection boxes and labels, as a JPEG blob. */
@@ -203,7 +216,7 @@ export function summarizeAnalyses(photos) {
   const regions = positives.reduce((sum, photo) => sum + photo.detections.length, 0)
   const types = [...new Set(positives.flatMap((photo) => photo.types))]
   return {
-    model: WASTE_MODEL,
+    model: (positives[0] ?? photos[0])?.model ?? WASTE_MODEL,
     analysedAt: new Date().toISOString(),
     hasWaste: positives.length > 0,
     severity,

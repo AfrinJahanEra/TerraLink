@@ -196,6 +196,30 @@ test('public Vercel /api/email endpoints refuse live delivery unless ALLOW_PUBLI
   }
 })
 
+test('switched on, the public endpoint still writes only to the listed recipients', async () => {
+  const names = ['ALLOW_PUBLIC_DEMO_EMAIL', 'DEMO_EMAIL_RECIPIENTS', 'SMTP_USER', 'SMTP_PASS']
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]))
+  const post = async (to) => {
+    const res = mockRes()
+    await emailEndpoint({ method: 'POST', body: { to, subject: 'Hi', text: 'Test' } }, res)
+    return res.statusCode
+  }
+  try {
+    names.forEach((name) => { delete process.env[name] })
+    process.env.ALLOW_PUBLIC_DEMO_EMAIL = 'true'
+    assert.equal(await post('team@ngo.org'), 403)
+    process.env.DEMO_EMAIL_RECIPIENTS = 'team@ngo.org, @lakes.org'
+    assert.equal(await post('stranger@gmail.com'), 403)
+    assert.equal(await post('x@evil-lakes.org'), 403)
+    assert.equal(await post('stranger@gmail.com,x@lakes.org'), 403)
+    // Allowed recipients get past the check and stop only because this test has no SMTP account.
+    assert.equal(await post('team@ngo.org'), 502)
+    assert.equal(await post('anyone@lakes.org'), 502)
+  } finally {
+    names.forEach((name) => { if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name] })
+  }
+})
+
 test('communication notices describe simulated demo emails clearly', () => {
   const log = { channel: 'Email', status: 'Simulated', recipient: 'Rahim Uddin · coordinator@terralink.demo' }
   assert.match(describeEmailResult([log], 'reminder'), /Demo mode: 1 reminder simulated/i)

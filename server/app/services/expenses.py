@@ -119,6 +119,7 @@ class ExpensesService:
                 raise Conflict(f"This expense is already {expense['approval_status']}.", code="already_decided")
             amount = float(expense["amount"])
             lake_added = 0.0
+            approved_topup = 0.0
             if approved:
                 task = (
                     await repo.task(expense["task_id"]) if expense["task_id"] else None
@@ -142,16 +143,16 @@ class ExpensesService:
                     )
             await repo.decide(expense_id, data.decision, by.id, note or None, lake_added)
             if expense["task_id"]:
-                text = self._activity(expense, approved, note)
+                text = self._activity(expense, approved, note, approved_topup)
                 await TasksRepository(connection).add_activity(expense["task_id"], "expense", by.id, text)
             await notify.expense_decided(connection, expense_id, by.id)
         return await self.get(expense_id)
 
     @staticmethod
-    def _activity(expense, approved: bool, note: str) -> str:
+    def _activity(expense, approved: bool, note: str, granted: float) -> str:
         suffix = f": {note}" if note else ""
-        if approved and expense["topup_amount"]:
-            return f"Extra budget of {float(expense['topup_amount']):g} approved with expense {expense['id']}{suffix}"
+        if approved and granted:
+            return f"Extra budget of {granted:g} approved with expense {expense['id']}{suffix}"
         extra = " with its extra-budget request" if expense["topup_amount"] and not approved else ""
         return f"Expense {expense['id']} {'approved' if approved else 'rejected'}{extra}{suffix}"
 

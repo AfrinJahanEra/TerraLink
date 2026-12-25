@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import nodemailer from 'nodemailer'
 import { createEmailHandler } from './email/emailService.js'
+import { isLocalAppRequest } from './email/localRequest.js'
 import { DATA_DIR, UPLOAD_DIR, WORKSPACE_FILE } from './paths.js'
 
 /**
@@ -52,6 +53,7 @@ async function handle(email, req, res, next) {
   try {
     if (url.pathname === '/api/email/status' && req.method === 'GET') return sendJson(res, 200, email.status())
     if (url.pathname === '/api/email' && req.method === 'POST') {
+      if (!isLocalAppRequest(req)) return sendJson(res, 403, { error: 'Email can only be sent from TerraLink on the computer that runs it.' })
       try {
         return sendJson(res, 200, await email.send(JSON.parse((await readBody(req)).toString('utf8'))))
       } catch (error) {

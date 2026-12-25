@@ -249,7 +249,7 @@ When a resident adds a photo to a report, the **AI waste detection** window scan
 
 The result is saved on the report (`aiAnalysis`). Reviewers see the AI-marked photos with the report's photos, and the same data drives the waste hotspots on the satellite page (section 9).
 
-**What it is.** This is a **prototype detector**, not a trained neural network: `app/src/features/community/services/wasteDetection.js` is named *TerraLink WasteNet v0 (prototype)*. It reads the photo's colour and texture on a coarse grid, ignores areas that look like water, vegetation or open sky, and boxes the busiest, least natural-looking regions. For predictable demos, a file name that contains *waste, dump, garbage, trash, plastic, litter* or *debris* is treated as a positive and one that contains *clean* as a negative. The function keeps a fixed result shape so it can be replaced by a trained model (for example an object detector behind an API) without changing the rest of the app.
+**What it is.** With the FastAPI backend, the trained detector (RF-DETR Nano) checks the photo on the server. In the browser-only demo two parts share the work: **CLIP ViT-B/32**, the same model as the cleanup check in 8.2 and with the same 30% cut-off, says whether the photo shows waste, and `app/src/features/community/services/wasteDetection.js` marks the busiest, least natural-looking regions with boxes. So in the demo the boxes, coverage and severity are estimates from colour and texture. The model is about 89 MB and is downloaded once, on the first photo check. If it cannot be loaded (no connection, data saver on, or more than 90 seconds), colour and texture alone decide, and the result says so. The file name never affects the result.
 
 ### 8.2 Before-and-after cleanup check on task photos
 
@@ -362,7 +362,7 @@ TerraLink is open about what is real and what is illustrative.
 | Three seeded community reports | Sample data, without photos |
 | Team members, tasks, budgets and expenses | Sample data (seeded for local demos; real Postgres persistence when running the FastAPI backend) |
 | TerraLink Copilot | Real answers from Postgres via Gemini text-to-SQL (`POST /api/v1/assistant/ask`, 4-layer read-only guard, no DB rows sent to Gemini) when `GEMINI_API_KEY` is set. Extra keys in `GEMINI_FALLBACK_API_KEYS` take over when one runs out; then Qwen2.5-Coder 3B on local Ollama ([`ml/raw_model`](ml/raw_model/README.md)); rule-based browser engine as the last fallback |
-| Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; heuristic fallback in browser-only demo mode |
+| Waste check on report photos (section 8.1) | Real ONNX model (RF-DETR Nano) on the FastAPI backend when weights are installed; CLIP in the browser in demo mode, with boxes placed by a colour and texture heuristic |
 | Before and after cleanup check (section 8.2) | Real pre-trained model (CLIP ViT-B/32) run in the browser, used zero-shot and not trained on TerraLink data |
 | Sharpened satellite images (section 9.2) | Real image processing for display only; adds no detail |
 | Aerial photos (Esri World Imagery) | Real imagery; the mosaic date can be older than the Sentinel-2 scene |
@@ -679,6 +679,7 @@ Settings live in two files, both ignored by git and never uploaded to Vercel. Co
 | `SMTP_PORT` | Optional | Default `465` (TLS) |
 | `SMTP_FROM_NAME` | Optional | Sender name. Default `TerraLink` |
 | `SMTP_REPLY_TO` | Optional | Reply-to address |
+| `ALLOW_PUBLIC_DEMO_EMAIL`, `DEMO_EMAIL_RECIPIENTS` | Email from the public demo (Vercel) | Off unless both are set. The demo has no login, so it only writes to the listed addresses, or to whole domains written as `@example.org`, separated by commas |
 | `VITE_GOOGLE_CLIENT_ID` | Calendar and Google Meet | Google Cloud OAuth Web client ID |
 | `DISCORD_TOKEN`, `DISCORD_APP_ID`, `DISCORD_GUILD_ID`, `DISCORD_FORUM_CHANNEL_ID` | Discord bot | All four are needed; without them the bot is skipped |
 | `VITE_APP_URL` | Optional | The address that links in emails and calendar events open. Default `https://terralink-probah.vercel.app`, so a message sent from a local machine never links to `localhost` |
@@ -750,7 +751,7 @@ Edge cases worth showing: Gol Talab (insufficient data because it is under one h
 - A water body under about one hectare is only a few 10 m satellite pixels wide. TerraLink marks such sites (Gol Talab) as Insufficient data and points to field evidence instead.
 - A verified community report means its evidence was reviewed. It does not by itself establish the condition of the whole water body.
 - TerraLink Copilot is rule-based and answers only from workspace records. It is not a language model and cannot answer general questions.
-- The AI waste check on report photos is a prototype heuristic, not a validated detector. It can miss waste and can mark clutter that is not waste, so a reviewer must look at the photo, and demo file names can change its verdict.
+- In the browser-only demo the AI waste check is a general vision model, not one trained on waste. In our benchmark it found 97% of waste photos but also flagged 44% of clean scenes, so a reviewer must look at the photo. The server's trained detector flagged 1.5%.
 - The cleanup check uses a general-purpose vision model that was not trained on Bangladeshi water bodies. It gives a probability, not proof; it suggests and the manager decides. Its location check relies on the position the device reports.
 - Sharpening makes satellite images easier to read but adds no information, and it is never used for the water-area measurement.
 

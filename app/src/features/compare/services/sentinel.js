@@ -8,12 +8,11 @@
  */
 import { fromUrl } from 'geotiff'
 import proj4 from 'proj4'
-import { MAX_SEASON_GAP_DAYS, METHOD, MIN_RELIABLE_AREA_HA, QUALITY } from '../../../domain/observations.js'
+import { DISAGREEMENT_WARNING, layersDisagree, LIMITED_WARNING, MAX_SEASON_GAP_DAYS, METHOD, MIN_RELIABLE_AREA_HA, MIN_USABLE_AGREEMENT, QUALITY } from '../../../domain/observations.js'
 
 const STAC_URL = 'https://earth-search.aws.element84.com/v1/search'
 const PIXEL_AREA_M2 = 100
 const MIN_SUITABLE_AGREEMENT = 0.75
-const MIN_USABLE_AGREEMENT = 0.5
 
 /** Scene classification classes that cannot be trusted: no data, saturated, cloud shadow, cloud, cirrus, snow. */
 const INVALID_SCL = new Set([0, 1, 3, 8, 9, 10, 11])
@@ -292,8 +291,7 @@ function seasonGap(isoA, isoB) {
 /** Turns two observations into a measured difference with an honest verdict. */
 export function compareObservations(earlier, later, site) {
   const tooSmall = site.areaHa < MIN_RELIABLE_AREA_HA
-  const severeDisagreement = (earlier.agreement != null && earlier.agreement < MIN_USABLE_AGREEMENT)
-    || (later.agreement != null && later.agreement < MIN_USABLE_AGREEMENT)
+  const severeDisagreement = layersDisagree(earlier, later)
   const bothUsable = earlier.quality !== 'unavailable' && later.quality !== 'unavailable' && !severeDisagreement
   const deltaM2 = later.waterAreaM2 - earlier.waterAreaM2
   const uncertaintyM2 = Math.round(Math.hypot(earlier.uncertaintyM2, later.uncertaintyM2))
@@ -302,9 +300,9 @@ export function compareObservations(earlier, later, site) {
   const warnings = []
 
   if (tooSmall) warnings.push('This water body is under one hectare, so only a few 10 m pixels fall inside it. The numbers are not reliable.')
-  if (severeDisagreement) warnings.push("NDWI and ESA's water layer strongly disagree on at least one image (under 50% agreement), which happens on narrow tree-lined or algae-covered lakes. The change is not reported.")
+  if (severeDisagreement) warnings.push(DISAGREEMENT_WARNING)
   if (seasonGapDays > MAX_SEASON_GAP_DAYS) warnings.push(`The two dates are ${seasonGapDays} days apart in the seasonal cycle. Water level changes with the monsoon, so this is not a like-for-like comparison.`)
-  if (!severeDisagreement && (earlier.quality === 'limited' || later.quality === 'limited')) warnings.push('At least one image is of limited quality: a share of pixels is unusable because of cloud or missing data, or the two water estimates disagree.')
+  if (!severeDisagreement && (earlier.quality === 'limited' || later.quality === 'limited')) warnings.push(LIMITED_WARNING)
 
   let verdict
   if (!bothUsable || tooSmall) verdict = 'not_reliable'

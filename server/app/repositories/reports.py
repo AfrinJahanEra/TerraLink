@@ -191,6 +191,14 @@ class ReportsRepository:
             report_id, token_hash, name, contact, email, description, at,
         )  # fmt: skip
 
+    async def has_waste_photo(self, report_id: str) -> bool:
+        """Whether the scan found waste in any photo of this report."""
+        return await self.db.fetchval(
+            """select exists (select 1 from media m join waste_analyses wa on wa.media_id = m.id
+                              where m.linked_table = 'community_reports' and m.linked_id = $1 and wa.has_waste)""",
+            report_id,
+        )
+
     async def mark_photo_evidence(self, report_id: str) -> None:
         await self.db.execute("update community_reports set has_photo_evidence = true where id = $1", report_id)
 

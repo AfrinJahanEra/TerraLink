@@ -7,6 +7,7 @@ import { OPEN_REPORT_STATUSES } from './reports'
 import { pendingReservedBudget } from './budget'
 import { buildSite, dashboardSites } from '@/data/pilotSites'
 import { describeComparison } from './observationFormat'
+import { recheckComparison } from './observations'
 import { dueLabel } from './tasks'
 
 /** Turns a stored custom site record into the same shape as the pilot sites. */
@@ -45,7 +46,7 @@ export function deriveReports(workspace, tasks) {
 export function deriveSites(workspace, communityReports) {
   return [...dashboardSites, ...(workspace.customSites ?? []).map(toSite)].map((site) => {
     const openReports = communityReports.filter((report) => report.siteId === site.id && !report.resolved && OPEN_REPORT_STATUSES.includes(report.status)).length
-    const measured = workspace.comparisons.find((item) => item.siteId === site.id) ?? null
+    const measured = recheckComparison(workspace.comparisons.find((item) => item.siteId === site.id)) ?? null
     const merged = { ...site, ...workspace.siteUpdates[site.id], openReports, measured }
     // A manager decision always wins. Then a measurement replaces the sample classification, and open community reports flag the site.
     if (!workspace.decisions[site.id] && measured) {

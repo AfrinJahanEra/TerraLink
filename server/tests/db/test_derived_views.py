@@ -6,6 +6,7 @@ every task cost, every resolved report, every lake status and every budget row. 
 import json
 import random
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -291,6 +292,46 @@ async def test_a_newer_reliable_decrease_puts_a_decided_lake_back_to_needs_revie
     )
     assert await db.fetchval("select status from v_sites where id = $1", site) == "needs_review"
     assert await db.fetchval("select public_group from v_sites where id = $1", site) == "attention"
+
+
+async def test_a_saved_loss_that_rests_on_disagreeing_water_layers_is_corrected(db):
+    """The migration gives comparisons saved before the agreement rule the verdict they would get today."""
+    from tests.db.conftest import make_site
+
+    async def lake(site_id, agreement, verdict="decrease"):
+        site = await make_site(db, site_id, name=site_id)
+        await db.execute("update sites set base_status = 'no_change' where id = $1", site)
+        observations = []
+        for index, value in enumerate((0.9, agreement)):
+            scene = await db.fetchval(
+                "insert into satellite_scenes (site_id, stac_id, captured_at) values ($1, $2, now()) returning id",
+                site, f"{site}-{index}",
+            )  # fmt: skip
+            observations.append(
+                await db.fetchval(
+                    """insert into satellite_observations (site_id, scene_id, method, quality, result)
+                       values ($1, $2, 'ndwi-v1', 'limited', to_jsonb($3::text)) returning id""",
+                    site, scene, json.dumps({"agreement": value}),
+                )
+            )  # fmt: skip
+        return await db.fetchval(
+            """insert into comparisons (site_id, earlier_obs, later_obs, delta_m2, uncertainty_m2, verdict, reliable, warnings)
+               values ($1, $2, $3, -9000, 700, $4, false, to_jsonb($5::text)) returning id""",
+            site, *observations, verdict,
+            json.dumps(["At least one image is of limited quality: x", "Far apart in the season."]),
+        )  # fmt: skip
+
+    stale, sound = await lake("stale-lake", 0.2), await lake("sound-lake", 0.6)
+    assert await db.fetchval("select status from v_sites where id = 'stale-lake'") == "needs_review"
+    migration = Path(__file__).parents[2] / "supabase/migrations/20260101002400_recheck_comparisons.sql"
+    for _ in range(2):  # running it again changes nothing
+        await db.execute(migration.read_text())
+        row = await db.fetchrow("select verdict, reliable, delta_m2, warnings from comparisons where id = $1", stale)
+        warnings = json.loads(row["warnings"])
+        assert (row["verdict"], row["reliable"], row["delta_m2"]) == ("not_reliable", False, -9000)
+        assert len(warnings) == 2 and "strongly disagree" in warnings[0] and warnings[1] == "Far apart in the season."
+    assert await db.fetchval("select status from v_sites where id = 'stale-lake'") != "needs_review"
+    assert await db.fetchval("select verdict from comparisons where id = $1", sound) == "decrease"
 
 
 async def test_a_report_moves_through_the_residents_five_steps(db):

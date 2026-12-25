@@ -21,7 +21,7 @@ const LABEL_TEXT = {
 
 // Waste probability in the after-photo above which the spot is still dirty, and the band that counts as partly cleared.
 export const NOT_CLEARED = 0.55
-const PARTLY_CLEARED = 0.3
+export const PARTLY_CLEARED = 0.3
 
 let modelJob = null
 const listeners = new Set()

@@ -130,7 +130,10 @@ async def test_going_over_the_budget_needs_a_top_up_request_and_waits_for_the_ma
     asked = await add(api, t.coord, t, 500, top_up={"amount": 350, "reason": "  Boat hire was dearer "})
     body = asked.json()
     assert asked.status_code == 201 and (body["approval_status"], body["auto_approved"]) == ("pending", False)
-    assert body["top_up"] == {"amount": 350, "reason": "Boat hire was dearer"} and body["reviewed_at"] is None
+    assert (
+        body["top_up"] == {"amount": 350, "reason": "Boat hire was dearer", "granted": None}
+        and body["reviewed_at"] is None
+    )
     after = await task(api, t)  # a pending request spends nothing yet
     assert (after["actual_cost"], after["pending_cost"], after["budget"]) == (800, 500, 1000)
     assert after["activity"][0]["action"].endswith("(waiting for extra budget approval)")
@@ -216,6 +219,24 @@ async def test_approving_a_request_raises_the_task_budget_by_what_was_asked(api)
     assert after["top_ups"][0]["amount"] == 350 and after["top_ups"][0]["expense_id"] == expense
     assert after["activity"][0]["action"] == f"Extra budget of 350 approved with expense {expense}: Fair enough"
     assert (await review(api, t, expense, "rejected", "Changed my mind")).status_code == 409  # decided once
+
+
+async def test_an_approved_request_says_what_was_given_when_that_is_more_than_was_asked(api):
+    t = await team(api, estimate=1000, planned=50000)
+    asked = (await add(api, t.coord, t, 1200, top_up={"amount": 200, "reason": "Extra truck"})).json()
+    assert asked["top_up"] == {"amount": 200, "reason": "Extra truck", "granted": None}
+    await add(api, t.manager, t, 900)  # the task spends most of its budget while the request waits
+    answered = (await review(api, t, asked["id"], "approved")).json()
+    assert answered["top_up"] == {"amount": 200, "reason": "Extra truck", "granted": 1100}
+    activity = await api.db.fetchval(
+        "select detail #>> '{}' from task_activity where task_id = $1 and detail #>> '{}' like '%Extra budget%'", t.task
+    )
+    assert "Extra budget of 1100 approved" in activity
+    record = (await api.client.get("/api/v1/workspace", headers=api.headers(t.coord))).json()
+    expense = next(e for e in record["expenses"] if e["id"] == asked["id"])
+    assert expense["topUp"] == {"amount": 200, "reason": "Extra truck", "granted": 1100}
+    inbox = (await api.client.get("/api/v1/inbox", headers=api.headers(t.coord))).text
+    assert "1,100 extra" in inbox and "200 extra" not in inbox
 
 
 async def test_rejecting_needs_a_reason_and_spends_nothing(api):

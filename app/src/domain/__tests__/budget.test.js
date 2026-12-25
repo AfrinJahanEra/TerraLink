@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { approvedTopUpAmount, availableTaskBudget, pendingReservedBudget } from '../budget.js'
+import { approvedTopUpAmount, availableTaskBudget, pendingReservedBudget, shownTopUp, withGrantedTopUps } from '../budget.js'
 
 test('pendingReservedBudget reserves the uncovered portion of pending expenses on a task', () => {
   const expenses = [
@@ -44,4 +44,22 @@ test('approvedTopUpAmount preserves a larger coordinator-requested cushion and r
 
   assert.equal(approvedTopUpAmount(task, cushioned), 700)
   assert.equal(approvedTopUpAmount(task, plain), 0)
+})
+
+test('an expense names the extra that was given once approved, and what was asked for until then', () => {
+  const expense = { approvalStatus: 'pending', topUp: { amount: 200, granted: 1100 } }
+  assert.equal(shownTopUp(expense), 200)
+  assert.equal(shownTopUp({ ...expense, approvalStatus: 'approved' }), 1100)
+  assert.equal(shownTopUp({ approvalStatus: 'approved', topUp: { amount: 200 } }), 200)
+  assert.equal(shownTopUp({ approvalStatus: 'approved' }), 0)
+})
+
+test('a request approved earlier takes the given amount from its task', () => {
+  const tasks = [{ id: 'TL-1', budgetTopUps: [{ amount: 50, expenseId: '' }, { amount: 1100, expenseId: 'EXP-1' }] }, { id: 'TL-2' }]
+  const old = { id: 'EXP-1', approvalStatus: 'approved', topUp: { amount: 200 } }
+  const waiting = { id: 'EXP-2', approvalStatus: 'pending', topUp: { amount: 300 } }
+  const [first, second, third] = withGrantedTopUps([old, waiting, { id: 'EXP-3' }], tasks)
+  assert.equal(shownTopUp(first), 1100)
+  assert.equal(second, waiting)
+  assert.deepEqual(third, { id: 'EXP-3' })
 })

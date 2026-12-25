@@ -29,6 +29,7 @@ function satellitePoint(earlier, later, result) {
 }
 
 function qualityPoint(earlier, later, result) {
+  if (result.verdict === 'not_reliable') return { tone: 'warn', title: 'Image quality: not good enough to compare', text: result.warnings.join(' ') || 'At least one image is too cloudy or incomplete to measure the water.' }
   if (result.warnings.length) return { tone: 'warn', title: 'Image quality: use with care', text: result.warnings.join(' ') }
   const cloud = (o) => (o.cloudCover === null ? 'unknown' : `${o.cloudCover.toFixed(0)}%`)
   const both = (a, b, unit) => (a === b ? `${a} ${unit} on both dates` : `${a} and ${b} ${unit}`)
@@ -53,28 +54,36 @@ function wastePoint(report) {
 /** Turns the satellite measurement and the ground evidence into sentences a non-specialist can act on. */
 export function buildSiteSummary({ earlier, later, result, wasteReport }) {
   const losing = result.verdict === 'decrease'
+  const unknown = result.verdict === 'not_reliable'
   const waste = Boolean(wasteReport)
   let headline
   let conclusion
   if (waste && losing) {
     headline = 'Water loss and waste dumping'
     conclusion = 'Both signals point to a problem: the lake is losing open water and waste is being dumped on it. Treat this site as a priority.'
+  } else if (waste && unknown) {
+    headline = 'Waste dumping, water change unknown'
+    conclusion = 'Ground photos show waste dumping. The satellite could not measure this lake reliably, so whether it is losing water is not known.'
   } else if (waste) {
     headline = 'Waste dumping, no water loss'
     conclusion = 'The satellite shows no loss of water area, but ground photos show waste dumping. 10 m satellite pixels cannot see waste, so the ground evidence is what matters here.'
   } else if (losing) {
     headline = 'Water loss, no ground evidence yet'
     conclusion = 'The satellite shows a loss of water area but nobody has reported what is happening on the ground. A field visit is needed to find out why.'
+  } else if (unknown) {
+    headline = 'Water change could not be measured'
+    conclusion = 'The satellite numbers for these two dates are not reliable, so they cannot show whether the lake is losing water. This is a missing answer, not a clean result.'
   } else {
     headline = 'No sign of a problem'
-    conclusion = 'Neither the satellite nor community reports show a problem at this water body right now.'
+    conclusion = 'The satellite shows no loss of water area, and no community photo shows waste at this water body right now.'
   }
   const nextStep = waste
     ? wasteReport.aiAnalysis.recommendation
-    : losing ? 'Schedule a field visit to photograph the shoreline where water was lost.' : 'Keep monitoring with the next yearly comparison.'
+    : losing ? 'Schedule a field visit to photograph the shoreline where water was lost.'
+      : unknown ? 'Try two other dates with clear images. If the lake is too small or too hidden by trees to measure, check it with a field visit.' : 'Keep monitoring with the next yearly comparison.'
   return {
     headline,
-    tone: waste || losing ? 'warn' : 'ok',
+    tone: waste || losing || unknown ? 'warn' : 'ok',
     points: [satellitePoint(earlier, later, result), qualityPoint(earlier, later, result), wastePoint(wasteReport)],
     conclusion,
     nextStep,
