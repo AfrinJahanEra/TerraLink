@@ -17,6 +17,11 @@ from app.core.errors import ServiceUnavailable, Unauthorized
 
 ASYMMETRIC = {"ES256", "RS256", "EdDSA"}
 JWKS_MAX_AGE_SECONDS = 600
+# A token naming a key the server has never seen (a real rotation, or someone sending made-up ones) triggers a fetch, so
+# without a limit each such request would cost an outbound call. A rotation needs one fetch, maybe two, and must work at
+# once or people are signed out; a flood is held to JWKS_MAX_FETCHES in any JWKS_WINDOW_SECONDS.
+JWKS_WINDOW_SECONDS = 30
+JWKS_MAX_FETCHES = 3
 
 
 @dataclass(frozen=True)
@@ -33,6 +38,7 @@ class TokenVerifier:
         self.http = http or httpx.AsyncClient(timeout=5)
         self._keys: dict[str, dict] = {}
         self._fetched_at = 0.0
+        self._fetch_times: list[float] = []
 
     async def verify(self, token: str) -> Identity:
         try:
@@ -74,10 +80,15 @@ class TokenVerifier:
         raise Unauthorized("Your sign-in is not valid. Sign in again.", code="invalid_token")
 
     async def _jwk(self, key_id: str | None) -> dict:
-        stale = time.monotonic() - self._fetched_at > JWKS_MAX_AGE_SECONDS
+        now = time.monotonic()
+        stale = now - self._fetched_at > JWKS_MAX_AGE_SECONDS
         if stale or key_id not in self._keys:
-            # Fetch again when the cache is old, or when a key we have never seen shows up (a rotation).
-            await self._refresh_keys()
+            # Fetch again when the cache is old, or when a key we have never seen shows up (a rotation), but only a few
+            # times in a short while, whether or not the earlier tries worked.
+            self._fetch_times = [at for at in self._fetch_times if now - at < JWKS_WINDOW_SECONDS]
+            if len(self._fetch_times) < JWKS_MAX_FETCHES:
+                self._fetch_times.append(now)
+                await self._refresh_keys()
         if key_id not in self._keys:
             raise Unauthorized("Your sign-in is not valid. Sign in again.", code="invalid_token")
         return self._keys[key_id]

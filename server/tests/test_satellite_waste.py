@@ -425,7 +425,22 @@ async def test_create_task_from_satellite_finding_rejects_dismissed_and_links_va
         assert task_id == "TL-099"
         assert insert_mock.await_args.kwargs["origin"] == "satellite_waste"
         assert insert_mock.await_args.kwargs["satellite_detection_id"] == det_id
-        link_mock.assert_awaited_once_with(det_id, "TL-099")
+        link_mock.assert_awaited_once_with(det_id, "TL-099", manager.id)
+
+    # A finding that already has a task cannot be given a second one.
+    with (
+        patch("app.services.tasks.TasksRepository.site_exists", new=AsyncMock(return_value=True)),
+        patch("app.services.tasks.TeamRepository.by_id", new=AsyncMock(return_value=coordinator)),
+        patch(
+            "app.services.tasks.SatelliteWasteRepository.lock",
+            new=AsyncMock(
+                return_value={"id": det_id, "site_id": "gulshan-lake", "status": "confirmed", "task_id": "TL-050"}
+            ),
+        ),
+    ):
+        with pytest.raises(Conflict) as exc:
+            await tasks_svc.create_in(conn, manager, payload)
+        assert exc.value.code == "finding_has_task"
 
 
 def test_inbox_includes_satellite_findings_for_manager_and_hides_oil():

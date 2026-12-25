@@ -467,7 +467,7 @@ async def test_the_manager_adds_budget_to_a_task(api):
         6500,
     )
     assert first["top_ups"][0]["amount"] == 1500 and first["top_ups"][0]["reason"] == "Boat hire is dearer"
-    assert first["activity"][0]["action"] == "Budget increased by 1500: Boat hire is dearer"
+    assert first["activity"][0]["action"] == "Budget increased by 1,500: Boat hire is dearer"
     second = (await call(api, t.manager, "POST", path, amount=500)).json()
     assert second["budget"] == 7000 and second["top_ups"][1]["reason"] == "Budget added by the project manager"
     assert (await call(api, t.manager, "POST", path, amount=0)).status_code == 422

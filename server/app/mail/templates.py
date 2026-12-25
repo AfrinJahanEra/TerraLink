@@ -512,14 +512,21 @@ def volunteer_decided(*, name: str, approved: bool, note: str, url: str) -> Rend
 
 
 def volunteer_assigned(*, name: str, site_name: str, site_location: str, task_title: str, assigned_by: str, note: str,
-                       url: str) -> Rendered:  # fmt: skip
+                       url: str, when: str = "", place: str = "") -> Rendered:  # fmt: skip
     html, text = render_email(
         preheader=f"You were asked to help at {site_name}.",
         eyebrow="Volunteering",
         title=f"You were asked to help at {site_name}",
         greeting=f"Dear {name},",
         intro=f"{assigned_by} would like you to volunteer at a lake you marked. Please accept or decline on your volunteer page.",
-        rows=[("Lake", site_name), ("Where", site_location), ("Task", task_title), ("Note", note)],
+        rows=[
+            ("Lake", site_name),
+            ("Where", site_location),
+            ("Task", task_title),
+            ("When", when),
+            ("Meet at", place),
+            ("Note", note),
+        ],  # fmt: skip
         button={"label": "Answer the request", "url": url, "color": BRAND_BUTTON},
     )
     return Rendered(f"Volunteer assignment: {site_name}", html, text)

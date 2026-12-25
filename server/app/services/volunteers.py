@@ -10,10 +10,12 @@ The rules, in one place:
   certificate of contribution; reaching 5, 10 and 25 earns a milestone certificate too. The admin issues them."""
 
 import secrets
+from datetime import UTC, datetime
 from uuid import UUID
 
 import asyncpg
 
+from app.core.clock import DHAKA
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.integrations.supabase_auth import SupabaseAuthAdmin
 from app.repositories.team import TeamRepository
@@ -285,13 +287,20 @@ class VolunteersService:
                     raise Invalid("That task is at another lake.", code="task_other_site")
                 if task[1] in CLOSED_TASKS:
                     raise Conflict("That task is already closed.", code="task_closed")
+            starts_at = data.starts_at
+            if starts_at is not None:
+                if starts_at.tzinfo is None:
+                    starts_at = starts_at.replace(tzinfo=DHAKA)
+                if starts_at < datetime.now(UTC):
+                    raise Invalid("The time to turn up can't be in the past.", code="date_in_past")
             try:
                 assignment_id = await repo.add_assignment(
                     volunteer_id=data.volunteer_id, site_id=data.site_id, task_id=data.task_id, by=manager.id,
-                    note=clean(data.note),
+                    note=clean(data.note), starts_at=starts_at, meeting_place=clean(data.meeting_place),
                 )  # fmt: skip
             except asyncpg.UniqueViolationError as error:
-                raise Conflict("This volunteer already has that task.", code="already_assigned") from error
+                what = "that task" if data.task_id else "an open offer for this lake"
+                raise Conflict(f"This volunteer already has {what}.", code="already_assigned") from error
             await notify.volunteer_assigned(connection, assignment_id)
             return AssignmentOut(**await repo.assignment(assignment_id))
 

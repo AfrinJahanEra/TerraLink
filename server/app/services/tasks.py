@@ -12,6 +12,7 @@ from app.core.clock import today_in_dhaka
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.core.money import taka
 from app.core.permissions import can
+from app.repositories.expenses import ExpensesRepository
 from app.repositories.satellite_waste import SatelliteWasteRepository
 from app.repositories.tasks import TasksRepository
 from app.repositories.team import TeamRepository
@@ -142,6 +143,10 @@ class TasksService:
                 raise NotFound("No such satellite finding.")
             if finding["status"] == "dismissed":
                 raise Conflict("Cannot create a task from a dismissed satellite finding.", code="finding_dismissed")
+            if finding["task_id"]:
+                raise Conflict(
+                    f"This satellite finding already has task {finding['task_id']}.", code="finding_has_task"
+                )
             if finding["site_id"] != data.site_id:
                 raise Invalid("This satellite finding is at a different water body.", code="site_mismatch")
 
@@ -161,7 +166,7 @@ class TasksService:
             notify_calendar=data.notify_calendar,
         )
         if data.satellite_detection_id:
-            await SatelliteWasteRepository(connection).link_task(data.satellite_detection_id, task_id)
+            await SatelliteWasteRepository(connection).link_task(data.satellite_detection_id, task_id, by.id)
         source = {
             "report": f"Task created from report {data.report_id}",
             "site_review": "Task created from the water body review",
@@ -237,6 +242,16 @@ class TasksService:
                 await notify.task_blocked(connection, task_id, reason, member.name)
             elif data.status == "cancelled":
                 await notify.task_cancelled(connection, task_id, reason, member.name)
+                # Money requests still waiting on a task that will not happen are closed, and their owners told.
+                closed = await ExpensesRepository(connection).reject_pending_for_task(
+                    task_id, member.id, "The task was cancelled, so this request was closed."
+                )
+                for expense_id in closed:
+                    await notify.expense_decided(connection, expense_id, member.id)
+                if closed:
+                    await repo.add_activity(
+                        task_id, "expense", member.id, f"{len(closed)} waiting money request(s) closed with the task"
+                    )
         return await self.get(member, task_id)
 
     async def submit(self, member: Member, task_id: str, data: SubmissionIn) -> TaskOut:

@@ -129,6 +129,9 @@ class AssignIn(BaseModel):
     site_id: str = Field(max_length=80)
     task_id: str | None = Field(default=None, max_length=40)
     note: str | None = Field(default=None, max_length=500)
+    # When and where to turn up. A time without an offset is taken as Dhaka time.
+    starts_at: datetime | None = None
+    meeting_place: str | None = Field(default=None, max_length=200)
 
 
 class RespondIn(BaseModel):
@@ -159,6 +162,8 @@ class AssignmentOut(BaseModel):
     created_at: datetime
     responded_at: datetime | None
     completed_at: datetime | None
+    starts_at: datetime | None = None
+    meeting_place: str | None = None
 
 
 class CertificateOut(BaseModel):

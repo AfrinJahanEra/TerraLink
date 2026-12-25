@@ -14,7 +14,7 @@ PROFILE = """select m.id, m.name, m.email, m.deactivated_at is not null as deact
 
 ASSIGNMENT = """select a.id, a.volunteer_id, v.name as volunteer_name, a.site_id, s.name as site_name, a.task_id,
                        t.title as task_title, b.name as assigned_by, a.note, a.status, a.contributed, a.created_at,
-                       a.responded_at, a.completed_at
+                       a.responded_at, a.completed_at, a.starts_at, a.meeting_place
                 from volunteer_assignments a
                 join team_members v on v.id = a.volunteer_id
                 join team_members b on b.id = a.assigned_by
@@ -162,11 +162,13 @@ class VolunteersRepository:
 
     # --- assignments ------------------------------------------------------------------------------------------
 
-    async def add_assignment(self, *, volunteer_id, site_id, task_id, by, note) -> int:
+    async def add_assignment(
+        self, *, volunteer_id, site_id, task_id, by, note, starts_at=None, meeting_place=None
+    ) -> int:
         return await self.db.fetchval(
-            """insert into volunteer_assignments (volunteer_id, site_id, task_id, assigned_by, note)
-               values ($1, $2, $3, $4, $5) returning id""",
-            volunteer_id, site_id, task_id, by, note,
+            """insert into volunteer_assignments (volunteer_id, site_id, task_id, assigned_by, note, starts_at, meeting_place)
+               values ($1, $2, $3, $4, $5, $6, $7) returning id""",
+            volunteer_id, site_id, task_id, by, note, starts_at, meeting_place,
         )  # fmt: skip
 
     async def assignment(self, assignment_id: int, *, lock: bool = False) -> dict | None:

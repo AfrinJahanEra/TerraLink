@@ -116,6 +116,50 @@ async def test_the_managers_own_expense_is_always_accepted_and_needs_no_receipt(
     assert (await task(api, t))["actual_cost"] == 5000
 
 
+async def test_a_managers_expense_over_the_task_budget_raises_the_budget_so_the_books_add_up(api):
+    t = await team(api)  # a budget of 1000
+    await add(api, t.coord, t, 800)
+    body = (await add(api, t.manager, t, 500)).json()  # 300 more than the 200 left
+    assert body["approval_status"] == "approved"
+    after = await task(api, t)
+    assert (after["budget"], after["actual_cost"], after["remaining_budget"]) == (1300, 1300, 0)
+    assert after["top_ups"][0]["amount"] == 300 and after["top_ups"][0]["expense_id"] == body["id"]
+    assert "task budget raised by 300 to cover it" in after["activity"][0]["action"]
+    inside = await add(api, t.manager, t, 0.5)  # nothing left, so even a small one raises it by exactly its own amount
+    assert inside.status_code == 201 and (await task(api, t))["budget"] == 1300.5
+
+
+async def test_cancelling_a_task_closes_the_money_requests_still_waiting_on_it(api):
+    t = await team(api)
+    await add(api, t.coord, t, 800)
+    waiting = (await add(api, t.coord, t, 500, top_up={"amount": 300, "reason": "Boat hire was dearer"})).json()["id"]
+    cancelled = await api.client.post(
+        f"/api/v1/tasks/{t.task}/status",
+        json={"status": "cancelled", "reason": "The city did it already"},
+        headers=api.headers(t.manager),
+    )
+    assert cancelled.status_code == 200
+    closed = (await api.client.get(f"/api/v1/expenses/{waiting}", headers=api.headers(t.manager))).json()
+    assert closed["approval_status"] == "rejected" and "cancelled" in closed["review_note"]
+    assert (await task(api, t))["pending_cost"] == 0
+    # A request the manager had not yet answered can no longer be approved on a task that is closed.
+    again = await review(api, t, waiting, "approved")
+    assert again.status_code == 409
+
+
+async def test_a_request_on_a_task_that_is_already_closed_cannot_be_approved(api):
+    t = await team(api)
+    await add(api, t.coord, t, 800)
+    waiting = (await add(api, t.coord, t, 500, top_up={"amount": 300, "reason": "Boat hire was dearer"})).json()["id"]
+    await api.db.execute(
+        "update tasks set status = 'cancelled', cancel_reason = 'Done by the city' where id = $1", t.task
+    )
+    refused = await review(api, t, waiting, "approved")
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "task_closed"
+    rejected = await review(api, t, waiting, "rejected", "The task was cancelled")
+    assert rejected.status_code == 200  # saying no is always possible
+
+
 async def test_going_over_the_budget_needs_a_top_up_request_and_waits_for_the_manager(api):
     t = await team(api)
     await add(api, t.coord, t, 800)
@@ -231,7 +275,7 @@ async def test_an_approved_request_says_what_was_given_when_that_is_more_than_wa
     activity = await api.db.fetchval(
         "select detail #>> '{}' from task_activity where task_id = $1 and detail #>> '{}' like '%Extra budget%'", t.task
     )
-    assert "Extra budget of 1100 approved" in activity
+    assert "Extra budget of 1,100 approved" in activity
     record = (await api.client.get("/api/v1/workspace", headers=api.headers(t.coord))).json()
     expense = next(e for e in record["expenses"] if e["id"] == asked["id"])
     assert expense["topUp"] == {"amount": 200, "reason": "Extra truck", "granted": 1100}

@@ -163,9 +163,18 @@ class SatelliteWasteRepository:
             review_note,
         )
 
-    async def link_task(self, detection_id: UUID, task_id: str) -> None:
+    async def link_task(self, detection_id: UUID, task_id: str, by: UUID) -> None:
+        """Ties the finding to its task. Acting on a finding confirms it, so a finding that was still new becomes
+        confirmed by `by` (the table requires a reviewer for any status but new)."""
         await self.db.execute(
-            "update satellite_waste_detections set task_id = $2 where id = $1",
+            """update satellite_waste_detections
+               set task_id = $2,
+                   status = 'confirmed',
+                   reviewed_by = coalesce(reviewed_by, $3),
+                   reviewed_at = coalesce(reviewed_at, now()),
+                   review_note = coalesce(review_note, 'Confirmed by creating a task')
+               where id = $1""",
             detection_id,
             task_id,
+            by,
         )

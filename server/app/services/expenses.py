@@ -100,6 +100,19 @@ class ExpensesService:
                 text = f"Expense {expense_id} of {taka(amount)} added" + (
                     "" if approved else " (waiting for extra budget approval)"
                 )
+                # A manager's expense is approved whatever it costs, but the books must still add up: when it goes past
+                # what the task has left, the task's budget is raised by the shortfall, as approving a request does.
+                shortfall = (
+                    round(amount - max(float(task["remaining"]), 0.0), 2) if is_manager and data.task_id else 0.0
+                )
+                if shortfall > 0:
+                    await tasks.add_top_up(
+                        data.task_id,
+                        shortfall,
+                        f"Raised to cover expense {expense_id} entered by the manager",
+                        expense_id,
+                    )
+                    text += f"; task budget raised by {taka(shortfall)} to cover it"
                 await tasks.add_activity(data.task_id, "expense", by.id, text)
             if approved:
                 await notify.overspend(connection, site_id, before, await repo.lake_position(site_id))
@@ -125,6 +138,11 @@ class ExpensesService:
                 task = (
                     await repo.task(expense["task_id"]) if expense["task_id"] else None
                 )  # task before lake, same lock order as adding an expense
+                if task is not None and task["status"] in w.TASK_CLOSED:
+                    raise Conflict(
+                        f"This task is {task['status']}, so its requests can no longer be approved. Reject this one.",
+                        code="task_closed",
+                    )
                 sites = SitesRepository(connection)
                 # Lock the lake's plan first, then read its position, so two approvals cannot both think there is room.
                 planned = await sites.planned_for_update(expense["site_id"])

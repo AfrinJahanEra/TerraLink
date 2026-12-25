@@ -191,9 +191,14 @@ async def _write_volunteer(repo: NotificationsRepository, settings, payload: dic
         if row is None or row["status"] != "offered":
             return None
         location = await repo.db.fetchval("select location from sites where id = $1", row["site_id"])
+        starts = row.get("starts_at")
+        when = (
+            f"{starts.astimezone(DHAKA):%A %d %B %Y, %I:%M %p}".replace(" 0", " ") + " (Dhaka time)" if starts else ""
+        )
         return templates.volunteer_assigned(
             name=name, site_name=row["site_name"], site_location=location or "", task_title=row["task_title"] or "",
             assigned_by=row["assigned_by"], note=row["note"] or "", url=f"{base}/volunteer/assignments",
+            when=when, place=row.get("meeting_place") or "",
         ), {"task_id": row["task_id"]}  # fmt: skip
     certificate = await volunteers.certificate(payload["certificate_id"])
     if certificate is None or certificate["status"] != "issued":
