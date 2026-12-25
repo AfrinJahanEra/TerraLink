@@ -123,6 +123,18 @@ export async function automateTaskCompletion({ task, manager, record }) {
   }))
 }
 
+/**
+ * A change to a task that someone else needs to hear about, shown in the communication history (no email: this is the browser-only
+ * demo, where nothing is sent). With the server, it notifies the people itself.
+ * Returns what was recorded, so a test can look at it; `who` is the person told.
+ */
+export function noticeTaskChange({ task, who, message, detail = '', record }) {
+  if (!who) return null
+  const log = createLog({ taskId: task.id, source: 'Tasks', recipient: who, channel: 'In app', message, detail, actionUrl: getTaskLink(task) })
+  record(log)
+  return log
+}
+
 /* Contextual actions started by a person from a workflow ------------------ */
 
 async function emailMany(record, { recipients, fields, send }) {

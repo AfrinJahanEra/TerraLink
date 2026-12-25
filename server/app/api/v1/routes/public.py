@@ -52,11 +52,9 @@ async def _guard_submit(request: Request) -> None:
 
 
 async def _guard_upload(request: Request) -> None:
-    ip = client_ip(request)
-    _rate_limiter(request).check("public_upload", ip, limit=PUBLIC_UPLOAD_LIMIT)
-    settings = getattr(request.app.state, "settings", None) or get_settings()
-    token = request.headers.get(TURNSTILE_HEADER)
-    await verify_turnstile(token, secret=settings.turnstile_secret, remote_ip=ip)
+    """Photos are limited per address only. A human-check token works once, and a report has up to three photos before
+    its own submit, so the token is asked for on the submit (a report, joining one, a sign-up), where spam is made."""
+    _rate_limiter(request).check("public_upload", client_ip(request), limit=PUBLIC_UPLOAD_LIMIT)
 
 
 def reports_service(request: Request) -> ReportsService:

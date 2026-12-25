@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import wetlandImage from '@/assets/bangladesh-wetland-hero.jpg'
 import { homePathFor } from '@/domain/roles'
+import { HumanCheck } from '@/shared/components/HumanCheck'
 import { Logo } from '@/shared/components/Logo'
 import { api, apiMode } from '@/shared/services/api'
+import { humanCheck } from '@/shared/services/humanCheck'
 import { cn } from '@/shared/utils/cn'
 import { useApp } from '@/store/useApp'
 
@@ -52,7 +54,7 @@ export function VolunteerAuthPage({ mode }) {
     setBusy(true)
     try {
       const email = values.email.trim()
-      if (signingUp) await api.post('/public/volunteers/signup', { name: values.name.trim(), email, password: values.password, agree: true })
+      if (signingUp) await api.post('/public/volunteers/signup', { name: values.name.trim(), email, password: values.password, agree: true }, humanCheck.headers())
       const me = await auth.signIn(email, values.password)
       if (me) navigate(homePathFor(me.role), { replace: true })
       else setErrors({ form: auth.notice || 'You could not be signed in.' })
@@ -110,6 +112,7 @@ export function VolunteerAuthPage({ mode }) {
                   </div>
                 )}
                 {errors.form && <p role="alert" className="text-xs font-medium text-rose-600">{errors.form}</p>}
+                {signingUp && <HumanCheck />}
                 <button type="submit" disabled={busy} className={cn('flex h-11 w-full items-center justify-center rounded-lg bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-60')}>
                   {busy ? (signingUp ? 'Creating your account…' : 'Signing in…') : signingUp ? 'Sign up' : 'Log in'}
                 </button>

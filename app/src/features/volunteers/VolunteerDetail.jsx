@@ -1,9 +1,10 @@
 import { LoaderCircle, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { VOLUNTEER_STATUS } from '@/domain/volunteer'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { api } from '@/shared/services/api'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 import { formatDateTime } from '@/shared/utils/dates'
 import { useAction, useLoad } from '@/features/volunteer/useLoad'
 
@@ -27,11 +28,7 @@ export function VolunteerDetail({ id, onClose, onChanged }) {
   const [note, setNote] = useState('')
   const data = detail.data
 
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const dialogRef = useDialogFocus(onClose)
 
   async function review(decision, text = '') {
     const result = await act.run(() => api.post(`/admin/volunteers/${id}/review`, { decision, note: text.trim() || null }))
@@ -45,7 +42,7 @@ export function VolunteerDetail({ id, onClose, onChanged }) {
 
   const status = data ? VOLUNTEER_STATUS[data.status] : null
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Volunteer">
+    <div ref={dialogRef} className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label="Volunteer">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
       <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-pop">
         <header className="flex items-start justify-between gap-3 px-5 pt-4">

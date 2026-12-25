@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Database,
   MapPin,
+  Pencil,
   ShieldCheck,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -14,6 +15,7 @@ import { DecisionPanel } from '@/features/sites/components/DecisionPanel'
 import { SatelliteFindingsPanel } from '@/features/sites/components/SatelliteFindingsPanel'
 import { apiMode } from '@/shared/services/api'
 import { MeasuredComparison } from '@/features/sites/components/MeasuredComparison'
+import { SiteEditModal } from '@/features/sites/components/SiteEditModal'
 import { TaskCreationModal } from '@/features/sites/components/TaskCreationModal'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
@@ -76,11 +78,12 @@ function SiteReports({ site, reports, onOpen }) {
 
 export function SiteDetailsPage() {
   const { siteId } = useParams()
-  const { role, can, scope, tasks, teamMembers, decisions, recordDecision, revokeDecision, createTask } = useApp()
+  const { role, can, scope, tasks, teamMembers, decisions, recordDecision, revokeDecision, createTask, updateSite } = useApp()
   const navigate = useNavigate()
   // A coordinator can open only the sites they have a task at.
   const site = scope.sites.find((item) => item.id === siteId)
   const [taskOpen, setTaskOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [taskFinding, setTaskFinding] = useState(null) // the satellite finding a task is being made from, if any
   const [notice, showNotice, noticeTone] = useNotice(3000)
   const { openMeeting } = useMeeting()
@@ -113,6 +116,12 @@ export function SiteDetailsPage() {
       showNotice(error instanceof Error ? error.message : 'The decision could not be saved.', 'error')
       return false
     }
+  }
+
+  async function handleEdit(changes) {
+    await updateSite(site.id, changes)
+    setEditing(false)
+    showNotice('Saved.')
   }
 
   async function handleRevoke(reason) {
@@ -162,7 +171,10 @@ export function SiteDetailsPage() {
           <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500"><MapPin size={15} className="text-slate-500" />{site.location} · {site.area} mapped area</p>
         </div>
 
-        {can('measurement.run') && <Button as={Link} to={`/compare/${site.id}`} variant="secondary"><Layers size={15} className="text-slate-600" />Satellite comparison</Button>}
+        <div className="flex flex-wrap gap-2">
+          {site.custom && can('sites.add') && <Button type="button" variant="secondary" onClick={() => setEditing(true)}><Pencil size={15} className="text-slate-600" />Edit details</Button>}
+          {can('measurement.run') && <Button as={Link} to={`/compare/${site.id}`} variant="secondary"><Layers size={15} className="text-slate-600" />Satellite comparison</Button>}
+        </div>
       </header>
 
       <MeasuredComparison site={site} showActions={can('measurement.run')} />
@@ -183,6 +195,8 @@ export function SiteDetailsPage() {
       {can('community.view') && <SiteReports site={site} reports={scope.communityReports.filter((report) => report.siteId === site.id)} onOpen={(id) => navigate(`/community?report=${id}`)} />}
 
       <TaskCreationModal open={taskOpen} site={site} members={assignableMembers(teamMembers)} onClose={() => setTaskOpen(false)} onCreate={handleCreateTask} />
+
+      {editing && <SiteEditModal site={site} onClose={() => setEditing(false)} onSave={handleEdit} />}
 
       <Toast message={notice} tone={noticeTone} />
     </div>

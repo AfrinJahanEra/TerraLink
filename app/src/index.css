@@ -44,6 +44,12 @@
 }
 
 @layer base {
+  /* A map draws its own layers with very high z-index values (400 to 1000). Left alone they float above the fixed bottom menu and the
+     dialogs when a page scrolls; a stacking context of its own keeps them inside the map. */
+  .leaflet-container {
+    isolation: isolate;
+  }
+
   /* The floating Ask AI button would sit over a dialog's own buttons (it is drawn later at the same height), so it steps
      aside while any modal dialog is open. */
   body:has([role="dialog"][aria-modal="true"]) [data-ask-ai-button] {
@@ -57,6 +63,11 @@
 
   body {
     @apply min-h-screen min-w-[320px] bg-slate-50 font-sans text-slate-800 antialiased;
+  }
+
+  /* Bangla text needs its own font: the Latin one has no Bangla letters. */
+  html[lang='bn'] body {
+    font-family: var(--font-bangla);
   }
 
   :focus-visible {

@@ -1,13 +1,14 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { REPORT_CATEGORIES } from '@/domain/reports'
+import { LocationPicker } from '@/features/community/components/LocationPicker'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 import { serverPhotos } from '@/shared/services/api'
 import { todayInDhaka } from '@/shared/utils/dates'
 
 const field = 'mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-700 outline-none focus:border-brand-400 sm:text-xs'
 const label = 'text-xs font-semibold text-slate-700'
-const OTHER = 'other-place'
 
 /**
  * A manager enters a report for a resident who has no smartphone (a phone call, a visit to the office). It goes in like any
@@ -15,10 +16,12 @@ const OTHER = 'other-place'
  * handed over are checked for waste like any other, and a report without any is sent for a field check before it is verified.
  */
 export function ResidentReportModal({ open, sites, onClose, onSave }) {
+  const dialogRef = useDialogFocus(onClose)
   const [category, setCategory] = useState('waste_dumping')
-  const [siteId, setSiteId] = useState(sites[0]?.id ?? OTHER)
-  const [latitude, setLatitude] = useState('')
-  const [longitude, setLongitude] = useState('')
+  // The exact spot the resident described, tapped on the map. It used to be filled in as the lake's centre, so every report from a
+  // lake sat on one point and duplicates could not be told apart from different problems.
+  const [pin, setPin] = useState(null)
+  const [focusId, setFocusId] = useState('')
   const [observedAt, setObservedAt] = useState(todayInDhaka())
   const [description, setDescription] = useState('')
   const [name, setName] = useState('')
@@ -27,20 +30,11 @@ export function ResidentReportModal({ open, sites, onClose, onSave }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
-
   if (!open) return null
 
   async function submit(event) {
     event.preventDefault()
-    const site = sites.find((item) => item.id === siteId)
-    const pin = site ? site.coordinates : [Number(latitude), Number(longitude)]
-    if (!site && (!latitude || !longitude || Number.isNaN(pin[0]) || Number.isNaN(pin[1]))) return setError('Enter the latitude and longitude, or choose the water body.')
+    if (!pin) return setError('Tap the exact spot on the map where the resident saw the problem.')
     if (description.trim().length < 10) return setError('Describe what the resident saw (at least 10 characters).')
     setError('')
     setSaving(true)
@@ -56,7 +50,7 @@ export function ResidentReportModal({ open, sites, onClose, onSave }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="resident-report-title">
+    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="resident-report-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" />
       <section className="relative z-10 max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-pop">
         <div className="flex items-start justify-between gap-3 px-5 pt-4">
@@ -72,18 +66,16 @@ export function ResidentReportModal({ open, sites, onClose, onSave }) {
             <label className="block"><span className={label}>What was seen</span><select value={category} onChange={(event) => setCategory(event.target.value)} className={field}>{Object.entries(REPORT_CATEGORIES).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}</select></label>
             <label className="block"><span className={label}>Date seen</span><input type="date" value={observedAt} max={todayInDhaka()} onChange={(event) => setObservedAt(event.target.value)} required className={field} /></label>
           </div>
-          <label className="block"><span className={label}>Where</span>
-            <select value={siteId} onChange={(event) => setSiteId(event.target.value)} className={field}>
-              {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
-              <option value={OTHER}>Somewhere else (enter coordinates)</option>
-            </select>
-          </label>
-          {siteId === OTHER && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block"><span className={label}>Latitude</span><input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="23.7508" className={field} /></label>
-              <label className="block"><span className={label}>Longitude</span><input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="90.3927" className={field} /></label>
-            </div>
-          )}
+          <div>
+            <label className="block"><span className={label}>Where</span>
+              <select value={focusId} onChange={(event) => setFocusId(event.target.value)} className={field}>
+                <option value="">Show the whole map</option>
+                {sites.map((site) => <option key={site.id} value={site.id}>Zoom to {site.name}</option>)}
+              </select>
+            </label>
+            <LocationPicker sites={sites} value={pin} focusSite={sites.find((site) => site.id === focusId)} onChange={(point) => { setPin(point); setError('') }} className="mt-2 h-64" />
+            <p className="mt-1.5 text-[11px] text-slate-500">{pin ? 'The pin is where the report will be placed. Tap again to move it.' : 'Tap the exact spot on the map. The lake is worked out from the pin.'}</p>
+          </div>
           <label className="block"><span className={label}>What they saw</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={4} required placeholder="In their own words" className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 outline-none focus:border-brand-400 sm:text-xs" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className={label}>Resident's name</span><input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" className={field} /></label>

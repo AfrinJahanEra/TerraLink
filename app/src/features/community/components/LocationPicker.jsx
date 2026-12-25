@@ -41,7 +41,7 @@ function KeepSized() {
 /** Small map where the reporter taps the exact spot of the problem. */
 export function LocationPicker({ sites, value, focusSite, onChange, className = 'h-72 sm:h-80' }) {
   return (
-    <div className={`relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100 ${className}`}>
+    <div className={`relative isolate overflow-hidden rounded-lg border border-slate-200 bg-slate-100 ${className}`}>
       <MapContainer center={[23.775, 90.395]} zoom={12} maxZoom={19} scrollWheelZoom={false} className="absolute inset-0 z-0 size-full" aria-label="Map for choosing the report location">
         <TileLayer attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" maxNativeZoom={18} />
         <ClickHandler onPick={onChange} />

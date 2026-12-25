@@ -6,12 +6,12 @@ import { categoryRequiresWaste } from '@/domain/reports'
 import { SEVERITY } from '@/domain/waste'
 import { cn } from '@/shared/utils/cn'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
-const STEPS = ['Preparing image', 'Running waste detection model', 'Locating debris regions', 'Classifying waste type', 'Scoring severity']
-const STEP_MS = 720
+// What really happens: the photo is read, the check is made ready (its model is fetched the first time), and the photo is checked.
+const STEPS = ['Reading the photo', 'Getting the check ready (the first time only)', 'Looking for waste']
 
 const megabytes = (bytes) => Math.round(bytes / 1048576)
-const wait = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms) })
 
 function DetectionBoxes({ detections }) {
   return detections.map((item, index) => (
@@ -36,9 +36,8 @@ function Stat({ label, value }) {
   )
 }
 
-/** Runs the detection for one photo alongside the scanning animation, then reports the result to the form. */
+/** Runs the detection for one photo, then reports the result to the form the moment it is ready (no pretend delay). */
 function useScan(url, file, onResult, onFailed) {
-  const [step, setStep] = useState(0)
   const [preview, setPreview] = useState(null)
   const [download, setDownload] = useState(null)
   const callbacks = useRef({ onResult, onFailed })
@@ -46,21 +45,20 @@ function useScan(url, file, onResult, onFailed) {
 
   useEffect(() => {
     let cancelled = false
-    const timer = window.setInterval(() => setStep((current) => Math.min(current + 1, STEPS.length - 1)), STEP_MS)
     async function run() {
       try {
         const detecting = analyzePhoto(file, (progress) => { if (!cancelled) setDownload(progress) }).then((result) => { if (!cancelled) setPreview(result.analysis); return result })
-        const [checked] = await Promise.all([detecting, wait(STEPS.length * STEP_MS + 300)])
+        const checked = await detecting
         if (!cancelled) callbacks.current.onResult(url, checked)
       } catch (error) {
         if (!cancelled) callbacks.current.onFailed(error instanceof Error ? error.message : 'The photo could not be analysed.')
       }
     }
     run()
-    return () => { cancelled = true; window.clearInterval(timer) }
+    return () => { cancelled = true }
   }, [url, file])
 
-  return { step, preview, download }
+  return { preview, download }
 }
 
 export function WasteScanModal({ items, category = '', onResult, onRemove, onClose }) {
@@ -72,15 +70,11 @@ export function WasteScanModal({ items, category = '', onResult, onRemove, onClo
   const last = index >= items.length - 1
   const next = () => (last ? onClose() : setIndex((current) => current + 1))
 
-  useEffect(() => {
-    if (!result && !failed) return undefined
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [result, failed, onClose])
+  // Escape closes it once the check has an answer; while the photo is still being checked it stays.
+  const dialogRef = useDialogFocus(() => { if (result || failed) onClose() })
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="waste-scan-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="waste-scan-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm">
       <div className="animate-fade-in w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-pop">
         <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
           <span className="grid size-8 place-items-center rounded-lg bg-green-50 text-green-600"><ScanSearch size={17} /></span>
@@ -111,8 +105,11 @@ function ImageFrame({ url, children }) {
 }
 
 function ScanningView({ item, onResult, onFailed }) {
-  const { step, preview, download } = useScan(item.url, item.file, onResult, onFailed)
-  const progress = Math.round(((step + 1) / STEPS.length) * 100)
+  const { preview, download } = useScan(item.url, item.file, onResult, onFailed)
+  const downloading = Boolean(download && download.loaded < download.total && !preview)
+  const step = downloading ? 1 : 2
+  // A real percentage while the model is being fetched; while it checks there is nothing to measure, so the bar just pulses.
+  const progress = downloading ? Math.round((download.loaded / download.total) * 100) : null
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
       <ImageFrame url={item.url}>
@@ -130,8 +127,8 @@ function ScanningView({ item, onResult, onFailed }) {
       </ImageFrame>
       <div className="flex flex-col gap-4 p-5">
         <div>
-          <p className="text-xs font-semibold text-slate-800">Scanning for waste</p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-green-500 transition-all duration-500" style={{ width: `${progress}%` }} /></div>
+          <p className="text-xs font-semibold text-slate-800">Checking the photo for waste</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={cn('h-full rounded-full bg-green-500 transition-all duration-500', progress === null && 'animate-pulse')} style={{ width: `${progress ?? 100}%` }} /></div>
         </div>
         <ol className="space-y-2.5">
           {STEPS.map((label, n) => (

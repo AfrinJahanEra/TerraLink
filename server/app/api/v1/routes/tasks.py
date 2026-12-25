@@ -11,7 +11,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
 def service(request: Request) -> TasksService:
-    return TasksService(get_pool(request))
+    return TasksService(get_pool(request), storage=request.app.state.storage)
 
 
 Tasks = Annotated[TasksService, Depends(service)]

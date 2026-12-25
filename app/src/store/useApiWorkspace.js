@@ -34,8 +34,10 @@ export function useApiWorkspace({ enabled, admin = false, publicOwn = null }) {
     sync.current = current
     void current.refresh()
     const poll = () => void current.refresh()
+    // A tab nobody is looking at does not need a request every few seconds; it catches up the moment it is shown again.
+    const onTimer = () => { if (document.visibilityState !== 'hidden') poll() }
     const onVisible = () => { if (document.visibilityState === 'visible') poll() }
-    const timer = window.setInterval(poll, publicMode ? PUBLIC_POLL_MS : POLL_MS)
+    const timer = window.setInterval(onTimer, publicMode ? PUBLIC_POLL_MS : POLL_MS)
     window.addEventListener('focus', poll)
     document.addEventListener('visibilitychange', onVisible)
     return () => {

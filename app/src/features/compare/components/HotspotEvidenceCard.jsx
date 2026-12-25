@@ -1,5 +1,4 @@
 import { Camera, ChevronRight, Download, ImageOff, LoaderCircle, MapPin, Plane, Satellite, ScanSearch, X } from 'lucide-react'
-import { useEffect } from 'react'
 import { useAerialSnapshot, useEnhancedImage } from '@/features/compare/hooks/useImagery'
 import { usePhoto } from '@/shared/hooks/usePhoto'
 import { HOTSPOT_RADIUS_M, metersPerPixel } from '@/shared/services/aerial'
@@ -9,6 +8,7 @@ import { imageFraction } from '@/shared/utils/geo'
 import { formatAcquired } from '@/domain/observationFormat'
 import { formatShortDate } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 const SATELLITE_ZOOM = 5
 const AERIAL = { zoom: 18, width: 768, height: 576 }
@@ -64,14 +64,10 @@ export function HotspotEvidenceCard({ site, report, later, pdf, onDownloadPdf, o
   const aerialDate = aerial.metadata?.date
   const aerialTiming = aerialDate ? (aerialDate < report.observedAt ? 'before the report, so it shows the place rather than the new waste' : 'after the report') : ''
 
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const dialogRef = useDialogFocus(onClose)
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="hotspot-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="hotspot-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm" onClick={onClose}>
       <div className="animate-fade-in w-full max-w-6xl overflow-hidden rounded-2xl bg-white shadow-pop" onClick={(event) => event.stopPropagation()}>
         <header className="flex items-center gap-3 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-5 py-4 text-white">
           <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-green-300"><ScanSearch size={20} /></span>

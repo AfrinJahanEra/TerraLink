@@ -35,7 +35,7 @@ export function useDialogFocus(onClose) {
     if (!element) return undefined
     const before = document.activeElement
     open.push(element)
-    const controls = () => [...element.querySelectorAll(FOCUSABLE)].filter((control) => control.getClientRects().length > 0)
+    const controls = () => [...element.querySelectorAll(FOCUSABLE)].filter((control) => control.getClientRects().length > 0 && control.tabIndex >= 0)
     if (!element.contains(document.activeElement)) {
       element.tabIndex = -1
       ;(controls()[0] ?? element).focus()

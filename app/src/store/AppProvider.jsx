@@ -13,12 +13,14 @@ import { useLocalStorage } from '@/shared/hooks/useLocalStorage'
 import { api, apiMode } from '@/shared/services/api'
 import { cancelCalendarEvent, forgetGoogleSignIn, getGoogleCalendarConfiguration } from '@/shared/services/calendar'
 import { createApiActions, inviteStatuses, queuedInvites } from './apiActions'
+import { humanCheck } from '@/shared/services/humanCheck'
 import { useWorkspace } from './useWorkspace'
 import { useAuth } from './useAuth'
 import {
   automateBudgetOverrun,
   automateTaskAssignment,
   automateTaskCompletion,
+  noticeTaskChange,
   createTaskMeeting,
   emailReportToRecipients,
   emailTaskReminder as sendTaskReminderEmail,
@@ -120,6 +122,15 @@ function workspaceReducer(state, action) {
     }
     case 'ADD_SITE':
       return { ...state, customSites: [...state.customSites, action.payload] }
+    case 'UPDATE_SITE': {
+      const { siteId, name, location } = action.payload
+      return {
+        ...state,
+        customSites: state.customSites.map((record) => (record.body.id === siteId ? { ...record, body: { ...record.body, name, location } } : record)),
+        // A task keeps the lake's name as text, so it follows the new name.
+        tasks: state.tasks.map((task) => (task.siteId === siteId ? { ...task, site: name } : task)),
+      }
+    }
     case 'ADD_TASK_BUDGET':
       return {
         ...state,
@@ -390,6 +401,19 @@ export function AppProvider({ children }) {
     return id
   }, [dispatch, guard, role, sites])
 
+  /** Corrects the name or place of a lake that was added. The pilot lakes and the drawn outline are not editable. */
+  const updateSite = useCallback((siteId, changes) => {
+    guard('sites.add', 'Only the project manager can edit a water body.')
+    const name = String(changes.name ?? '').trim()
+    const location = String(changes.location ?? '').trim()
+    if (name.length < 2) throw new Error('Enter the name of the water body.')
+    if (location.length < 2) throw new Error('For example Mirpur, Dhaka.')
+    if (!sites.some((item) => item.id === siteId && item.custom)) throw new Error('The five reference lakes are fixed. Only lakes you added can be edited.')
+    if (sites.some((item) => item.id !== siteId && item.name.toLowerCase() === name.toLowerCase())) throw new Error('A site with this name is already in the register.')
+    dispatch({ type: 'UPDATE_SITE', payload: { siteId, name, location } })
+    return Promise.resolve()
+  }, [dispatch, guard, sites])
+
   const submitReport = useCallback((report) => {
     const highest = workspace.communityReports.reduce((max, item) => Math.max(max, Number(item.id.replace('RPT-', '')) || 0), 0)
     const id = `RPT-${String(highest + 1).padStart(3, '0')}`
@@ -486,7 +510,15 @@ export function AppProvider({ children }) {
     dispatch({ type: 'UPDATE_TASK', payload: { taskId, changes, activity } })
     if (!currentTask) return
     const nextTask = normalizeTask({ ...currentTask, ...changes })
-    if (changes.assignee && changes.assignee !== currentTask.assignee) triggerTaskAssignment(nextTask)
+    if (changes.assignee && changes.assignee !== currentTask.assignee) {
+      triggerTaskAssignment(nextTask)
+      // The person it was taken from should hear it too, not find it gone.
+      noticeTaskChange({ task: nextTask, who: currentTask.assignee, message: `Reassigned: ${nextTask.id} · ${nextTask.title}`, detail: `Now with ${changes.assignee}.`, record: recordNotification })
+    }
+    if (changes.status && changes.status !== currentTask.status) {
+      if (changes.status === 'blocked') noticeTaskChange({ task: nextTask, who: manager?.name, message: `Blocked: ${nextTask.id} · ${nextTask.title}`, detail: nextTask.blockedReason, record: recordNotification })
+      if (changes.status === 'cancelled') noticeTaskChange({ task: nextTask, who: nextTask.assignee, message: `Cancelled: ${nextTask.id} · ${nextTask.title}`, detail: nextTask.cancelReason, record: recordNotification })
+    }
     if (currentTask.status !== 'awaiting_verification' && nextTask.status === 'awaiting_verification' && manager) {
       void automateTaskCompletion({ task: nextTask, manager, record: recordNotification })
     }
@@ -676,7 +708,10 @@ export function AppProvider({ children }) {
     const highest = workspace.meetings.reduce((max, item) => Math.max(max, Number(String(item.id).replace('MTG-', '')) || 0), 0)
     const meeting = { id: `MTG-${String(highest + 1).padStart(3, '0')}`, title, date, startTime, durationMinutes, agenda }
     const site = sites.find((item) => item.id === (task?.siteId ?? siteId))
-    const result = await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification })
+    // Without Google the meeting is still saved (a date, a place on the calendar page, the people), only with no video link and no emails.
+    const result = getGoogleCalendarConfiguration().configured
+      ? await createTaskMeeting({ meeting, task, site, guests, organizerName: role.user.name, record: recordNotification })
+      : { meetUrl: '', calendarUrl: '', eventId: '', logs: [] }
     const memberIds = workspace.teamMembers.filter((member) => guests.some((guest) => guest.email.toLowerCase() === member.email?.toLowerCase())).map((member) => member.id)
     const organizerId = workspace.teamMembers.find((member) => member.name === role.user.name)?.id
     dispatch({
@@ -684,14 +719,14 @@ export function AppProvider({ children }) {
       payload: {
         ...meeting,
         type: 'team_sync',
-        location: 'Google Meet',
+        location: result.meetUrl ? 'Google Meet' : '',
         siteId: site?.id ?? '',
         taskId: task?.id ?? '',
         attendeeIds: [...new Set([organizerId, ...memberIds].filter(Boolean))],
         guests: guests.map((guest) => guest.email),
         organizer: role.user.name,
         status: 'scheduled',
-        calendarStatus: 'synced',
+        calendarStatus: result.meetUrl ? 'synced' : 'none',
         calendarUrl: result.calendarUrl,
         meetUrl: result.meetUrl,
         createdAt: new Date().toISOString(),
@@ -723,6 +758,7 @@ export function AppProvider({ children }) {
       api,
       refresh,
       teamMembers: workspace.teamMembers,
+      humanHeaders: humanCheck.headers,
       rememberReport: (entry) => {
         // Adding a photo to a report this browser already follows must not list it twice.
         setMyReportIds((ids) => {
@@ -800,6 +836,7 @@ export function AppProvider({ children }) {
       changeMeeting,
       cancelMeeting,
       addSite,
+      updateSite,
       addTaskBudget,
       scheduleMeeting,
       createTask,
@@ -819,7 +856,7 @@ export function AppProvider({ children }) {
       ...live,
       reportTokens,
     }),
-    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, revokeDecision, changeMeeting, cancelMeeting, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
+    [live, reportTokens, auth, refresh, workspaceLoaded, workspaceError, can, scope, addSite, updateSite, addTaskBudget, scheduleMeeting, updateTaskPlan, addExpense, reviewExpense, setTaskStatus, submitCompletion, reviewCompletion, addTaskComment, addTeamMember, budgetSummary, createTask, emailTaskReminder, recordDecision, revokeDecision, changeMeeting, cancelMeeting, recordNotification, resetDemo, myReportIds, role, submitReport, joinReport, mergeReport, reviewReport, saveComparison, setRoleId, setSiteBudget, shareReport, signOut, sites, updateTeamMember, communityReports, tasks, workspace.comparisons, workspace.decisions, workspace.expenses, workspace.meetings, workspace.notificationLogs, workspace.siteBudgets, workspace.teamMembers],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

@@ -176,7 +176,7 @@ export async function serverObservationId(api, siteId, observation, { sleep = wa
   throw new Error('The server is still measuring the images. Try saving again in a minute.')
 }
 
-export function createApiActions({ api, refresh, teamMembers, rememberReport = () => {}, offline = {}, polling = {} }) {
+export function createApiActions({ api, refresh, teamMembers, rememberReport = () => {}, humanHeaders = () => ({}), offline = {}, polling = {} }) {
   /** Send a change, then pull the new workspace. The refresh failing must not turn a saved change into an error. */
   async function change(request) {
     const result = await request
@@ -190,6 +190,9 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
   return {
     recordDecision: (decision) => change(api.post(`/sites/${encodeURIComponent(decision.siteId)}/decisions`, { status: decision.status, note: trim(decision.note) })),
     revokeDecision: (siteId, reason) => change(api.post(`/sites/${encodeURIComponent(siteId)}/decisions/revoke`, { reason: trim(reason) })),
+
+    /** Corrects the name or place of a lake that was added (the five reference lakes are fixed on the server). */
+    updateSite: (siteId, changes) => change(api.patch(`/sites/${encodeURIComponent(siteId)}`, { name: trim(changes.name), location: trim(changes.location) })),
 
     async addSite(site) {
       const saved = await change(api.post('/sites', {
@@ -209,7 +212,7 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
     },
 
     async submitReport(report) {
-      const saved = await api.post('/public/reports', reportBody(report))
+      const saved = await api.post('/public/reports', reportBody(report), humanHeaders())
       // The token is the sender's only way to follow the report; the rest lets it be shown even after it leaves the public list.
       rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: report.category, description: trim(report.description), latitude: report.latitude, longitude: report.longitude, observedAt: isoDay(report.observedAt) })
       return { ...report, id: saved.id, siteId: saved.site_id ?? report.siteId ?? null, trackingToken: saved.tracking_token, status: 'pending' }
@@ -220,7 +223,7 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
      * `join.target` is the report as the form showed it, so it can be remembered like one the resident sent.
      */
     async joinReport(reportId, join) {
-      const saved = await api.post(`/public/reports/${encodeURIComponent(reportId)}/join`, joinBody(join))
+      const saved = await api.post(`/public/reports/${encodeURIComponent(reportId)}/join`, joinBody(join), humanHeaders())
       const target = join.target ?? {}
       rememberReport({ id: saved.id, token: saved.tracking_token, siteId: saved.site_id, category: target.category, description: trim(target.description), latitude: target.latitude, longitude: target.longitude, observedAt: isoDay(target.observedAt) })
       return { ...target, id: saved.id, siteId: saved.site_id ?? target.siteId ?? null, trackingToken: saved.tracking_token, joined: true }

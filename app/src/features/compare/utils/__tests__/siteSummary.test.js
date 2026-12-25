@@ -65,3 +65,15 @@ test('only reports that are still open count as waste on the ground at a lake', 
   ]
   assert.deepEqual(wasteReportsFor(reports, 'hatirjheel').map((report) => report.id), ['2', '1'])
 })
+
+test('a loss on a lake where the water layers only partly agree is a sign to look, not a measured figure', () => {
+  const partly = (agreement) => buildSiteSummary({ earlier: { ...earlier, agreement }, later: { ...later, agreement: 0.9 }, result: result('decrease') })
+  const text = (summary) => summary.points.map((point) => point.text).join(' ')
+  assert.match(text(partly(0.55)), /agree on only 55% of the water/)
+  assert.match(text(partly(0.55)), /not as a measured figure/)
+  assert.doesNotMatch(text(partly(0.55)), /the loss is real/)
+  // When they agree well, it says what it always said.
+  assert.match(text(partly(0.9)), /the loss is real at satellite scale/)
+  // An image whose agreement was not recorded is not accused of anything.
+  assert.match(text(partly(undefined)), /the loss is real at satellite scale/)
+})

@@ -1,6 +1,8 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
+import { LanguageToggle } from '@/shared/components/LanguageToggle'
 import { Logo } from '@/shared/components/Logo'
+import { useT } from '@/shared/i18n/useT'
 import { MobileTabBar } from './MobileTabBar'
 
 const TABS = [
@@ -15,7 +17,8 @@ const TABS = [
  */
 export function PublicLayout() {
   const { pathname } = useLocation()
-  const tabs = TABS.map((tab) => ({ tab, active: pathname.startsWith(tab.path) }))
+  const { t } = useT()
+  const tabs = TABS.map((tab) => ({ tab: { ...tab, label: t(tab.label), short: t(tab.short) }, active: pathname.startsWith(tab.path) }))
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-100 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -38,8 +41,9 @@ export function PublicLayout() {
             ))}
           </nav>
           <div className="col-start-3 flex items-center gap-2">
-            <Link to="/volunteer/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white sm:px-3"><span className="sm:hidden">Volunteer</span><span className="hidden sm:inline">Volunteer login</span></Link>
-            <Link to="/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">Staff log in</Link>
+            <LanguageToggle />
+            <Link to="/volunteer/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg px-2 text-[13px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white sm:px-3"><span className="sm:hidden">{t('Volunteer')}</span><span className="hidden sm:inline">{t('Volunteer login')}</span></Link>
+            <Link to="/login" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-white/20 px-3 text-[13px] font-semibold text-white transition hover:bg-white/10">{t('Staff log in')}</Link>
           </div>
         </div>
       </header>

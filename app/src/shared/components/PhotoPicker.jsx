@@ -53,7 +53,8 @@ export function PhotoPicker({ photos, onChange, max = PHOTO_RULES.maxFiles, erro
   const shown = problem || error
   return (
     <div>
-      <div className="grid grid-cols-3 gap-3">
+      {/* One photo (a receipt) gets one full-width tile; three tiles in a row only make sense for up to three photos. */}
+      <div className={cn('grid gap-3', max === 1 ? 'grid-cols-1' : 'grid-cols-3')}>
         {photos.map((photo, index) => (
           <div key={photo.url} className="relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
             <img src={photo.url} alt={`Selected photo ${index + 1}`} className="size-full object-cover" />
