@@ -6,6 +6,7 @@ import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { api } from '@/shared/services/api'
 import { formatShortDate } from '@/shared/utils/dates'
+import { describeWhen } from '@/features/volunteer/assignmentWhen'
 import { useAction, useLoad } from '@/features/volunteer/useLoad'
 import { useApp } from '@/store/useApp'
 
@@ -16,11 +17,13 @@ function Candidate({ person, siteId, tasks, onAssigned }) {
   const [open, setOpen] = useState(false)
   const [taskId, setTaskId] = useState('')
   const [note, setNote] = useState('')
+  const [when, setWhen] = useState('')
+  const [place, setPlace] = useState('')
   const assign = useAction()
 
   async function send() {
-    const result = await assign.run(() => api.post('/volunteer-assignments', { volunteer_id: person.id, site_id: siteId, task_id: taskId || null, note: note.trim() || null }))
-    if (result) { setOpen(false); setTaskId(''); setNote(''); onAssigned() }
+    const result = await assign.run(() => api.post('/volunteer-assignments', { volunteer_id: person.id, site_id: siteId, task_id: taskId || null, note: note.trim() || null, starts_at: when || null, meeting_place: place.trim() || null }))
+    if (result) { setOpen(false); setTaskId(''); setNote(''); setWhen(''); setPlace(''); onAssigned() }
   }
 
   return (
@@ -39,6 +42,10 @@ function Candidate({ person, siteId, tasks, onAssigned }) {
             <select value={taskId} onChange={(event) => setTaskId(event.target.value)} className={field}><option value="">No particular task</option>{tasks.map((task) => <option key={task.id} value={task.id}>{task.id} · {task.title}</option>)}</select>
           </label>
           <label className="block"><span className="text-[11px] font-semibold text-slate-700">Note for the volunteer (optional)</span><input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} placeholder="When, what to bring" className={field} /></label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block"><span className="text-[11px] font-semibold text-slate-700">When to turn up (optional, Dhaka time)</span><input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} className={field} /></label>
+            <label className="block"><span className="text-[11px] font-semibold text-slate-700">Meeting place (optional)</span><input value={place} onChange={(event) => setPlace(event.target.value)} maxLength={200} placeholder="For example the north gate" className={field} /></label>
+          </div>
           {assign.error && <p role="alert" className="text-xs font-medium text-rose-600">{assign.error.message}</p>}
           <div className="flex justify-end gap-2"><Button type="button" variant="secondary" className="min-h-9" onClick={() => setOpen(false)}>Cancel</Button><Button type="button" className="min-h-9" disabled={assign.busy} onClick={send}>{assign.busy ? <LoaderCircle size={15} className="animate-spin" /> : null}Ask them to help</Button></div>
         </div>
@@ -70,6 +77,7 @@ function Assignments({ items, onChanged }) {
                 <Badge tone={status.tone}>{status.label}</Badge>
               </div>
               <p className="mt-0.5 text-[11px] text-slate-500">Asked {formatShortDate(item.created_at)} by {item.assigned_by}{item.status === 'completed' ? ` · ${item.contributed ? 'contributed' : 'did not contribute'}` : ''}</p>
+              {describeWhen(item.starts_at, item.meeting_place) && <p className="mt-0.5 text-xs font-medium text-slate-700">{describeWhen(item.starts_at, item.meeting_place)}</p>}
               {(actions.complete || actions.cancel) && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {actions.complete && <><Button type="button" className="min-h-8 px-3 text-xs" disabled={busyId === item.id} onClick={() => run(item.id, 'complete', { contributed: true })}>Contributed</Button><Button type="button" variant="secondary" className="min-h-8 px-3 text-xs" disabled={busyId === item.id} onClick={() => run(item.id, 'complete', { contributed: false })}>Did not contribute</Button></>}

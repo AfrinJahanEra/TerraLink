@@ -28,6 +28,16 @@ function Certificates() {
   const list = useLoad(() => api.get(`/admin/certificates?status=${filter}`), filter)
   const issue = useAction()
   const [busyId, setBusyId] = useState(null)
+  const [revoking, setRevoking] = useState(null) // the certificate being withdrawn, with the reason being typed
+  const revoke = useAction()
+
+  async function withdraw(event) {
+    event.preventDefault()
+    setBusyId(revoking.id)
+    const worked = await revoke.run(() => api.post(`/admin/certificates/${revoking.id}/revoke`, { reason: revoking.reason.trim() }))
+    setBusyId(null)
+    if (worked) { setRevoking(null); await list.reload() }
+  }
 
   async function give(id) {
     setBusyId(id)
@@ -41,7 +51,7 @@ function Certificates() {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-slate-500">A certificate is made when the project manager confirms a volunteer contributed. It reaches the volunteer when you issue it.</p>
-        <CapsuleTabs tabs={[{ id: 'pending', label: 'To issue' }, { id: 'issued', label: 'Issued' }]} value={filter} onChange={setFilter} label="Certificates" idPrefix="certs" size="sm" />
+        <CapsuleTabs tabs={[{ id: 'pending', label: 'To issue' }, { id: 'issued', label: 'Issued' }, { id: 'revoked', label: 'Withdrawn' }]} value={filter} onChange={setFilter} label="Certificates" idPrefix="certs" size="sm" />
       </div>
       <div className={card}>
         {list.loading && !list.data ? <div className="m-4 h-24 animate-pulse rounded-lg bg-slate-100" /> : items.length === 0 ? <p className="px-5 py-10 text-center text-sm text-slate-500">{filter === 'pending' ? 'No certificates are waiting.' : 'None issued yet.'}</p> : (
@@ -49,13 +59,20 @@ function Certificates() {
             {items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{item.volunteer_name}</span><span className="block truncate text-xs text-slate-500">{item.title} · contribution {item.tasks_count}{item.code ? ` · ${item.code}` : ''}</span></span>
-                {item.status === 'pending' ? <Button type="button" className="min-h-9" disabled={busyId === item.id} onClick={() => give(item.id)}>{busyId === item.id ? <LoaderCircle size={15} className="animate-spin" /> : null}Issue</Button> : <Badge tone="brandDeep">Issued {formatShortDate(item.issued_at)}</Badge>}
+                {item.status === 'revoked' ? <Badge tone="neutral">Withdrawn {formatShortDate(item.revoked_at)}</Badge> : item.status === 'pending' ? <Button type="button" className="min-h-9" disabled={busyId === item.id} onClick={() => give(item.id)}>{busyId === item.id ? <LoaderCircle size={15} className="animate-spin" /> : null}Issue</Button> : <span className="flex items-center gap-2"><Badge tone="brandDeep">Issued {formatShortDate(item.issued_at)}</Badge><button type="button" onClick={() => setRevoking({ id: item.id, reason: '' })} className="text-xs font-semibold text-rose-700 hover:underline">Withdraw</button></span>}
+                {revoking?.id === item.id && (
+                  <form onSubmit={withdraw} className="flex w-full flex-col gap-2 sm:flex-row">
+                    <input value={revoking.reason} onChange={(event) => setRevoking({ ...revoking, reason: event.target.value })} required minLength={3} maxLength={300} aria-label="Why withdraw this certificate" placeholder="Why? (it is shown to whoever checks the code)" className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-brand-400" />
+                    <Button type="submit" disabled={busyId === item.id} className="min-h-9 bg-rose-600 hover:bg-rose-700">Withdraw</Button>
+                    <Button type="button" variant="ghost" className="min-h-9" onClick={() => setRevoking(null)}>Keep it</Button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>
         )}
       </div>
-      {issue.error && <p role="alert" className="text-xs font-medium text-rose-600">{issue.error.message}</p>}
+      {(issue.error || revoke.error) && <p role="alert" className="text-xs font-medium text-rose-600">{(issue.error ?? revoke.error).message}</p>}
     </div>
   )
 }

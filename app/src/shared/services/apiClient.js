@@ -94,6 +94,7 @@ export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetch
     post: (path, body) => call('POST', path, body ?? {}),
     put: (path, body) => call('PUT', path, body ?? {}),
     patch: (path, body) => call('PATCH', path, body ?? {}),
+    delete: (path) => call('DELETE', path),
     /** Uploads a file: `fields` are the form fields, the file goes under `fileField`. */
     upload: (path, fileField, file, fields = {}) => {
       const form = new FormData()

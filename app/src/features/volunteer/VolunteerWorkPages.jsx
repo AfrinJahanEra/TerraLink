@@ -7,6 +7,7 @@ import { Button } from '@/shared/components/Button'
 import { api } from '@/shared/services/api'
 import { formatShortDate } from '@/shared/utils/dates'
 import { downloadCertificate } from './certificatePdf'
+import { describeWhen } from './assignmentWhen'
 import { useAction, useLoad } from './useLoad'
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:p-5'
@@ -50,6 +51,7 @@ export function VolunteerAssignmentsPage() {
                   <Badge tone={status.tone}>{status.label}</Badge>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500">Asked by {item.assigned_by} on {formatShortDate(item.created_at)}</p>
+                {describeWhen(item.starts_at, item.meeting_place) && <p className="mt-2 text-xs font-semibold text-slate-800">{describeWhen(item.starts_at, item.meeting_place)}</p>}
                 {item.note && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-700">{item.note}</p>}
                 {item.status === 'completed' && <p className="mt-2 text-xs font-medium text-slate-600">{item.contributed ? 'Thank you: this counts towards your certificates.' : 'Marked as not contributed, so it does not count towards certificates.'}</p>}
                 {item.status === 'offered' && (
@@ -125,8 +127,9 @@ export function CertificateVerifyPage() {
         <Link to="/" className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">TerraLink</Link>
         {result.loading ? <LoaderCircle size={22} className="mx-auto mt-8 animate-spin text-slate-400" /> : found ? (
           <>
-            <span className="mx-auto mt-6 grid size-12 place-items-center rounded-full bg-brand-700 text-white"><ShieldCheck size={24} /></span>
-            <h1 className="mt-4 text-lg font-bold text-slate-950">This certificate is real</h1>
+            <span className={`mx-auto mt-6 grid size-12 place-items-center rounded-full text-white ${found.status === 'revoked' ? 'bg-rose-600' : 'bg-brand-700'}`}><ShieldCheck size={24} /></span>
+            <h1 className="mt-4 text-lg font-bold text-slate-950">{found.status === 'revoked' ? 'This certificate was withdrawn' : 'This certificate is real'}</h1>
+            {found.status === 'revoked' && <p role="alert" className="mt-2 text-sm leading-6 text-rose-700">The code exists, but TerraLink withdrew the certificate{found.revoked_at ? ` on ${formatShortDate(found.revoked_at)}` : ''}. Do not rely on it.</p>}
             <p className="mt-4 text-2xl font-bold tracking-tight text-brand-800">{found.volunteer_name}</p>
             <p className="mt-1 text-sm text-slate-700">{found.title}</p>
             <p className="mt-3 text-xs text-slate-500">Contribution {found.tasks_count} · issued {formatShortDate(found.issued_at)}</p>
