@@ -3,7 +3,8 @@ from uuid import UUID
 from app.schemas.team import Member
 
 COLUMNS = """id, auth_user_id, name, initials, email, job_title, app_role, can_sign_in,
-             deactivated_at is not null as deactivated, availability, capacity, manager_id"""
+             deactivated_at is not null as deactivated, availability, capacity, manager_id,
+             invite_pending"""
 
 # A task is still open until it is completed or cancelled. Only its assignee can move it, so someone with open tasks
 # cannot lose their access until the manager reassigns them (BACKEND_PLAN.md §1a, §2a).
@@ -61,8 +62,10 @@ class TeamRepository:
     async def insert(self, **values) -> Member:
         row = await self.db.fetchrow(
             f"""insert into team_members
-                  (name, initials, email, job_title, app_role, can_sign_in, capacity, added_by, auth_user_id)
-                values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning {COLUMNS}""",
+                  (name, initials, email, job_title, app_role, can_sign_in, capacity, added_by, auth_user_id,
+                   availability, invite_pending)
+                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, 'available'), $11)
+                returning {COLUMNS}""",
             values["name"],
             values["initials"],
             values["email"],
@@ -72,6 +75,8 @@ class TeamRepository:
             values.get("capacity"),
             values.get("added_by"),
             values.get("auth_user_id"),
+            values.get("availability"),
+            bool(values.get("invite_pending")),
         )
         return Member(**row)
 
@@ -83,6 +88,9 @@ class TeamRepository:
         can_sign_in=None,
         deactivated: bool | None = None,
         auth_user_id: UUID | None = None,
+        availability: str | None = None,
+        capacity: int | None = None,
+        invite_pending: bool | None = None,
     ) -> Member:
         """Changes only what is given. Deactivating turns sign-in off too; reactivating leaves it off for the admin."""
         row = await self.db.fetchrow(
@@ -90,15 +98,28 @@ class TeamRepository:
                   app_role = coalesce($2, app_role),
                   can_sign_in = case when $4::boolean then false else coalesce($3, can_sign_in) end,
                   deactivated_at = case when $4 then now() when $4 is false then null else deactivated_at end,
-                  auth_user_id = coalesce($5, auth_user_id)
+                  auth_user_id = coalesce($5, auth_user_id),
+                  availability = coalesce($6, availability),
+                  capacity = coalesce($7, capacity),
+                  invite_pending = coalesce($8, invite_pending)
                 where id = $1 returning {COLUMNS}""",
             member_id,
             app_role,
             can_sign_in,
             deactivated,
             auth_user_id,
+            availability,
+            capacity,
+            invite_pending,
         )
         return Member(**row)
+
+    async def accept_invite(self, member_id: UUID) -> bool:
+        """Marks an invitation as opened (the person got in for the first time). True only the first time."""
+        updated = await self.db.fetchval(
+            "update team_members set invite_pending = false where id = $1 and invite_pending returning id", member_id
+        )
+        return updated is not None
 
     async def set_manager(self, member_id: UUID, manager_id: UUID | None) -> None:
         await self.db.execute("update team_members set manager_id = $2 where id = $1", member_id, manager_id)

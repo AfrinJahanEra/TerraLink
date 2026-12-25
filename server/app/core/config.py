@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # your own proxies are in front of the API, counted from the right).
     client_ip_header: str = ""
     client_ip_hops: int = Field(default=1, ge=1, le=10)
+    # Which jobs a worker takes: "all" (the default, one worker does everything), "light" (emails, reminders, clean-up)
+    # or "heavy" (satellite scenes, the models, PDFs). Run one of each (docker-compose.yml) so a slow satellite run
+    # never delays an email.
+    worker_lane: Literal["all", "light", "heavy"] = "all"
     # The interactive API pages (/docs, /redoc, /openapi.json) are off in production unless this is true.
     expose_api_docs: bool = False
 

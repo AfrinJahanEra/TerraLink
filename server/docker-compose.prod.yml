@@ -29,6 +29,10 @@ services:
     environment:
       <<: *hosted
 
+  worker-heavy:
+    environment:
+      <<: *hosted
+
   caddy:
     image: caddy:2
     restart: unless-stopped

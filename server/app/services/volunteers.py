@@ -26,6 +26,7 @@ from app.schemas.volunteers import (
     AssignmentOut,
     AvailableVolunteerOut,
     CertificateOut,
+    CertificateRevokeIn,
     ProfileIn,
     RequestOut,
     ReviewIn,
@@ -387,6 +388,42 @@ class VolunteersService:
             )
             await notify.certificate_issued(connection, certificate_id)
             return CertificateOut(**await repo.certificate(certificate_id))
+
+    async def revoke(self, admin: Member, certificate_id: int, data: CertificateRevokeIn) -> CertificateOut:
+        """Withdraws an issued certificate. Its code keeps answering, but the public check says it was revoked."""
+        reason = clean(data.reason)
+        if reason is None or len(reason) < 3:
+            raise Invalid("Say why the certificate is withdrawn.", code="reason_needed")
+        async with self.pool.acquire() as connection, connection.transaction():
+            repo = VolunteersRepository(connection)
+            row = await repo.certificate(certificate_id, lock=True)
+            if row is None:
+                raise NotFound("No such certificate.")
+            if row["status"] != "issued":
+                raise Conflict(f"This certificate is {row['status']}, so it can't be withdrawn.", code="not_issued")
+            await repo.revoke_certificate(certificate_id, admin.id, reason)
+            await TeamRepository(connection).add_event(
+                row["volunteer_id"], "certificate_revoked", admin.id, {"certificate_id": certificate_id}
+            )
+            return CertificateOut(**await repo.certificate(certificate_id))
+
+    async def erase_account(self, member: Member) -> None:
+        """A volunteer deletes their own account: what identifies them is removed and they are signed out for good."""
+        if member.app_role != "volunteer":
+            raise Forbidden("Only a volunteer can delete their account here.", code="forbidden")
+        async with self.pool.acquire() as connection, connection.transaction():
+            team = TeamRepository(connection)
+            current = await team.by_id(member.id, lock=True)
+            if current is None or current.deactivated:
+                raise NotFound("This account was already deleted.")
+            await VolunteersRepository(connection).erase_volunteer(member.id)
+            await team.add_event(member.id, "account_erased", member.id)
+            auth_id = current.auth_user_id
+        if auth_id:  # after the records are gone, so a failure here cannot leave a half-erased account
+            try:
+                await self.auth.delete_user(auth_id)
+            except Exception:  # the sign-in is already refused by the team gate; ban it so it is also dead in Auth
+                await self.auth.set_banned(auth_id, True)
 
     async def verify(self, code: str) -> VerifiedCertificateOut:
         row = await VolunteersRepository(self.pool).verified(code)

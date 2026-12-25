@@ -71,7 +71,13 @@ class AccountsService:
                 team = TeamRepository(connection)
                 if existing:
                     member = await team.update_account(
-                        existing.id, app_role=data.role, can_sign_in=True, auth_user_id=auth_id
+                        existing.id,
+                        app_role=data.role,
+                        can_sign_in=True,
+                        auth_user_id=auth_id,
+                        availability=data.availability,
+                        capacity=data.capacity if data.role == "coordinator" else None,
+                        invite_pending=data.delivery == "invite",
                     )
                     if data.role != "coordinator" and member.manager_id:
                         member = await self._change_manager(team, by, member, None)
@@ -83,7 +89,11 @@ class AccountsService:
                         job_title=data.job_title or DEFAULT_TITLE[data.role],
                         app_role=data.role,
                         can_sign_in=True,
-                        capacity=DEFAULT_COORDINATOR_CAPACITY if data.role == "coordinator" else None,
+                        capacity=(data.capacity or DEFAULT_COORDINATOR_CAPACITY)
+                        if data.role == "coordinator"
+                        else None,
+                        availability=data.availability,
+                        invite_pending=data.delivery == "invite",
                         added_by=by.id,
                         auth_user_id=auth_id,
                     )

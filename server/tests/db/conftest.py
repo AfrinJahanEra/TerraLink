@@ -24,7 +24,7 @@ def pytest_collection_modifyitems(config, items):
         return
     skip = pytest.mark.skip(reason="TEST_DATABASE_URL is not set: run bash scripts/with_test_db.sh python -m pytest")
     for item in items:
-        if "/tests/db/" in str(item.fspath):
+        if "/tests/db/" in str(item.fspath).replace("\\", "/"):  # Windows paths use backslashes
             item.add_marker(skip)
 
 

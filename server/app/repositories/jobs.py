@@ -4,6 +4,21 @@ from datetime import datetime
 # A job whose worker has been silent this long is assumed dead and goes back in the queue.
 STALE_AFTER_MINUTES = 10
 
+# Jobs that can run for minutes: reading satellite scenes, running the models, reading PDFs. A worker in the "heavy" lane
+# takes only these and a worker in the "light" lane takes everything else, so a slow scene never holds up an email.
+# "all" (the default) is one worker doing both, as before.
+HEAVY_TYPES = (
+    "satellite_observe",
+    "satellite_composite",
+    "monthly_monitoring",
+    "satellite_waste_scan",
+    "ingest_document",
+    "extract_graph",
+)
+# People are waiting for these, so whatever worker is free takes them before anything else that is due.
+URGENT_TYPES = ("send_email", "send_whatsapp")
+LANES = ("all", "light", "heavy")
+
 
 @dataclass(frozen=True)
 class Job:
@@ -31,13 +46,22 @@ class JobsRepository:
             run_after,
         )
 
-    async def claim(self) -> Job | None:
-        """Takes the oldest job that is due, marks it running, and counts the attempt. None when nothing is due."""
+    async def claim(self, lane: str = "all") -> Job | None:
+        """Takes the next job that is due in this lane, marks it running, and counts the attempt. None when nothing is
+        due. Emails and WhatsApp updates go first; otherwise the oldest."""
+        if lane not in LANES:
+            raise ValueError(f"Unknown lane {lane!r}: use one of {', '.join(LANES)}.")
         row = await self.db.fetchrow(
             """update jobs set status = 'running', locked_at = now(), attempts = attempts + 1
-               where id = (select id from jobs where status = 'queued' and run_after <= now()
-                           order by run_after, id limit 1 for update skip locked)
-               returning id, type, payload, attempts, max_attempts, locked_at"""
+               where id = (select id from jobs
+                           where status = 'queued' and run_after <= now()
+                             and ($3::text = 'all' or ($3::text = 'heavy') = (type = any($1::text[])))
+                           order by (type = any($2::text[])) desc, run_after, id
+                           limit 1 for update skip locked)
+               returning id, type, payload, attempts, max_attempts, locked_at""",
+            list(HEAVY_TYPES),
+            list(URGENT_TYPES),
+            lane,
         )
         return Job(**row) if row else None
 

@@ -123,11 +123,11 @@ def backoff_seconds(attempts: int) -> float:
     return BACKOFF_BASE_SECONDS * attempts**2
 
 
-async def run_one(pool, handlers: dict[str, Handler] | None = None) -> bool:
-    """Claims and runs one due job. Returns False when the queue had nothing due."""
+async def run_one(pool, handlers: dict[str, Handler] | None = None, lane: str = "all") -> bool:
+    """Claims and runs one due job from this lane. Returns False when the queue had nothing due there."""
     handlers = HANDLERS if handlers is None else handlers
     jobs = JobsRepository(pool)
-    job = await jobs.claim()
+    job = await jobs.claim(lane)
     if job is None:
         return False
     handler = handlers.get(job.type)
@@ -151,13 +151,13 @@ async def run_one(pool, handlers: dict[str, Handler] | None = None) -> bool:
     return True
 
 
-async def run_forever(pool, stop: asyncio.Event, handlers: dict[str, Handler] | None = None) -> None:
+async def run_forever(pool, stop: asyncio.Event, handlers: dict[str, Handler] | None = None, lane: str = "all") -> None:
     jobs = JobsRepository(pool)
     while not stop.is_set():
         revived = await jobs.requeue_stale()
         if revived:
             log.warning("put %s job(s) back in the queue: their worker had stopped", revived)
-        if await run_one(pool, handlers):
+        if await run_one(pool, handlers, lane):
             continue  # more may be waiting: don't sleep
         try:
             await asyncio.wait_for(stop.wait(), timeout=POLL_SECONDS)
@@ -174,9 +174,9 @@ async def main(settings: Settings | None = None) -> None:
     for signum in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(signum, stop.set)  # `docker stop` sends SIGTERM: finish the current job, then exit
     handlers = {**HANDLERS, **pool_handlers(pool, DiskStorage(settings.storage_dir), settings)}
-    log.info("worker started; handling: %s", ", ".join(sorted(handlers)))
+    log.info("worker started (lane: %s); handling: %s", settings.worker_lane, ", ".join(sorted(handlers)))
     try:
-        await run_forever(pool, stop, handlers)
+        await run_forever(pool, stop, handlers, settings.worker_lane)
     finally:
         await pool.close()
         log.info("worker stopped")

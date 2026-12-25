@@ -59,8 +59,14 @@ def bearer_token(request: Request) -> str:
 async def current_member(request: Request, token: Annotated[str, Depends(bearer_token)]) -> Member:
     """The signed-in team member. Raises 401 without a valid token and 403 unless the team row lets them in (§1a)."""
     identity = await request.app.state.verifier.verify(token)
-    member = await TeamRepository(get_pool(request)).by_auth_user_id(identity.user_id)
-    return require_team_member(member)
+    team = TeamRepository(get_pool(request))
+    member = require_team_member(await team.by_auth_user_id(identity.user_id))
+    if member.invite_pending and await team.accept_invite(member.id):
+        # Getting in for the first time is how an invitation is known to have been opened: from now on work can be
+        # given to this person.
+        await team.add_event(member.id, "invite_accepted", member.id)
+        member = member.model_copy(update={"invite_pending": False})
+    return member
 
 
 CurrentMember = Annotated[Member, Depends(current_member)]

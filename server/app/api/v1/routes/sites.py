@@ -3,7 +3,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import get_pool, require_permission
-from app.schemas.sites import BudgetIn, DecisionIn, SiteBudgetOut, SiteCreateIn, SiteOut
+from app.schemas.sites import (
+    BudgetIn,
+    DecisionIn,
+    DecisionRevokeIn,
+    SiteBudgetOut,
+    SiteCreateIn,
+    SiteOut,
+    SiteUpdateIn,
+)
 from app.schemas.team import Member
 from app.services.sites import SitesService
 
@@ -32,6 +40,14 @@ async def add_site(
     return await sites.create(manager, body)
 
 
+@router.patch("/{site_id}", response_model=SiteOut)
+async def edit_site(
+    site_id: str, manager: Annotated[Member, Depends(require_permission("sites.add"))], sites: Sites, body: SiteUpdateIn
+):
+    """Correct a lake the manager added (name, place, kind, authority, note). The five reference lakes are fixed."""
+    return await sites.update(manager, site_id, body)
+
+
 @router.get("/{site_id}", response_model=SiteOut)
 async def get_site(site_id: str, _: Viewer, sites: Sites):
     return await sites.get(site_id)
@@ -46,6 +62,17 @@ async def record_decision(
 ):
     """The manager's call on a lake: needs review, confirmed for follow-up, or inconclusive. Kept as history."""
     return await sites.decide(manager, site_id, body)
+
+
+@router.post("/{site_id}/decisions/revoke", response_model=SiteOut)
+async def revoke_decision(
+    site_id: str,
+    manager: Annotated[Member, Depends(require_permission("sites.decide"))],
+    sites: Sites,
+    body: DecisionRevokeIn,
+):
+    """Undo the latest decision on a lake, with a reason. It stays in the history."""
+    return await sites.revoke_decision(manager, site_id, body)
 
 
 @router.put("/{site_id}/budget", response_model=SiteBudgetOut)

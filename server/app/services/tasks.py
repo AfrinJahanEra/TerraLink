@@ -313,6 +313,8 @@ class TasksService:
                 )
                 text = f"Completion approved, outcome: {data.outcome.replace('_', ' ')}" + (f". {note}" if note else "")
                 await repo.add_activity(task_id, "approved", by.id, text)
+                if data.outcome == "resolved" and task["report_id"]:
+                    await notify.report_update(connection, task["report_id"], "resolved")
             else:
                 note = w.need_reason(data.note, "the work is sent back")
                 await repo.decide_submission(latest["id"], "returned", note, by.id)
@@ -387,5 +389,11 @@ class TasksService:
             raise Invalid(
                 "Tasks can only be given to a field coordinator who can sign in. Ask the admin to turn sign-in on.",
                 code="assignee_not_eligible",
+            )
+        if person.invite_pending:
+            raise Invalid(
+                f"{person.name} has not opened their invitation yet, so they cannot see the task. "
+                "Give it to them once they have signed in for the first time.",
+                code="invite_pending",
             )
         return person

@@ -55,8 +55,35 @@ class SitesRepository:
     async def exists(self, site_id: str) -> bool:
         return bool(await self.db.fetchval("select 1 from sites where id = $1", site_id))
 
-    async def name_taken(self, name: str) -> bool:
-        return bool(await self.db.fetchval("select 1 from sites where lower(name) = lower($1)", name))
+    async def name_taken(self, name: str, *, except_id: str | None = None) -> bool:
+        return bool(
+            await self.db.fetchval(
+                "select 1 from sites where lower(name) = lower($1) and ($2::text is null or id <> $2)", name, except_id
+            )
+        )
+
+    async def lock_basics(self, site_id: str):
+        """The lake's own row, locked, with whether the manager added it (the five reference lakes are fixed)."""
+        return await self.db.fetchrow("select id, is_custom from sites where id = $1 for update", site_id)
+
+    async def update(self, site_id: str, changes: dict) -> None:
+        sets, args = [], [site_id]
+        for column in ("name", "name_bn", "location", "type", "authority", "review_note"):
+            if column in changes:
+                args.append(changes[column])
+                sets.append(f"{column} = ${len(args)}")
+        if sets:
+            await self.db.execute(f"update sites set {', '.join(sets)} where id = $1", *args)
+
+    async def revoke_latest_decision(self, site_id: str, by: UUID, reason: str):
+        """Withdraws the lake's current decision. It stays in the history. None when there is none to withdraw."""
+        return await self.db.fetchrow(
+            """update site_decisions set revoked_at = now(), revoked_by = $2, revoke_reason = $3
+               where id = (select id from site_decisions where site_id = $1 and revoked_at is null
+                           order by decided_at desc, id desc limit 1)
+               returning id, status""",
+            site_id, by, reason,
+        )  # fmt: skip
 
     async def id_taken(self, site_id: str) -> bool:
         return await self.exists(site_id)

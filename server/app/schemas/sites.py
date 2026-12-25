@@ -66,6 +66,21 @@ class SiteCreateIn(BaseModel):
     baseline_media_id: str | None = None
 
 
+class SiteUpdateIn(BaseModel):
+    """What can change about a lake the manager added. The outline is fixed once drawn; the rest can be corrected."""
+
+    name: str | None = Field(default=None, max_length=NAME_MAX)
+    name_bn: str | None = Field(default=None, max_length=NAME_MAX)
+    location: str | None = Field(default=None, max_length=SHORT_MAX)
+    type: SiteType | None = None
+    authority: list[str] | None = Field(default=None, max_length=20)
+    review_note: str | None = Field(default=None, max_length=NOTE_MAX)
+
+
+class DecisionRevokeIn(BaseModel):
+    reason: str = Field(max_length=NOTE_MAX)
+
+
 class DecisionIn(BaseModel):
     status: DecisionStatus
     note: str = Field(max_length=NOTE_MAX)

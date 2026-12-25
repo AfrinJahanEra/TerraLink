@@ -102,6 +102,24 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
             with_calendar=task["notify_calendar"], organizer_email=settings.smtp_user,
         ), about  # fmt: skip
 
+    if kind == "report_update":
+        report = await repo.report(payload["report_id"])
+        outcome = payload["outcome"]
+        if report is None:
+            return None
+        # Say only what is still true: a report that was rejected, then reopened, gets no "rejected" email.
+        if (outcome == "rejected" and report["status"] != "rejected") or (
+            outcome == "verified" and report["status"] != "verified"
+        ):
+            return None
+        if outcome == "resolved" and not report["resolved"]:
+            return None
+        return templates.report_update(
+            name=name or "", report_id=report["id"], outcome=outcome, category=report["category"],
+            site_name=report["site_name"] or "", note=payload.get("note") or "",
+            url=f"{settings.app_url.rstrip('/')}/explore",
+        ), {"report_id": report["id"]}  # fmt: skip
+
     if kind == "over_budget":
         site = await repo.site_name(payload["site_id"])
         if site is None:
@@ -125,6 +143,28 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
             site_name=expense["site_name"], note=expense["review_note"] or "", requester_name=name,
             reviewer_name=expense["reviewer"] or "The manager", link_url=task_url(task_id) if task_id else budget_url,
         ), {"task_id": task_id}  # fmt: skip
+
+    if kind in ("meeting_cancelled", "meeting_changed"):
+        meeting = await repo.meeting(payload["meeting_id"])
+        if meeting is None:
+            return None
+        points_at = {"meeting_id": meeting["id"], "task_id": meeting["task_id"]}
+        if kind == "meeting_cancelled":
+            if meeting["status"] != "cancelled":
+                return None
+            return templates.meeting_cancelled(
+                title=meeting["title"], day=meeting["date"], start=meeting["start_time"],
+                minutes=meeting["duration_minutes"], recipient_name=name,
+                organizer_name=meeting["organizer"] or "TerraLink", reason=payload.get("reason") or "",
+            ), points_at  # fmt: skip
+        if meeting["status"] == "cancelled":
+            return None
+        return templates.meeting_changed(
+            title=meeting["title"], day=meeting["date"], start=meeting["start_time"],
+            minutes=meeting["duration_minutes"], recipient_name=name,
+            organizer_name=meeting["organizer"] or "TerraLink", meet_url=meeting["meet_url"] or "",
+            changes=[(label, value) for label, value in payload["changes"]],
+        ), points_at  # fmt: skip
 
     if kind in ("meeting_invite", "meeting_reminder"):
         meeting = await repo.meeting(payload["meeting_id"])

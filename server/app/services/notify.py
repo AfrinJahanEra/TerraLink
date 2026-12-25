@@ -123,13 +123,41 @@ async def meeting_reminders(db, meeting_id: str, recipients: list[tuple[str, str
     return await _to_each_guest(db, "meeting_reminder", meeting_id, recipients)
 
 
-async def _to_each_guest(db, kind: str, meeting_id: str, recipients: list[tuple[str, str | None]]) -> int:
+async def meeting_changed(
+    db, meeting_id: str, recipients: list[tuple[str, str | None]], changes: list[list[str]]
+) -> int:
+    """The meeting moved or changed: tell everyone invited what is different. One email per person."""
+    return await _to_each_guest(db, "meeting_changed", meeting_id, recipients, changes=changes)
+
+
+async def meeting_cancelled(db, meeting_id: str, recipients: list[tuple[str, str | None]]) -> int:
+    """The meeting will not happen: tell everyone invited."""
+    return await _to_each_guest(db, "meeting_cancelled", meeting_id, recipients)
+
+
+async def _to_each_guest(db, kind: str, meeting_id: str, recipients: list[tuple[str, str | None]], **extra) -> int:
     repo = NotificationsRepository(db)
     queued = 0
     for email, name in recipients:
         if await repo.queued(kind, meeting_id=meeting_id, to_email=email):
             continue
-        await enqueue(db, kind, email=email, name=name, meeting_id=meeting_id)
+        await enqueue(db, kind, email=email, name=name, meeting_id=meeting_id, **extra)
+        queued += 1
+    return queued
+
+
+async def report_update(db, report_id: str, outcome: str, note: str | None = None) -> int:
+    """Tell the resident (and anyone who joined the report) what happened to it: `verified`, `rejected` or `resolved`.
+    People with no email are reached through the status page. Someone whose email for this outcome is already waiting
+    to go is left alone."""
+    repo = NotificationsRepository(db)
+    queued = 0
+    for email, name in await repo.report_contacts(report_id):
+        if await repo.queued("report_update", report_id=report_id, to_email=email, outcome=outcome):
+            continue
+        await enqueue(
+            db, "report_update", email=email, name=name, report_id=report_id, outcome=outcome, note=note or ""
+        )
         queued += 1
     return queued
 

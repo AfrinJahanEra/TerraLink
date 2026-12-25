@@ -4,7 +4,7 @@ manager's assignments. The public sign-up and the certificate check are in route
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.deps import get_pool, require_permission
 from app.schemas.team import Member
@@ -13,6 +13,7 @@ from app.schemas.volunteers import (
     AssignmentOut,
     AvailableVolunteerOut,
     CertificateOut,
+    CertificateRevokeIn,
     CompleteIn,
     ProfileIn,
     RespondIn,
@@ -74,6 +75,14 @@ async def respond(assignment_id: int, member: Volunteer, volunteers: Volunteers,
     return await volunteers.respond(member, assignment_id, body.accept)
 
 
+@me_router.delete("", status_code=204)
+async def delete_my_account(member: Volunteer, volunteers: Volunteers):
+    """Delete my volunteer account: my details are removed, open offers are cancelled and I am signed out. The
+    certificates I earned stay as a record of the work, without my name."""
+    await volunteers.erase_account(member)
+    return Response(status_code=204)
+
+
 @me_router.get("/certificates", response_model=list[CertificateOut])
 async def my_certificates(member: Volunteer, volunteers: Volunteers):
     """Only issued certificates: one the admin has not issued yet is not shown."""
@@ -107,7 +116,7 @@ async def review_volunteer(volunteer_id: UUID, admin: Reviewer, volunteers: Volu
 
 @admin_router.get("/certificates", response_model=list[CertificateOut])
 async def list_certificates(
-    _: Issuer, volunteers: Volunteers, status: Annotated[Literal["pending", "issued"] | None, Query()] = None
+    _: Issuer, volunteers: Volunteers, status: Annotated[Literal["pending", "issued", "revoked"] | None, Query()] = None
 ):
     return await volunteers.certificates(status)
 
@@ -116,6 +125,12 @@ async def list_certificates(
 async def issue_certificate(certificate_id: int, admin: Issuer, volunteers: Volunteers):
     """Give the certificate its code and email the volunteer."""
     return await volunteers.issue(admin, certificate_id)
+
+
+@admin_router.post("/certificates/{certificate_id}/revoke", response_model=CertificateOut)
+async def revoke_certificate(certificate_id: int, admin: Issuer, volunteers: Volunteers, body: CertificateRevokeIn):
+    """Withdraw an issued certificate, with a reason. Its code then says "revoked" on the public check page."""
+    return await volunteers.revoke(admin, certificate_id, body)
 
 
 # The project manager: who is available at a lake, and who is assigned.

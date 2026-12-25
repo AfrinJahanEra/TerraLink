@@ -1,6 +1,7 @@
 """Community reports: the public form, staff entry for residents without a smartphone, and the manager's review."""
 
 import hashlib
+import re
 import secrets
 from datetime import date
 
@@ -13,6 +14,7 @@ from app.repositories.media import MediaRepository
 from app.repositories.reports import ReportsRepository
 from app.schemas.reports import Created, JoinIn, MergeIn, MineOut, PublicReportOut, ReportIn, ReviewIn, StaffReportOut
 from app.schemas.team import Member
+from app.services import notify
 from app.services.tasks import TasksService
 from app.services.waste import summarize
 from app.services.workflow import check_report_move, need_reason, need_text, not_in_future
@@ -24,6 +26,19 @@ JOIN_RADIUS_M = 100
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+EMAIL_SHAPE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+def contact_and_email(contact: str | None, email: str | None) -> tuple[str | None, str | None]:
+    """The web form has one box, "phone or email". When an email was typed there, keep it as the email too, so the resident
+    can be written to; a phone number stays a phone number."""
+    contact = (contact or "").strip() or None
+    email = (email or "").strip().lower() or None
+    if email is None and contact and EMAIL_SHAPE.match(contact):
+        email = contact.lower()
+    return contact, email
 
 
 class ReportsService:
@@ -79,8 +94,7 @@ class ReportsService:
                 report_id,
                 token_hash(token),
                 (data.reporter_name or "").strip() or None,
-                (data.reporter_contact or "").strip() or None,
-                (data.reporter_email or "").strip().lower() or None,
+                *contact_and_email(data.reporter_contact, data.reporter_email),
                 (data.description or "").strip() or None,
             )
             await reports.add_history(report_id, target["status"], None, "Another resident added a photo")
@@ -142,6 +156,8 @@ class ReportsService:
                 await tasks.create_in(connection, by, task, report_must_be_reviewed=False)
             await reports.set_status(report_id, data.status)
             await reports.add_history(report_id, data.status, by.id, note or None)
+            if data.status in ("verified", "rejected") and data.status != current["status"]:
+                await notify.report_update(connection, report_id, data.status, note)
         return await self._staff_one(report_id)
 
     async def merge(self, by: Member, report_id: str, data: MergeIn) -> StaffReportOut:
@@ -238,8 +254,8 @@ class ReportsService:
                 lon=data.location.lon,
                 observed_at=data.observed_at,
                 reporter_name=(data.reporter_name or "").strip() or None,
-                reporter_contact=(data.reporter_contact or "").strip() or None,
-                reporter_email=(data.reporter_email or "").strip().lower() or None,
+                reporter_contact=contact_and_email(data.reporter_contact, data.reporter_email)[0],
+                reporter_email=contact_and_email(data.reporter_contact, data.reporter_email)[1],
                 submitted_via="staff" if by else "web",
                 entered_by=by.id if by else None,
                 has_photo_evidence=(shows_waste if requires_waste else bool(photos)) if by else True,

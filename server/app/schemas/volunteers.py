@@ -173,12 +173,18 @@ class CertificateOut(BaseModel):
     kind: Literal["contribution", "milestone"]
     tasks_count: int
     title: str
-    status: Literal["pending", "issued"]
+    status: Literal["pending", "issued", "revoked"]
     code: str | None
     issued_at: datetime | None
     created_at: datetime
     site_name: str | None = None
     task_title: str | None = None
+    revoked_at: datetime | None = None
+    revoke_reason: str | None = None
+
+
+class CertificateRevokeIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
 
 
 class VerifiedCertificateOut(BaseModel):
@@ -190,3 +196,6 @@ class VerifiedCertificateOut(BaseModel):
     kind: Literal["contribution", "milestone"]
     tasks_count: int
     issued_at: datetime
+    # "revoked": the code is real, but the certificate was withdrawn and must not be relied on.
+    status: Literal["issued", "revoked"] = "issued"
+    revoked_at: datetime | None = None

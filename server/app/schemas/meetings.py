@@ -23,6 +23,20 @@ class MeetingIn(BaseModel):
     google_event_id: str | None = Field(default=None, max_length=200)
 
 
+class MeetingPatchIn(BaseModel):
+    """What can change about a scheduled meeting. Only what is sent changes."""
+
+    title: str | None = Field(default=None, max_length=TITLE_MAX)
+    agenda: str | None = Field(default=None, max_length=NOTE_MAX)
+    date: RecordDate | None = None
+    start_time: time | None = None
+    duration_minutes: Literal[15, 30, 45, 60, 90, 120] | None = None
+
+
+class MeetingCancelIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=NOTE_MAX)
+
+
 class Attendee(BaseModel):
     id: UUID
     name: str
@@ -47,3 +61,6 @@ class MeetingOut(BaseModel):
     calendar_url: str | None
     status: Literal["scheduled", "cancelled"]
     created_at: datetime
+    cancel_reason: str | None = None
+    # The Google Calendar event behind this meeting, so the browser that made it can change or cancel it there too.
+    google_event_id: str | None = None
