@@ -86,12 +86,13 @@ export function createApiClient({ baseUrl, getToken, refresh, onSignedOut, fetch
     return { status: response.status, data, etag: response.headers.get('ETag') }
   }
 
-  const call = async (method, path, body) => (await request(method, path, { body })).data
+  const call = async (method, path, body, headers) => (await request(method, path, { body, headers })).data
 
   return {
     request,
     get: (path) => call('GET', path),
-    post: (path, body) => call('POST', path, body ?? {}),
+    /** `headers` are extra request headers (the human-check token on a public submit). */
+    post: (path, body, headers) => call('POST', path, body ?? {}, headers),
     put: (path, body) => call('PUT', path, body ?? {}),
     patch: (path, body) => call('PATCH', path, body ?? {}),
     delete: (path) => call('DELETE', path),

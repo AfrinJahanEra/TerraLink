@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ReportForm } from '@/features/community/components/ReportForm'
 import { Button } from '@/shared/components/Button'
 import { useSharedDemo } from '@/shared/hooks/useSharedDemo'
+import { useT } from '@/shared/i18n/useT'
 import { apiMode } from '@/shared/services/api'
 import { useApp } from '@/store/useApp'
 
@@ -44,13 +45,14 @@ function Confirmation({ report, siteName, onAnother }) {
 
 export function ReportIssuePage() {
   const { sites } = useApp()
+  const { t } = useT()
   const [searchParams] = useSearchParams()
   const [submitted, setSubmitted] = useState(null)
   const [formKey, setFormKey] = useState(0)
 
   return (
     <div className="flex flex-1 animate-fade-in flex-col gap-3">
-      <h1 className="text-xl font-bold tracking-tight text-slate-950">Report a problem</h1>
+      <h1 className="text-xl font-bold tracking-tight text-slate-950">{t('Report a problem')}</h1>
 
       {submitted ? (
         <Confirmation report={submitted} siteName={sites.find((site) => site.id === submitted.siteId)?.name} onAnother={() => { setSubmitted(null); setFormKey((key) => key + 1) }} />

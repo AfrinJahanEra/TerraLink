@@ -1,10 +1,11 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
 import { DemoOnlyPage } from '@/shared/components/DemoOnlyPage'
 import { NotFoundPage } from '@/shared/components/NotFoundPage'
 import { PageSkeleton } from '@/shared/components/PageSkeleton'
+import { LanguageProvider } from '@/shared/i18n/LanguageProvider'
 import { homePathFor } from '@/domain/roles'
 import { AppProvider } from '@/store/AppProvider'
 import { useApp } from '@/store/useApp'
@@ -87,10 +88,29 @@ function ProtectedLayout() {
   return <AppLayout />
 }
 
-/** The community pages are open to everyone without an account; signed-in staff stay in their workspace. */
+/** The community pages are open to everyone without an account. Signed-in staff are not sent away without a word: they are told
+ *  why the page is not for them and given the two things they can mean (their workspace, or trying the page as a resident). */
+function StaffOnPublicPage({ role, signOut }) {
+  return (
+    <main className="grid min-h-svh place-items-center bg-slate-50 px-5 py-10">
+      <div className="w-full max-w-[440px] rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
+        <h1 className="text-xl font-bold tracking-tight text-slate-950">This page is for residents</h1>
+        <p className="mt-3 text-sm leading-6 text-slate-600">
+          You are signed in to the team workspace, so a report sent from here would not be a resident's report. Staff add and review reports from the Reports tab.
+          To see this page the way a resident does, sign out first.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link to={homePathFor(role.id)} className="inline-flex h-10 items-center rounded-lg bg-brand-700 px-5 text-sm font-semibold text-white transition hover:bg-brand-800">Go to my workspace</Link>
+          <button type="button" onClick={signOut} className="inline-flex h-10 items-center rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Sign out and continue</button>
+        </div>
+      </div>
+    </main>
+  )
+}
+
 function UserSideLayout() {
-  const { role } = useApp()
-  return role?.staff ? <Navigate to={homePathFor(role.id)} replace /> : <PublicLayout />
+  const { role, signOut } = useApp()
+  return role?.staff ? <StaffOnPublicPage role={role} signOut={signOut} /> : <PublicLayout />
 }
 
 /** The water atlas is for everyone: staff see it in their workspace, volunteers in theirs, visitors in the public pages. */
@@ -171,8 +191,10 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppRoutes />
-    </AppProvider>
+    <LanguageProvider>
+      <AppProvider>
+        <AppRoutes />
+      </AppProvider>
+    </LanguageProvider>
   )
 }

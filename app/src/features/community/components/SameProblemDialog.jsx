@@ -1,24 +1,20 @@
 import { LoaderCircle, MapPin, X } from 'lucide-react'
-import { useEffect } from 'react'
 import { REPORT_CATEGORIES, publicReportStatus } from '@/domain/reports'
 import { daysAgoLabel } from '@/domain/duplicates'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { PhotoImage } from '@/shared/components/PhotoImage'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 /**
  * Asked before sending when an open report of the same kind is close by: add the photos to it, or send a new report.
  * `busy` is the choice being saved: a report id, or 'new'.
  */
 export function SameProblemDialog({ matches, busy, error, onJoin, onNew, onClose }) {
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape' && !busy) onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClose])
+  const dialogRef = useDialogFocus(() => { if (!busy) onClose() })
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="same-problem-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="same-problem-title" className="fixed inset-0 z-[1200] grid place-items-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-xl bg-white p-5 shadow-pop">
         <div className="flex items-start justify-between gap-3">
           <div>

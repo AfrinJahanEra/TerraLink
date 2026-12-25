@@ -112,6 +112,22 @@ test('adding a site sends the outline and the single authority as a list', async
   assert.deepEqual([calls[0].body.name, calls[0].body.authority, calls[0].body.planned_budget], ['New Pond', ['DNCC'], null])
 })
 
+test('editing a site sends only its trimmed name and place', async () => {
+  const { made, calls } = actions({ 'PATCH /sites/new-pond': { id: 'new-pond' } })
+  await made.updateSite('new-pond', { name: ' New Pond ', location: ' Mirpur ' })
+  assert.deepEqual([calls[0].method, calls[0].path, calls[0].body], ['PATCH', '/sites/new-pond', { name: 'New Pond', location: 'Mirpur' }])
+})
+
+test('a new report and a join carry the human-check header, a used-up token is not sent twice', async () => {
+  const seen = []
+  const api = { post: async (path, body, headers) => { seen.push({ path, headers }); return { id: 'RPT-9', tracking_token: 't' } } }
+  let tokens = ['one', 'two']
+  const made = createApiActions({ api, refresh: async () => {}, teamMembers: team, humanHeaders: () => ({ 'cf-turnstile-response': tokens.shift() }) })
+  await made.submitReport({ category: 'waste', description: 'd', latitude: 1, longitude: 2, observedAt: '2026-12-01', reporter: {} })
+  await made.joinReport('RPT-1', { target: {}, latitude: 1, longitude: 2, photos: [], reporter: {} })
+  assert.deepEqual(seen.map((call) => call.headers), [{ 'cf-turnstile-response': 'one' }, { 'cf-turnstile-response': 'two' }])
+})
+
 test('a report is remembered for "my reports" and returns the server id and token', async () => {
   const { made, remembered } = actions({ 'POST /public/reports': { id: 'RPT-12', tracking_token: 'tok', site_id: 'hatirjheel' } })
   const report = await made.submitReport({ category: 'waste', description: 'd', latitude: 1, longitude: 2, observedAt: '2026-12-01', reporter: {} })

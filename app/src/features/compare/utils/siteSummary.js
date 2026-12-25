@@ -14,6 +14,28 @@ export function wasteReportsFor(reports, siteId) {
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
 }
 
+/** Below this the two water layers (NDWI and ESA's) only partly agree: normal on narrow, shaded or algae-covered lakes. */
+export const PARTLY_AGREE = 0.75
+
+/** The lowest agreement of the two images, or null when it was not recorded. */
+export const weakestAgreement = (earlier, later) => {
+  const values = [earlier?.agreement, later?.agreement].filter((value) => typeof value === 'number')
+  return values.length ? Math.min(...values) : null
+}
+
+/**
+ * How sure to sound about a loss. When the two water layers agree well, it is more than the margin of error at satellite scale.
+ * When they only partly agree (a narrow, shaded or algae-covered lake: Dhanmondi's measured water is about a fifth of its mapped
+ * area) the margin of error does not cover the water the method missed, so the size of the loss is a hint, not a measurement.
+ */
+function shrinkVerdict(earlier, later, margin) {
+  const agreement = weakestAgreement(earlier, later)
+  if (agreement !== null && agreement < PARTLY_AGREE) {
+    return `That is more than the ${margin} margin of error, but the two water layers agree on only ${Math.round(agreement * 100)}% of the water here, which happens on narrow, shaded or algae-covered lakes. The margin of error does not cover water the method missed, so treat the size of the loss as a sign to go and look, not as a measured figure.`
+  }
+  return `That is more than the ${margin} margin of error, so the loss is real at satellite scale.`
+}
+
 function satellitePoint(earlier, later, result) {
   const from = formatAcquired(earlier.acquiredAt).date
   const to = formatAcquired(later.acquiredAt).date
@@ -21,7 +43,7 @@ function satellitePoint(earlier, later, result) {
   const after = formatHa(later.waterAreaM2)
   const margin = `± ${formatHa(result.uncertaintyM2)}`
   if (result.verdict === 'decrease') {
-    return { tone: 'warn', title: 'Water area: shrinking', text: `The open water fell from ${before} on ${from} to ${after} on ${to}, a loss of ${formatSignedHa(result.deltaM2).replace('−', '')} (${formatPercent(result.percent)}). That is more than the ${margin} margin of error, so the loss is real at satellite scale. Filling, encroachment or floating plants can all cause it; only a field visit can tell which.` }
+    return { tone: 'warn', title: 'Water area: shrinking', text: `The open water fell from ${before} on ${from} to ${after} on ${to}, a loss of ${formatSignedHa(result.deltaM2).replace('−', '')} (${formatPercent(result.percent)}). ${shrinkVerdict(earlier, later, margin)} Filling, encroachment or floating plants can all cause it; only a field visit can tell which.` }
   }
   if (result.verdict === 'increase') {
     return { tone: 'ok', title: 'Water area: growing', text: `The open water grew from ${before} on ${from} to ${after} on ${to} (${formatSignedHa(result.deltaM2)}, ${formatPercent(result.percent)}), more than the ${margin} margin of error. Usually this is a higher water level or cleared floating plants.` }

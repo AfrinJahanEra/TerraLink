@@ -3,6 +3,8 @@
 The rules are the ones AppProvider.jsx applies in the browser, now enforced here for everyone: only the assignee starts or
 submits work, the person who submitted cannot review it, a return needs a reason, and proof needs its own new photos."""
 
+import asyncio
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from uuid import UUID
 
@@ -30,6 +32,7 @@ from app.schemas.tasks import (
 from app.schemas.team import Member
 from app.services import notify
 from app.services import workflow as w
+from app.services.photo_match import same_picture
 
 DEFAULT_TOP_UP_REASON = "Budget added by the project manager"
 LABELS = {
@@ -60,9 +63,11 @@ def plan_changes(task, changes: dict) -> list[list[str]]:
 
 
 class TasksService:
-    def __init__(self, pool: asyncpg.Pool, today: date | None = None):
+    def __init__(self, pool: asyncpg.Pool, today: date | None = None, storage=None):
         self.pool = pool
         self.today = today
+        # Where photos are kept. Without it (the unit tests) a finished-work photo is not compared with the report's.
+        self.storage = storage
 
     def _today(self) -> date:
         return self.today or today_in_dhaka()
@@ -274,6 +279,7 @@ class TasksService:
             ids = list(dict.fromkeys(data.photo_ids))
             if await repo.completion_photos(ids, member.id) != len(ids):
                 raise Invalid("One of the photos was not found. Upload it again.", code="photo_missing")
+            await self._refuse_the_before_photo(repo, task, ids)
             fields = {
                 "summary": summary,
                 "completed_on": data.completed_on,
@@ -289,6 +295,29 @@ class TasksService:
             )
             await notify.task_completed(connection, task_id)
         return await self.get(member, task_id)
+
+    async def _refuse_the_before_photo(self, repo: TasksRepository, task, photo_ids: Sequence[UUID]) -> None:
+        """Proof of finished work must show the finished work. A photo that is the report's own photo again (the "before")
+        proves nothing, so it is refused, and the coordinator is asked for a new one from the same spot."""
+        if self.storage is None or not task["report_id"]:
+            return
+        before = await repo.report_photos(task["report_id"])
+        if not before:
+            return
+        sent = await repo.stored_photos(photo_ids)
+        pictures = [await self.storage.get(row["bucket"], row["path"]) for row in before]
+        pictures = [data for data in pictures if data]
+        for row in sent:
+            data = await self.storage.get(row["bucket"], row["path"])
+            if not data:
+                continue
+            for picture in pictures:
+                if await asyncio.to_thread(same_picture, data, picture):
+                    raise Invalid(
+                        "One of these photos is the photo from the report, so it does not show the finished work. "
+                        "Take a new photo from the same spot after the cleanup.",
+                        code="same_as_before",
+                    )
 
     async def review(self, by: Member, task_id: str, data: ReviewIn) -> TaskOut:
         """The manager closes the task with an outcome, or sends it back with a reason. Never their own work."""

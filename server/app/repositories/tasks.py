@@ -142,6 +142,17 @@ class TasksRepository:
             media_ids, member_id,
         )  # fmt: skip
 
+    async def report_photos(self, report_id: str) -> list:
+        """Where the photos of the report behind a task are stored (the pictures the work is meant to change)."""
+        return await self.db.fetch(
+            """select id, bucket, path from media
+               where linked_table = 'community_reports' and linked_id = $1 and kind = 'report'""",
+            report_id,
+        )
+
+    async def stored_photos(self, media_ids: list[UUID]) -> list:
+        return await self.db.fetch("select id, bucket, path from media where id = any($1)", media_ids)
+
     async def next_round(self, task_id: str) -> int:
         return await self.db.fetchval(
             "select coalesce(max(round), 0) + 1 from task_submissions where task_id = $1", task_id

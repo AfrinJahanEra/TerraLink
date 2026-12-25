@@ -12,6 +12,8 @@ import { findSiteForPoint } from '@/shared/utils/geo'
 import { todayInDhaka } from '@/shared/utils/dates'
 import { Button } from '@/shared/components/Button'
 import { LocationPicker } from './LocationPicker'
+import { HumanCheck } from '@/shared/components/HumanCheck'
+import { useT } from '@/shared/i18n/useT'
 import { SameProblemDialog } from './SameProblemDialog'
 import { WasteScanModal } from './WasteScanModal'
 
@@ -41,6 +43,7 @@ function Field({ label, required = false, error, children }) {
 /** Public report form. Calls `onSubmitted(report)` once the photos and the record are saved. */
 export function ReportForm({ initialSiteId = '', onSubmitted }) {
   const { sites, communityReports, submitReport, joinReport } = useApp()
+  const { t } = useT()
   const initialSite = sites.find((site) => site.id === initialSiteId) ?? null
   const [photos, setPhotos] = useState([])
   const [category, setCategory] = useState('')
@@ -249,7 +252,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       {/* Left: everything the person fills in */}
       <section aria-label="Your report" className="flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-card lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pb-[4.5rem]">
         <div id="evidence-heading">
-          <p className="mb-1 text-xs font-semibold text-slate-700">Photo<Required /></p>
+          <p className="mb-1 text-xs font-semibold text-slate-700">{t('Photo')}<Required /></p>
           <div className="grid grid-cols-3 gap-2.5">
             {photos.map((photo, index) => (
               <div key={photo.url} className={cn('relative h-24 overflow-hidden rounded-lg border bg-slate-100 lg:h-32', photo.analysis?.hasWaste ? 'border-green-500 ring-2 ring-green-500/30' : 'border-slate-200')}>
@@ -266,7 +269,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
               <label className={cn('flex h-24 cursor-pointer items-center justify-center gap-3 lg:h-32 rounded-lg border border-dashed bg-slate-50 px-3 text-slate-500 transition hover:border-brand-400 hover:bg-white', errors.photos ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300', photos.length === 0 && 'col-span-3')}>
                 <Camera size={20} className="shrink-0" />
                 <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-slate-700">{photos.length === 0 ? 'Add a photo of the problem' : 'Add another'}</span>
+                  <span className="block text-xs font-semibold text-slate-700">{t(photos.length === 0 ? 'Add a photo of the problem' : 'Add another')}</span>
                   {photos.length === 0 && <span className="block text-[11px] text-slate-400">Up to {PHOTO_RULES.maxFiles} photos</span>}
                 </span>
                 <input ref={fileInput} type="file" accept={PHOTO_RULES.types.join(',')} multiple className="sr-only" onChange={(event) => addFiles(event.target.files)} />
@@ -276,7 +279,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
           {errors.photos
             ? <p role="alert" className="mt-2 text-[11px] font-medium text-rose-600">{errors.photos}</p>
             : photos.length > 0 && (!allScanned
-              ? <p className="mt-2 text-[11px] text-slate-500">Checking your photo…</p>
+              ? <p className="mt-2 text-[11px] text-slate-500">{t('Checking your photo…')}</p>
               : !wasteFound && (requiresWaste
                 ? <p className="mt-2 text-[11px] font-medium text-amber-700">No waste found. Try a closer photo, or choose a non-waste problem type.</p>
                 : category
@@ -285,7 +288,7 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
         </div>
 
         <div id="details-heading" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Type of problem" required error={errors.category}>
+          <Field label={t('Type of problem')} required error={errors.category}>
             <select
               value={category}
               onChange={(event) => {
@@ -295,29 +298,29 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
               }}
               className={cn(inputClass(errors.category), fieldHeight)}
             >
-              <option value="">Choose a type</option>
-              {Object.entries(REPORT_CATEGORIES).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
+              <option value="">{t('Choose a type')}</option>
+              {Object.entries(REPORT_CATEGORIES).map(([id, item]) => <option key={id} value={id}>{t(item.label)}</option>)}
             </select>
           </Field>
-          <Field label="Date you saw it" required error={errors.observedAt}>
+          <Field label={t('Date you saw it')} required error={errors.observedAt}>
             <input type="date" value={observedAt} max={todayInDhaka()} onChange={(event) => { setObservedAt(event.target.value); setErrors((current) => ({ ...current, observedAt: '' })) }} className={cn(inputClass(errors.observedAt), fieldHeight)} />
           </Field>
         </div>
 
         <label id="description-field" className="flex flex-1 flex-col">
-          <span className="text-xs font-semibold text-slate-700">What did you see?<Required /></span>
-          <textarea value={description} onChange={(event) => { setDescription(event.target.value); setErrors((current) => ({ ...current, description: '' })) }} rows={3} maxLength={600} placeholder="Plastic bags and household waste piled along the north bank, about 10 metres long." className={cn(inputClass(errors.description), 'min-h-20 flex-1 resize-none py-2 text-[13px] leading-5')} />
+          <span className="text-xs font-semibold text-slate-700">{t('What did you see?')}<Required /></span>
+          <textarea value={description} onChange={(event) => { setDescription(event.target.value); setErrors((current) => ({ ...current, description: '' })) }} rows={3} maxLength={600} placeholder={t('Plastic bags and household waste piled along the north bank, about 10 metres long.')} className={cn(inputClass(errors.description), 'min-h-20 flex-1 resize-none py-2 text-[13px] leading-5')} />
           {errors.description && <span role="alert" className="mt-1.5 block text-[11px] font-medium text-rose-600">{errors.description}</span>}
         </label>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-xs font-semibold text-slate-700">Your name</span>
-            <input value={reporterName} onChange={(event) => setReporterName(event.target.value)} maxLength={60} autoComplete="name" placeholder="Optional" className={cn(inputClass(), fieldHeight)} />
+            <span className="text-xs font-semibold text-slate-700">{t('Your name')}</span>
+            <input value={reporterName} onChange={(event) => setReporterName(event.target.value)} maxLength={60} autoComplete="name" placeholder={t('Optional')} className={cn(inputClass(), fieldHeight)} />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold text-slate-700">Phone or email</span>
-            <input value={contact} onChange={(event) => setContact(event.target.value)} maxLength={60} autoComplete="tel" placeholder="Optional" title="Only the team sees this, in case they need to ask you something." className={cn(inputClass(), fieldHeight)} />
+            <span className="text-xs font-semibold text-slate-700">{t('Phone or email')}</span>
+            <input value={contact} onChange={(event) => setContact(event.target.value)} maxLength={60} autoComplete="tel" placeholder={t('Optional')} title="Only the team sees this, in case they need to ask you something." className={cn(inputClass(), fieldHeight)} />
           </label>
         </div>
       </section>
@@ -325,15 +328,15 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       {/* Right: the map */}
       <section id="location-heading" aria-label="Where is it?" className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-          <Field label="Where is it?" required>
+          <Field label={t('Where is it?')} required>
             <select value={siteId} onChange={(event) => chooseSite(event.target.value)} className={cn(inputClass(errors.location), fieldHeight)}>
-              <option value="">Choose a lake or pond</option>
+              <option value="">{t('Choose a lake or pond')}</option>
               {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
-              <option value="other">Somewhere else</option>
+              <option value="other">{t('Somewhere else')}</option>
             </select>
           </Field>
           <Button type="button" variant="secondary" onClick={useMyLocation} disabled={locating} title="At the spot now? Put the pin where you are, using your phone's location." className="h-10 px-3">
-            {locating ? <LoaderCircle size={15} className="animate-spin" /> : <LocateFixed size={15} className="text-slate-600" />}I'm here
+            {locating ? <LoaderCircle size={15} className="animate-spin" /> : <LocateFixed size={15} className="text-slate-600" />}{t("I'm here")}
           </Button>
         </div>
         <LocationPicker sites={sites} value={location} focusSite={focusSite} onChange={pickLocation} className={cn('mt-3 h-72 lg:h-auto lg:min-h-48 lg:flex-1', errors.location && 'ring-2 ring-rose-400')} />
@@ -343,8 +346,9 @@ export function ReportForm({ initialSiteId = '', onSubmitted }) {
       {/* Send: in the form card's bottom-right corner on wide screens, after the map on phones */}
       <div className="relative z-10 flex flex-col items-stretch gap-2 lg:col-start-1 lg:row-start-2 lg:flex-row lg:items-center lg:justify-end lg:self-end lg:p-4">
         {submitError && <p role="alert" className="text-xs font-medium text-rose-600">{submitError}</p>}
+        <HumanCheck />
         <Button type="submit" disabled={submitting} className="h-10 px-6">
-          {submitting && <LoaderCircle size={15} className="animate-spin" />}{submitting ? 'Sending' : 'Send report'}
+          {submitting && <LoaderCircle size={15} className="animate-spin" />}{t(submitting ? 'Sending' : 'Send report')}
         </Button>
       </div>
 

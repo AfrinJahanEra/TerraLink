@@ -12,6 +12,7 @@ import { TASK_RESOLUTION } from '@/domain/expenses'
 import { publicReportStatus, REPORT_CATEGORIES, REPORT_STATUS } from '@/domain/reports'
 import { TASK_STATUS } from '@/domain/status'
 import { REFERENCE_PHOTOS, referenceCredit } from '@/data/referencePhotos'
+import { useT } from '@/shared/i18n/useT'
 import { useApp } from '@/store/useApp'
 import { cn } from '@/shared/utils/cn'
 import { formatDateTime, formatShortDate } from '@/shared/utils/dates'
@@ -26,6 +27,7 @@ const FILTERS = [
 
 /** The report itself: its photos (or the lake's photo, labelled), what was seen, where and when. */
 function ReportEvidence({ report, siteName }) {
+  const { t } = useT()
   const [lightbox, setLightbox] = useState('')
   const [first, ...more] = report.photos
   const lakePhoto = first ? null : REFERENCE_PHOTOS[report.siteId]
@@ -55,16 +57,16 @@ function ReportEvidence({ report, siteName }) {
           <figcaption className="mt-1.5 text-[10px] leading-4 text-slate-400">Lake photo, not from this report. <a href={lakePhoto.source} target="_blank" rel="noreferrer" className="hover:text-slate-600 hover:underline">{referenceCredit(lakePhoto)}</a></figcaption>
         </figure>
       ) : (
-        <div className="grid aspect-[16/10] place-items-center rounded-xl bg-slate-200 text-xs text-slate-500">No photo</div>
+        <div className="grid aspect-[16/10] place-items-center rounded-xl bg-slate-200 text-xs text-slate-500">{t('No photo')}</div>
       )}
 
       <ReportDescriptions report={report} className="mt-3" />
       <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 text-xs">
-        <dt className="text-slate-400">Place</dt>
+        <dt className="text-slate-400">{t('Place')}</dt>
         <dd className="text-slate-700">{siteName ?? 'Outside the monitored water bodies'}</dd>
-        <dt className="text-slate-400">Seen</dt>
+        <dt className="text-slate-400">{t('Seen')}</dt>
         <dd className="text-slate-700">{formatShortDate(report.observedAt)}</dd>
-        <dt className="text-slate-400">Number</dt>
+        <dt className="text-slate-400">{t('Number')}</dt>
         <dd className="text-slate-700">{report.id}</dd>
       </dl>
       {report.aiAnalysis?.hasWaste && <WasteAnalysis report={report} siteName={siteName} onOpenPhoto={setLightbox} />}
@@ -153,6 +155,7 @@ function ReportRow({ report, siteName, mine, open, onToggle }) {
  */
 export function ExplorePage() {
   const { sites, communityReports, myReportIds } = useApp()
+  const { t } = useT()
   const [searchParams, setSearchParams] = useSearchParams()
   // Yours: sent or joined from this device. A report merged into another is followed through that one, which the server marks.
   const mine = useMemo(() => {
@@ -187,7 +190,7 @@ export function ExplorePage() {
 
   return (
     <div className="flex flex-1 animate-fade-in flex-col gap-3">
-      <h1 className="text-xl font-bold tracking-tight text-slate-950">Community reports</h1>
+      <h1 className="text-xl font-bold tracking-tight text-slate-950">{t('Community reports')}</h1>
 
       <div className={cn('grid gap-1.5 sm:gap-2', filters.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}>
         {filters.map(([id, label, test]) => (

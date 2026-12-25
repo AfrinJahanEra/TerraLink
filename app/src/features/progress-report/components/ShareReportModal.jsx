@@ -1,7 +1,8 @@
 import { AlertTriangle, Check, LoaderCircle, Mail, Paperclip, Plus, Send, UserPlus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { cn } from '@/shared/utils/cn'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 
 const emailPattern = /^\S+@\S+\.\S+$/
 
@@ -18,14 +19,7 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
   const [addressError, setAddressError] = useState('')
   const [results, setResults] = useState({})
 
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
+  const dialogRef = useDialogFocus(onClose)
 
   if (!open) return null
 
@@ -67,8 +61,8 @@ export function ShareReportModal({ open, title, subject, attachment, attachmentE
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="send-report-title">
-      <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" />
+    <div ref={dialogRef} className="fixed inset-0 z-[1000] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="send-report-title">
+      <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
       <section className="relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-pop">
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
           <div className="flex items-start gap-3"><span className="grid size-9 place-items-center rounded-lg bg-slate-100 text-slate-600"><Mail size={18} /></span><div><h2 id="send-report-title" className="text-sm font-semibold text-slate-900">Send report</h2><p className="mt-0.5 text-xs text-slate-500">{title}</p></div></div>

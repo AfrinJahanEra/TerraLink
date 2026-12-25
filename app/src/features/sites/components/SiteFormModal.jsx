@@ -8,6 +8,7 @@ import { storePhotos } from '@/shared/services/photoStore'
 import { cn } from '@/shared/utils/cn'
 import { outlineGeometry } from '@/shared/utils/geo'
 import { Button } from '@/shared/components/Button'
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus'
 import { OutlineDrawer } from './OutlineDrawer'
 
 const inputClass = 'mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-100'
@@ -92,17 +93,13 @@ export function SiteFormModal({ onClose, onCreated }) {
     setErrors((current) => ({ ...current, [key]: '' }))
   }
 
+  const dialogRef = useDialogFocus(onClose)
   // The dialog fills the screen, so the page behind it must not scroll as well.
   useEffect(() => {
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = previous
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
+    return () => { document.body.style.overflow = previous }
+  }, [])
 
   async function goToPlace(event) {
     event.preventDefault()
@@ -174,7 +171,7 @@ export function SiteFormModal({ onClose, onCreated }) {
   const hint = points.length === 0 ? 'Zoom in, then click along the water edge' : points.length < 3 ? `Add ${3 - points.length} more ${3 - points.length === 1 ? 'point' : 'points'}` : 'Outline closed · keep clicking to refine'
 
   return (
-    <div className="fixed inset-0 z-[1100] grid place-items-center overflow-hidden bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="site-form-title">
+    <div ref={dialogRef} className="fixed inset-0 z-[1100] grid place-items-center overflow-hidden bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="site-form-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
       <form onSubmit={submit} noValidate className="animate-fade-in relative z-10 flex h-full max-h-[820px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-pop">
         <header className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700 px-5 py-3.5 text-white">
