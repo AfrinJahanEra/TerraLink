@@ -10,6 +10,7 @@ import subprocess
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
@@ -50,6 +51,7 @@ from app.worker import pool_handlers
 
 REPO = Path(__file__).resolve().parents[2]
 SENTINEL_JS = REPO / "app" / "src" / "features" / "compare" / "services" / "sentinel.js"
+OBSERVATIONS_JS = Path(__file__).resolve().parents[2] / "app/src/domain/observations.js"
 OBSERVATIONS_JS = REPO / "app" / "src" / "domain" / "observations.js"
 
 # A ~200 m x 200 m square in Dhaka (UTM zone 46N, EPSG:32646), in [lat, lon] order.
@@ -491,15 +493,8 @@ def test_python_matches_js_sentinel_exactly():
     # by injecting a tiny stub for toUtm that maps the pre-projected coordinates.
     js_script = f"""
 import {{ readFileSync }} from 'node:fs';
+import * as observations from {json.dumps(OBSERVATIONS_JS.as_uri())};
 const input = JSON.parse(readFileSync(0, 'utf8'));
-
-// Load pure constants from observations.js and pure functions from sentinel.js
-const METHOD = {{ threshold: 0, bufferMeters: 10 }};
-const QUALITY = {{ suitable: {{ minValid: 90 }}, limited: {{ minValid: 60 }}, unavailable: {{ minValid: 0 }} }};
-const MIN_RELIABLE_AREA_HA = 1;
-const MAX_SEASON_GAP_DAYS = 45;
-const PIXEL_AREA_M2 = 100;
-const INVALID_SCL = new Set([0, 1, 3, 8, 9, 10, 11]);
 
 // Extract pure functions straight from sentinel.js so we test the actual JS implementation
 const src = readFileSync({json.dumps(str(SENTINEL_JS))}, 'utf8')
@@ -507,11 +502,12 @@ const src = readFileSync({json.dumps(str(SENTINEL_JS))}, 'utf8')
   .replace(/export function /g, 'function ')
   .replace(/export async function /g, 'async function ');
 
+// What sentinel.js imports from observations.js is the real thing too, so the two sides cannot drift apart
 const fn = new Function(
-  'METHOD', 'QUALITY', 'MIN_RELIABLE_AREA_HA', 'MAX_SEASON_GAP_DAYS',
+  ...Object.keys(observations),
   src + '\\nreturn {{ analyseScene, compareObservations, detectOffset, qualityFor }};'
 );
-const mod = fn(METHOD, QUALITY, MIN_RELIABLE_AREA_HA, MAX_SEASON_GAP_DAYS);
+const mod = fn(...Object.values(observations));
 
 // Map [lon, lat] -> precomputed UTM so proj4 isn't needed in Node
 const coordMap = new Map(input.coordMap.map(([k, v]) => [k, v]));
@@ -790,6 +786,29 @@ async def test_save_comparison_validates_inputs():
             await svc.save_comparison(
                 manager, ComparisonCreateIn(site_id=site.id, earlier_obs_id=obs_a.id, later_obs_id=uuid4())
             )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("agreement", "verdict"), [(0.2, "not_reliable"), (0.9, "decrease"), (None, "decrease")])
+async def test_a_stored_measurement_with_disagreeing_layers_cannot_be_saved_as_a_loss(agreement, verdict):
+    """An observation measured before the agreement rule still has a usable quality; only its result says they disagree."""
+    site = _make_site()
+    early = _obs("gulshan-lake", area=50000.0, acquired="2025-02-15T04:00:00+00:00")
+    late = _obs("gulshan-lake", area=10000.0, acquired="2026-02-15T04:00:00+00:00")
+    late = late.model_copy(update={"result": {**late.result, "agreement": agreement}})
+    svc = SatelliteService(_fake_pool()[0])
+    insert = AsyncMock(return_value="CMP-001")
+    repo = "app.services.satellite.SatelliteRepository"
+    with (
+        patch("app.services.satellite.SitesRepository.get", new=AsyncMock(return_value=site)),
+        patch(f"{repo}.get_observation", new=AsyncMock(side_effect=[early, late])),
+        patch(f"{repo}.insert_comparison", new=insert),
+        patch(f"{repo}.list_comparisons", new=AsyncMock(return_value=[SimpleNamespace(id="CMP-001")])),
+    ):
+        await svc.save_comparison(
+            _member("manager"), ComparisonCreateIn(site_id=site.id, earlier_obs_id=early.id, later_obs_id=late.id)
+        )
+    assert insert.await_args.kwargs["comparison"].verdict == verdict
 
 
 @pytest.mark.asyncio

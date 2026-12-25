@@ -10,6 +10,7 @@ import { Button } from '@/shared/components/Button'
 const STEPS = ['Preparing image', 'Running waste detection model', 'Locating debris regions', 'Classifying waste type', 'Scoring severity']
 const STEP_MS = 720
 
+const megabytes = (bytes) => Math.round(bytes / 1048576)
 const wait = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms) })
 
 function DetectionBoxes({ detections }) {
@@ -39,6 +40,7 @@ function Stat({ label, value }) {
 function useScan(url, file, onResult, onFailed) {
   const [step, setStep] = useState(0)
   const [preview, setPreview] = useState(null)
+  const [download, setDownload] = useState(null)
   const callbacks = useRef({ onResult, onFailed })
   useEffect(() => { callbacks.current = { onResult, onFailed } })
 
@@ -47,7 +49,7 @@ function useScan(url, file, onResult, onFailed) {
     const timer = window.setInterval(() => setStep((current) => Math.min(current + 1, STEPS.length - 1)), STEP_MS)
     async function run() {
       try {
-        const detecting = analyzePhoto(file).then((result) => { if (!cancelled) setPreview(result.analysis); return result })
+        const detecting = analyzePhoto(file, (progress) => { if (!cancelled) setDownload(progress) }).then((result) => { if (!cancelled) setPreview(result.analysis); return result })
         const [checked] = await Promise.all([detecting, wait(STEPS.length * STEP_MS + 300)])
         if (!cancelled) callbacks.current.onResult(url, checked)
       } catch (error) {
@@ -58,7 +60,7 @@ function useScan(url, file, onResult, onFailed) {
     return () => { cancelled = true; window.clearInterval(timer) }
   }, [url, file])
 
-  return { step, preview }
+  return { step, preview, download }
 }
 
 export function WasteScanModal({ items, category = '', onResult, onRemove, onClose }) {
@@ -109,7 +111,7 @@ function ImageFrame({ url, children }) {
 }
 
 function ScanningView({ item, onResult, onFailed }) {
-  const { step, preview } = useScan(item.url, item.file, onResult, onFailed)
+  const { step, preview, download } = useScan(item.url, item.file, onResult, onFailed)
   const progress = Math.round(((step + 1) / STEPS.length) * 100)
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -139,6 +141,7 @@ function ScanningView({ item, onResult, onFailed }) {
             </li>
           ))}
         </ol>
+        {!preview && download && download.loaded < download.total && <p role="status" className="text-[11px] leading-4 text-slate-600">Getting the photo model, {megabytes(download.loaded)} of {megabytes(download.total)} MB. This happens only the first time.</p>}
         <p className="mt-auto text-[11px] leading-4 text-slate-400">The photo stays on this device while it is analysed.</p>
       </div>
     </div>

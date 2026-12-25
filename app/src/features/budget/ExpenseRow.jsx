@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EXPENSE_APPROVAL, EXPENSE_CATEGORIES } from '@/domain/expenses'
+import { shownTopUp } from '@/domain/budget'
 import { cn } from '@/shared/utils/cn'
 import { formatBdt } from '@/shared/utils/currency'
 import { formatShortDate } from '@/shared/utils/dates'
@@ -69,7 +70,7 @@ export function ExpenseRow({ expense, site, task, approveLabel, showDate = true,
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold leading-5 text-slate-900">{expense.description}</p>
         <Meta expense={expense} site={site} task={task} showDate={showDate} showAuthor={showAuthor} />
-        {topUp && <p className="mt-1 text-xs text-slate-600">{pending ? 'Asks for' : expense.approvalStatus === 'approved' ? 'Got' : 'Was refused'} {formatBdt(topUp.amount)} more{topUp.reason ? ` · ${topUp.reason}` : ''}</p>}
+        {topUp && <p className="mt-1 text-xs text-slate-600">{pending ? 'Asks for' : expense.approvalStatus === 'approved' ? 'Got' : 'Was refused'} {formatBdt(shownTopUp(expense))} more{topUp.reason ? ` · ${topUp.reason}` : ''}</p>}
         {expense.reviewNote && !expense.autoApproved && <p className="mt-1 text-xs text-slate-500">{expense.reviewedBy}: {expense.reviewNote}</p>}
         {canReview && pending && <ReviewButtons expense={expense} approveLabel={approveLabel} onReview={onReview} />}
       </div>

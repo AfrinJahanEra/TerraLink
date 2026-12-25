@@ -66,6 +66,18 @@ def _parse_iso_datetime(value: str) -> datetime:
     return dt
 
 
+def _measured(observation: ObservationOut) -> dict[str, Any]:
+    """What compare_observations needs from a stored observation. How well the two water layers agree is only in the
+    result payload, and leaving it out let old measurements report a loss that a new one would refuse to."""
+    return {
+        "water_area_m2": observation.water_area_m2,
+        "uncertainty_m2": observation.uncertainty_m2,
+        "quality": observation.quality,
+        "acquired_at": observation.acquired_at,
+        "agreement": observation.result.get("agreement"),
+    }
+
+
 def _site_image_box(site: SiteOut) -> list[float]:
     return site.image_box if site.image_box else site.bbox
 
@@ -189,18 +201,8 @@ class SatelliteService:
             raise Invalid("Both observations must belong to the selected water body.", code="site_mismatch")
 
         result = compare_observations(
-            {
-                "water_area_m2": earlier.water_area_m2,
-                "uncertainty_m2": earlier.uncertainty_m2,
-                "quality": earlier.quality,
-                "acquired_at": earlier.acquired_at,
-            },
-            {
-                "water_area_m2": later.water_area_m2,
-                "uncertainty_m2": later.uncertainty_m2,
-                "quality": later.quality,
-                "acquired_at": later.acquired_at,
-            },
+            _measured(earlier),
+            _measured(later),
             site.area_ha,
         )
 

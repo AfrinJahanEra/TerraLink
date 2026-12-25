@@ -168,8 +168,12 @@ class ReportsService:
                 child["description"],
                 child["created_at"],
             )
+            # A waste report is only backed by a photo that shows waste, the same rule as sending or joining one.
+            backs = child["has_photo_evidence"] and (
+                parent["category"] != "waste_dumping" or await reports.has_waste_photo(report_id)
+            )
             await reports.merge(report_id, into)
-            if child["has_photo_evidence"]:
+            if backs:
                 await reports.mark_photo_evidence(into)
             await reports.add_history(report_id, "rejected", by.id, f"Merged into {into}: the same problem")
             await reports.add_history(into, parent["status"], by.id, f"{report_id} was merged into this report")

@@ -56,7 +56,7 @@ def test_the_money_and_overspend_emails_say_the_amounts():
     )
     assert "৳10,000" in mail.text and "৳12,500.50" in mail.text and "৳2,500.50" in mail.text
     no = t.expense_decided(
-        expense_id="EXP-3", approved=False, amount=900, topup=500, description="Gloves", task_id="TL-1", site_name="L",
+        expense_id="EXP-3", approved=False, amount=900, topup=500, granted=None, description="Gloves", task_id="TL-1", site_name="L",
         note="Use the existing stock", requester_name="R", reviewer_name="N", link_url="https://a.test",
     )  # fmt: skip
     assert no.subject == "Money request not approved: EXP-3" and "Use the existing stock" in no.text

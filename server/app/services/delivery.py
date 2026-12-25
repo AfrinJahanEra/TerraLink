@@ -91,7 +91,7 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
         task_id = expense["task_id"]
         return templates.expense_decided(
             expense_id=expense["id"], approved=expense["approval_status"] == "approved", amount=expense["amount"],
-            topup=expense["topup"], description=expense["description"], task_id=task_id or "",
+            topup=expense["topup"], granted=expense["granted"], description=expense["description"], task_id=task_id or "",
             site_name=expense["site_name"], note=expense["review_note"] or "", requester_name=name,
             reviewer_name=expense["reviewer"] or "The manager", link_url=task_url(task_id) if task_id else budget_url,
         ), {"task_id": task_id}  # fmt: skip

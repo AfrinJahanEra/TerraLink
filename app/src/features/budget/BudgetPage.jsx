@@ -88,7 +88,7 @@ export function BudgetPage() {
         <section aria-label="Requests">
           <h2 className="text-sm font-semibold text-slate-900">Requests<span className="ml-1.5 font-normal tabular-nums text-slate-400">{requests.length}</span></h2>
           <ul className="mt-3 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-            {requests.map(({ expense, lakeId }) => <RequestTicket key={expense.id} expense={expense} lake={lakeById.get(lakeId)} onReview={review} onOpenPhoto={setPhoto} />)}
+            {requests.map(({ expense, lakeId }) => <RequestTicket key={expense.id} expense={expense} lake={lakeById.get(lakeId)} task={tasks.find((task) => task.id === expense.taskId)} onReview={review} onOpenPhoto={setPhoto} />)}
           </ul>
         </section>
       )}

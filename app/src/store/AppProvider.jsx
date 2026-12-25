@@ -22,8 +22,9 @@ import {
   emailReportToRecipients,
   emailTaskReminder as sendTaskReminderEmail,
 } from '@/store/automation/automations'
-import { approvedTopUpAmount, availableTaskBudget, buildSiteBudgetRows, calculateBudgetSummary } from '@/domain/budget'
+import { approvedTopUpAmount, availableTaskBudget, buildSiteBudgetRows, calculateBudgetSummary, withGrantedTopUps } from '@/domain/budget'
 import { formatBdt } from '@/shared/utils/currency'
+import { recheckComparison } from '@/domain/observations'
 import { deriveReports, deriveSites, deriveTasks } from '@/domain/siteState'
 import { beforeReportFor, createActivity, isAssignedTo, isFieldCoordinator } from '@/domain/tasks'
 import { AppContext } from './appContext'
@@ -77,10 +78,10 @@ function parseWorkspace(parsed) {
     tasks: [...savedTasks, ...missingDemoTasks],
     teamMembers: Array.isArray(parsed.teamMembers) ? sanitizeDemoMembers(parsed.teamMembers, initialTeamMembers) : initialTeamMembers,
     siteBudgets: { ...initialSiteBudgets, ...parsed.siteBudgets },
-    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : initialExpenses,
+    expenses: Array.isArray(parsed.expenses) ? withGrantedTopUps(parsed.expenses, savedTasks) : initialExpenses,
     meetings: Array.isArray(parsed.meetings) ? parsed.meetings : initialMeetings,
     communityReports: Array.isArray(parsed.communityReports) ? parsed.communityReports : initialCommunityReports,
-    comparisons: Array.isArray(parsed.comparisons) ? parsed.comparisons : [],
+    comparisons: Array.isArray(parsed.comparisons) ? parsed.comparisons.map(recheckComparison) : [],
     notificationLogs: Array.isArray(parsed.notificationLogs) ? parsed.notificationLogs : [],
     customSites: Array.isArray(parsed.customSites) ? parsed.customSites : [],
   }
@@ -579,7 +580,7 @@ export function AppProvider({ children }) {
         expenseId,
         taskId: expense.taskId,
         topUp,
-        changes: { approvalStatus: decision, reviewedBy: role.user.name, reviewedAt: at, reviewNote: note, ...(lakeBudgetAdded > 0 ? { lakeBudgetAdded } : {}) },
+        changes: { approvalStatus: decision, reviewedBy: role.user.name, reviewedAt: at, reviewNote: note, ...(topUp ? { topUp: { ...expense.topUp, granted: topUp.amount } } : {}), ...(lakeBudgetAdded > 0 ? { lakeBudgetAdded } : {}) },
         activity: createActivity(topUp
           ? `Extra budget of ${formatBdt(topUp.amount)} approved with expense ${expenseId}${note ? `: ${note}` : ''}`
           : `Expense ${expenseId} ${approved ? 'approved' : 'rejected'}${expense.topUp && !approved ? ` with its extra-budget request` : ''}${note ? `: ${note}` : ''}`, role.user.name),

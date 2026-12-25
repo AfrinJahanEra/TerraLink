@@ -100,3 +100,33 @@ test('detectWaste ignores filenames: renaming a high-clutter waste scene to clea
     restore()
   }
 })
+
+const busy = () => ((x, y) => ((x + y) % 2 === 0 ? [240, 60, 40] : [30, 20, 20]))
+const calm = () => (() => [40, 120, 130])
+
+test('the model decides whether there is waste, and the texture only where', async () => {
+  let restore = makeFakeImageDom(busy())
+  try {
+    const clean = await detectWaste({ name: 'a.jpg' }, async () => ({ waste: 0.02, hasWaste: false, model: 'CLIP' }))
+    assert.equal(clean.hasWaste, false)
+    assert.equal(clean.model, 'CLIP')
+    assert.deepEqual(clean.detections, [])
+  } finally { restore() }
+  restore = makeFakeImageDom(calm())
+  try {
+    const waste = await detectWaste({ name: 'a.jpg' }, async () => ({ waste: 0.895, hasWaste: true, model: 'CLIP' }))
+    assert.equal(waste.hasWaste, true)
+    assert.equal(waste.confidence, 0.9)
+    assert.ok(waste.detections.length >= 1 && waste.detections.every((item) => item.confidence <= 0.9))
+  } finally { restore() }
+})
+
+test('without the model the quick check still answers, and says that it is only that', async () => {
+  const restore = makeFakeImageDom(busy())
+  try {
+    const result = await detectWaste({ name: 'a.jpg' }, async () => { throw new Error('offline') })
+    assert.equal(result.hasWaste, true)
+    assert.match(result.model, /prototype/)
+    assert.match(result.summary, /could not be loaded/)
+  } finally { restore() }
+})

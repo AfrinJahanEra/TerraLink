@@ -151,9 +151,8 @@ async def test_the_manager_snapshot_has_every_record_in_the_frontends_shape(api)
         1500,
         "approved",
     )
-    assert expense["topUp"] == {"amount": 600, "reason": "Boat hire was dearer"} and expense["receiptPhotos"] == [
-        {"id": str(photo)}
-    ]
+    assert expense["topUp"] == {"amount": 600, "reason": "Boat hire was dearer", "granted": 600}
+    assert expense["receiptPhotos"] == [{"id": str(photo)}]
     row = next(x for x in body["communityReports"] if x["id"] == report)
     assert (row["siteId"], row["status"], row["latitude"], row["longitude"]) == (t.site, "verified", 23.805, 90.405)
     assert (

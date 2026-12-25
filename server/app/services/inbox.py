@@ -79,7 +79,7 @@ def build_groups(
             ]),
             ("decided", "Money requests decided", "/tasks", [
                 InboxItem(id=f"decided:{e.id}:{e.reviewed_at.isoformat()}",
-                          title=f"{bdt(e.top_up.amount)} extra · {e.description}",
+                          title=f"{bdt(e.top_up.granted or e.top_up.amount)} extra · {e.description}",
                           detail=("Approved" if e.approval_status == "approved" else "Rejected")
                           + (f": {e.review_note}" if e.review_note else ""),
                           to=f"/tasks?task={e.task_id}" if e.task_id else "/tasks", since=e.reviewed_at)

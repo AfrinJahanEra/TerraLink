@@ -128,6 +128,8 @@ def expense_record(e: ExpenseOut) -> dict:
     }
     if e.top_up:
         record["topUp"] = {"amount": e.top_up.amount, "reason": e.top_up.reason}
+        if e.top_up.granted:
+            record["topUp"]["granted"] = e.top_up.granted
     if e.lake_budget_added:
         record["lakeBudgetAdded"] = e.lake_budget_added
     return record

@@ -513,6 +513,24 @@ async def test_the_manager_merges_a_duplicate_and_nothing_the_resident_sent_is_l
     assert [item["id"] for item in mine.json()] == [first["id"]]
 
 
+@pytest.mark.parametrize(("has_waste", "backed"), [(False, False), (True, True)])
+async def test_merging_backs_a_waste_report_only_with_a_photo_that_shows_waste(api, has_waste, backed):
+    _, boss = await manager(api)
+    await api.add_site()
+    # Phoned in by a resident, so it has no photo and needs a field check before it can be verified.
+    waste = (await api.client.post("/api/v1/reports", json=form([]), headers=api.headers(boss))).json()
+    other = (await submit(api, [await api.add_photo(has_waste=has_waste)], category="water_pollution")).json()
+    merged = await api.client.post(
+        f"/api/v1/reports/{other['id']}/merge", json={"into": waste["id"]}, headers=api.headers(boss)
+    )
+    assert merged.status_code == 200, merged.text
+    assert len(merged.json()["photo_ids"]) == 1  # the photo moves over either way
+    verified = await review(api, boss, waste["id"], "verified")
+    assert (verified.status_code == 200) is backed, verified.text
+    if not backed:
+        assert verified.json()["error"]["code"] == "field_check_needed"
+
+
 async def test_a_merge_needs_two_open_reports_and_no_task_on_the_duplicate(api):
     _, boss = await manager(api)
     _, worker = await api.add_member("Sabbir Rahman", "coordinator")
