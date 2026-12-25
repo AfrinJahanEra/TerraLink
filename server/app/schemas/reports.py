@@ -174,3 +174,8 @@ class PublicSiteOut(BaseModel):
     outline: list[list[float]]
     holes: list[list[list[float]]]
     public_group: Literal["stable", "attention", "neutral"]
+    # A lake the manager added (not one of the five reference lakes the app already knows), and what the page needs to
+    # draw it.
+    is_custom: bool = False
+    bbox: list[float] = []
+    boundary_source: str | None = None

@@ -18,6 +18,13 @@ export const session = createSession({
   storage: window.localStorage,
 })
 
+// Another tab of this browser signed in, renewed or signed out: follow it, so a tab that slept does not spend an old token.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === 'terralink.session') session.reload()
+  })
+}
+
 export const api = createApiClient({
   baseUrl: API_URL || '/api/v1',
   getToken: session.accessToken,

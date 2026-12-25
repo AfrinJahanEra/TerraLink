@@ -180,8 +180,6 @@ async def _write(repo: NotificationsRepository, settings, payload: dict, name: s
         )  # fmt: skip
         points_at = {"meeting_id": meeting["id"], "task_id": task_id}
         if kind == "meeting_invite":
-            if not meeting["meet_url"]:
-                return None
             return templates.meeting_invite(**about, calendar_url=meeting["calendar_url"] or ""), points_at
         # Only on the day itself: a reminder the worker reaches late is dropped.
         if meeting["date"] != today_in_dhaka():

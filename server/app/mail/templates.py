@@ -408,15 +408,20 @@ def meeting_invite(
     if task_url:
         links.append({"label": "Open task in TerraLink", "url": task_url})
     html, text = render_email(
-        preheader=f"{long_date(day)}, {time_range(day, start, minutes)}. Join with Google Meet.",
+        preheader=f"{long_date(day)}, {time_range(day, start, minutes)}."
+        + (" Join with Google Meet." if meet_url else ""),
         eyebrow="Meeting invitation",
         title=title,
         greeting=f"Dear {recipient_name}," if recipient_name else "Hello,",
-        intro=f"{organizer_name} has invited you to an online meeting about {about}. The meeting has been added to your Google Calendar. Please join on time using the link below.",
+        intro=(
+            f"{organizer_name} has invited you to an online meeting about {about}. The meeting has been added to your Google Calendar. Please join on time using the link below."
+            if meet_url
+            else f"{organizer_name} has invited you to a meeting about {about}. There is no video link, so it is held in person or by the arrangement the organiser gives you. Please be there on time."
+        ),
         rows=rows,
         note_title="Agenda",
         note=agenda,
-        button=_meet_button(meet_url),
+        button=_meet_button(meet_url) if meet_url else None,
         links=links,
         footer="Please be ready with your updates and questions. If you cannot attend, reply to this email.",
     )

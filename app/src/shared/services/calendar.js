@@ -48,6 +48,15 @@ function saveToken(response) {
   return token
 }
 
+/** Forget the Google sign-in of this browser tab. Called on TerraLink sign-out, so the next person here does not act as the last. */
+export function forgetGoogleSignIn() {
+  try {
+    window.sessionStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // nothing stored, or storage is blocked: nothing to forget
+  }
+}
+
 /** Loads Google's sign-in script ahead of a click, so the sign-in popup can open the moment the click happens. */
 export function prepareGoogleSignIn() {
   return getClientId() ? loadGoogleIdentityServices().catch(() => undefined) : Promise.resolve()
@@ -182,6 +191,22 @@ export async function insertCalendarEvent(event, { meet = false, notify = false 
   }
 
   return response.json()
+}
+
+/**
+ * Removes a meeting's event from the organiser's Google Calendar, and Google emails the guests that it is cancelled. Best effort:
+ * when this browser is not signed in to Google the event stays (the guests are still told by TerraLink's own email), and false
+ * is returned so the page can say so.
+ */
+export async function cancelCalendarEvent(eventId) {
+  const token = readToken()
+  if (!eventId || !token) return false
+  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token.accessToken}` },
+  })
+  if (response.status === 401) window.sessionStorage.removeItem(TOKEN_KEY)
+  return response.ok || response.status === 404 || response.status === 410 // already gone counts as done
 }
 
 function escapeIcs(value) {

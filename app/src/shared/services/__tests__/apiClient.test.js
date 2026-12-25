@@ -76,14 +76,25 @@ test('an expired session is refreshed once and the request is retried', async ()
   assert.deepEqual(calls.map((c) => c.init.headers.Authorization), ['Bearer old', 'Bearer new'])
 })
 
-test('a 401 that cannot be refreshed signs the person out', async () => {
+test('a 401 whose renewal was refused for good signs the person out', async () => {
   let signedOut = 0
-  const { api, calls } = client([reply(401, { error: { code: 'unauthorized', message: 'Sign in again.' } })], {
-    options: { refresh: async () => false, onSignedOut: () => { signedOut += 1 } },
-  })
+  const extra = { options: {} }
+  // A refused refresh token ends the session, so there is no token left afterwards.
+  extra.options = { refresh: async () => { extra.token = null; return false }, onSignedOut: () => { signedOut += 1 } }
+  const { api, calls } = client([reply(401, { error: { code: 'unauthorized', message: 'Sign in again.' } })], extra)
   await assert.rejects(api.get('/me'), (error) => error.status === 401)
   assert.equal(calls.length, 1)
   assert.equal(signedOut, 1)
+})
+
+test('a 401 whose renewal failed only for now is a try-again, not a sign-out', async () => {
+  let signedOut = 0
+  // The sign-in service was busy: the session is kept (the token is still there), so nobody is thrown out of what they were doing.
+  const { api } = client([reply(401, { error: { code: 'token_expired', message: 'Your sign-in has expired.' } })], {
+    options: { refresh: async () => false, onSignedOut: () => { signedOut += 1 } },
+  })
+  await assert.rejects(api.get('/me'), (error) => error.code === 'network' && /try again/i.test(error.message))
+  assert.equal(signedOut, 0)
 })
 
 test('a 403 does not sign anyone out (the team gate speaks for itself)', async () => {

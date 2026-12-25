@@ -123,11 +123,12 @@ async def test_someone_who_did_not_set_it_up_and_is_not_a_manager_cannot_change_
         await world["service"].cancel(manager(), "MTG-404", MeetingCancelIn())
 
 
-async def test_a_meeting_with_no_link_changes_without_emailing_anyone(world):
+async def test_a_meeting_with_no_video_link_still_tells_everyone_when_it_changes_or_is_cancelled(world):
+    # Google is optional: a meeting held in person has no link, and the people invited still need to hear it moved.
     world["row"] = meeting_row(meet_url=None)
     await world["service"].update(manager(), "MTG-1", MeetingPatchIn(duration_minutes=60))
     await world["service"].cancel(manager(), "MTG-1", MeetingCancelIn())
-    assert world["told"] == []
+    assert [item[0] for item in world["told"]] == ["changed", "cancelled"]
 
 
 # --- the emails --------------------------------------------------------------------------------------------------------

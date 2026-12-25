@@ -69,15 +69,36 @@ export function createSession({ supabaseUrl, anonKey, storage, fetchImpl = (...a
     return session
   }
 
+  /**
+   * Another tab of the same browser shares this session through storage. If it renewed it (or signed out) while this tab was
+   * asleep, take what it stored instead of spending an old refresh token, which the server then refuses and which used to
+   * sign every tab out.
+   */
+  function reload() {
+    const stored = read()
+    const changed = (stored?.refresh_token ?? null) !== (session?.refresh_token ?? null) || (stored?.access_token ?? null) !== (session?.access_token ?? null)
+    if (!changed) return false
+    session = stored
+    listeners.forEach((listener) => listener(session))
+    return true
+  }
+
   /** One refresh at a time: two requests that both got a 401 must not spend the same refresh token twice. */
   function refresh() {
     if (!session) return Promise.resolve(false)
+    // Another tab may already have renewed (or ended) the session: that is the answer, and no request is needed.
+    if (reload()) return Promise.resolve(Boolean(session))
     refreshing ??= (async () => {
+      const spent = session.refresh_token
       try {
-        const response = await fetchImpl(`${root}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers, body: JSON.stringify({ refresh_token: session.refresh_token }) })
+        const response = await fetchImpl(`${root}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers, body: JSON.stringify({ refresh_token: spent }) })
         if (!response.ok) {
-          // A refused refresh token will never work again; a server error might, so keep the session for those.
-          if (response.status >= 400 && response.status < 500) keep(null)
+          // The server refused this token. If another tab has stored a newer session meanwhile, use that. Only a token nobody
+          // replaced, and that the server will never accept again, ends the session; a busy server (408, 429) or an error might
+          // work next time, so the session is kept for those.
+          if (reload() && session) return true
+          const final = response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)
+          if (final && session?.refresh_token === spent) keep(null)
           return false
         }
         keep(fromToken(await response.json()))
@@ -112,6 +133,18 @@ export function createSession({ supabaseUrl, anonKey, storage, fetchImpl = (...a
     }
   }
 
+  /**
+   * "I forgot my password": the server emails a link that signs the person in to choose a new one. It always answers the same
+   * way, so this cannot be used to find out which emails have accounts.
+   */
+  async function recover(email, redirectTo) {
+    try {
+      await fetchImpl(`${root}/auth/v1/recover`, { method: 'POST', headers, body: JSON.stringify({ email, ...(redirectTo ? { redirect_to: redirectTo } : {}) }) })
+    } catch {
+      throw new ApiError('Could not be reached. Check your connection and try again.', { code: 'network' })
+    }
+  }
+
   async function signOut() {
     const token = session?.access_token
     keep(null)
@@ -126,6 +159,8 @@ export function createSession({ supabaseUrl, anonKey, storage, fetchImpl = (...a
     refresh,
     adopt,
     setPassword,
+    recover,
+    reload,
     accessToken: () => session?.access_token ?? null,
     isSignedIn: () => Boolean(session),
     expiresSoon: () => Boolean(session) && session.expires_at - SKEW_SECONDS <= now() / 1000,

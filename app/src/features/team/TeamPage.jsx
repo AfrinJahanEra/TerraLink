@@ -2,6 +2,7 @@ import { Plus, Video } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CrewCard, StaffRow } from '@/features/team/components/MemberViews'
 import { MemberModal } from '@/features/team/components/MemberModal'
+import { MeetingsList } from '@/features/meetings/components/MeetingsList'
 import { Toast } from '@/shared/components/Toast'
 import { isTaskClosed } from '@/domain/status'
 import { useApp } from '@/store/useApp'
@@ -17,7 +18,7 @@ const heading = 'text-sm font-semibold text-slate-900'
  * Meeting creates a Google Meet with whichever team members are picked.
  */
 export function TeamPage() {
-  const { can, tasks, teamMembers, addTeamMember, updateTeamMember, createAccount, changeAccount, setAccountPassword, resendInvite } = useApp()
+  const { can, scope, tasks, teamMembers, changeMeeting, cancelMeeting, addTeamMember, updateTeamMember, createAccount, changeAccount, setAccountPassword, resendInvite } = useApp()
   const { openMeeting, canMeet } = useMeeting()
   const [editingMember, setEditingMember] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -104,6 +105,31 @@ export function TeamPage() {
             {former.map((member) => <StaffRow key={member.id} member={member} canEdit={canManage} onEdit={openForm} />)}
           </ul>
         </section>
+      )}
+
+      {can('schedule.manage') && (
+        <MeetingsList
+          meetings={scope.meetings ?? []}
+          canManage
+          onChange={async (meetingId, changes) => {
+            try {
+              await changeMeeting(meetingId, changes)
+              showNotice('Meeting changed. Everyone invited was emailed. If it is also in Google Calendar, change that entry there too.')
+            } catch (error) {
+              showNotice(error instanceof Error ? error.message : 'The meeting could not be changed.', 'error')
+              return false
+            }
+          }}
+          onCancel={async (meetingId, reason) => {
+            try {
+              const { googleRemoved } = (await cancelMeeting(meetingId, reason)) ?? {}
+              showNotice(googleRemoved === false ? 'Meeting cancelled and everyone was emailed. Remove it from Google Calendar yourself: this browser is not signed in to Google.' : 'Meeting cancelled. Everyone invited was told.')
+            } catch (error) {
+              showNotice(error instanceof Error ? error.message : 'The meeting could not be cancelled.', 'error')
+              return false
+            }
+          }}
+        />
       )}
 
       <MemberModal key={`${editingMember?.id ?? 'new'}-${modalVersion}`} open={modalOpen} member={editing} onClose={() => setModalOpen(false)} onSave={saveMember} accounts={accounts} onAccountDone={(message) => { showNotice(message); if (!editingMember) setModalOpen(false) }} />

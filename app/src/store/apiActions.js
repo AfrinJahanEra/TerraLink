@@ -288,6 +288,15 @@ export function createApiActions({ api, refresh, teamMembers, rememberReport = (
       google_event_id: meeting.googleEventId || null,
     })),
 
+    changeMeeting: (meetingId, changes) => change(api.patch(`/meetings/${encodeURIComponent(meetingId)}`, {
+      ...(changes.title !== undefined ? { title: trim(changes.title) } : {}),
+      ...(changes.agenda !== undefined ? { agenda: trim(changes.agenda) } : {}),
+      ...(changes.date !== undefined ? { date: isoDay(changes.date) } : {}),
+      ...(changes.startTime !== undefined ? { start_time: changes.startTime } : {}),
+      ...(changes.durationMinutes !== undefined ? { duration_minutes: Number(changes.durationMinutes) } : {}),
+    })),
+    cancelMeeting: (meetingId, reason) => change(api.post(`/meetings/${encodeURIComponent(meetingId)}/cancel`, { reason: trim(reason) || null })),
+
     /** The history rows about one meeting, for following its invitations as they go out. */
     meetingEmails: (meetingId) => api.get(`/communications?meeting=${encodeURIComponent(meetingId)}`),
     /** Sends the link again to the people it failed for. Resolves to { queued }. */

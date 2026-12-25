@@ -204,6 +204,8 @@ def meeting_record(m: MeetingOut) -> dict:
         "calendarStatus": "synced" if m.calendar_url else "none",
         "calendarUrl": m.calendar_url or "",
         "meetUrl": m.meet_url or "",
+        "googleEventId": m.google_event_id or "",
+        "cancelReason": m.cancel_reason or "",
         "createdAt": iso(m.created_at),
     }
 

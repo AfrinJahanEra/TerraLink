@@ -91,17 +91,17 @@ class MeetingsService:
             attendees = [by.id, *await repo.members_by_email(guests)]
             await repo.add_attendees(meeting_id, list(dict.fromkeys(attendees)))
             await repo.add_guests(meeting_id, guests)
-            # The link goes to everyone picked, once the meeting is saved. Without a link there is nothing to send.
-            if meet_url:
-                names = await repo.names_by_email(guests)
-                await notify.meeting_invites(connection, meeting_id, [(g, names.get(g)) for g in guests])
+            # Everyone picked is emailed once the meeting is saved: with the video link when there is one, and with just the
+            # time and place when there is not (Google is optional).
+            names = await repo.names_by_email(guests)
+            await notify.meeting_invites(connection, meeting_id, [(g, names.get(g)) for g in guests])
         return await self._one(meeting_id), True
 
     async def resend(self, by: Member, meeting_id: str) -> dict:
         """Sends the link again to the people whose latest invitation failed, and to no one else."""
         meeting = await self.get(by, meeting_id)
-        if not meeting.meet_url:
-            raise Invalid("This meeting has no link to send.", code="no_link")
+        if meeting.status == "cancelled":
+            raise Conflict("This meeting was cancelled, so there is nothing to send.", code="already_cancelled")
         async with self.pool.acquire() as connection, connection.transaction():
             # Lock the meeting so two clicks at once cannot queue the same invitation twice.
             await connection.execute("select 1 from meetings where id = $1 for update", meeting_id)
@@ -133,7 +133,7 @@ class MeetingsService:
                 if key in changes and changes[key] != current[key]:
                     shown.append([label, f"{current[key]} → {changes[key]}"])
             await repo.update(meeting_id, changes)
-            if shown and current["meet_url"]:
+            if shown:
                 await notify.meeting_changed(
                     connection, meeting_id, await repo.recipients(meeting_id, except_member=by.id), shown
                 )
@@ -147,10 +147,9 @@ class MeetingsService:
             self._must_be_changeable(by, current)
             reason = (data.reason or "").strip() or None
             await repo.cancel(meeting_id, by.id, reason)
-            if current["meet_url"]:
-                await notify.meeting_cancelled(
-                    connection, meeting_id, await repo.recipients(meeting_id, except_member=by.id)
-                )
+            await notify.meeting_cancelled(
+                connection, meeting_id, await repo.recipients(meeting_id, except_member=by.id)
+            )
         return await self._one(meeting_id)
 
     @staticmethod
