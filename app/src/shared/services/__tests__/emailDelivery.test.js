@@ -5,6 +5,7 @@ import { describeEmailResult, describeTaskFollowUp } from '../../../features/not
 import { createEmailHandler } from '../../../../../server/node/src/email/emailService.js'
 import emailEndpoint from '../../../../api/email.js'
 import emailStatusEndpoint from '../../../../api/email/status.js'
+import { overLimit, resetLimits } from '../../../../api/_access.js'
 
 const jsonReply = (status, body) => ({
   status,
@@ -183,7 +184,7 @@ test('public Vercel /api/email endpoints refuse live delivery unless ALLOW_PUBLI
   delete process.env.ALLOW_PUBLIC_DEMO_EMAIL
   try {
     const statusRes = mockRes()
-    emailStatusEndpoint({ method: 'GET' }, statusRes)
+    await emailStatusEndpoint({ method: 'GET', headers: {} }, statusRes)
     assert.equal(statusRes.statusCode, 200)
     assert.deepEqual(statusRes.body, { configured: false, demoMode: true, from: '', missing: [] })
 
@@ -224,4 +225,74 @@ test('communication notices describe simulated demo emails clearly', () => {
   const log = { channel: 'Email', status: 'Simulated', recipient: 'Rahim Uddin · coordinator@terralink.demo' }
   assert.match(describeEmailResult([log], 'reminder'), /Demo mode: 1 reminder simulated/i)
   assert.match(describeTaskFollowUp('TL-109', [log]), /Email simulated in demo mode \(no real email sent to Rahim Uddin\)/)
+})
+
+// --- with a TerraLink server connected, only a signed-in manager may send -----------------------------------------------------
+
+async function withServer(me, run) {
+  const saved = { fetch: globalThis.fetch, API_URL: process.env.API_URL, ALLOW: process.env.ALLOW_PUBLIC_DEMO_EMAIL }
+  process.env.API_URL = 'https://api.terralink.test/api/v1'
+  delete process.env.ALLOW_PUBLIC_DEMO_EMAIL
+  const asked = []
+  globalThis.fetch = async (url, init) => {
+    asked.push({ url, authorization: init?.headers?.Authorization })
+    if (me instanceof Error) throw me
+    return me === null ? { ok: false, status: 401, json: async () => ({}) } : { ok: true, status: 200, json: async () => me }
+  }
+  resetLimits()
+  try {
+    await run(asked)
+  } finally {
+    globalThis.fetch = saved.fetch
+    if (saved.API_URL === undefined) delete process.env.API_URL
+    else process.env.API_URL = saved.API_URL
+    if (saved.ALLOW !== undefined) process.env.ALLOW_PUBLIC_DEMO_EMAIL = saved.ALLOW
+  }
+}
+
+const post = async (headers) => {
+  const res = mockRes()
+  await emailEndpoint({ method: 'POST', headers, body: { to: 'anyone@ngo.org', subject: 'Hi', text: 'Report' } }, res)
+  return res
+}
+
+test('with a server connected, a request with no sign-in is refused, and the server is asked about a token it is given', async () => {
+  await withServer({ id: 'm-1', role: 'manager' }, async (asked) => {
+    assert.equal((await post({})).statusCode, 401)
+    assert.equal(asked.length, 0) // no token: nothing to check
+    const answered = await post({ authorization: 'Bearer abc' })
+    assert.notEqual(answered.statusCode, 401) // a manager got as far as sending (no mail server is set up in a test, so it then fails)
+    assert.notEqual(answered.statusCode, 403)
+    assert.deepEqual(asked.map((item) => [item.url, item.authorization]), [['https://api.terralink.test/api/v1/me', 'Bearer abc']])
+  })
+})
+
+test('with a server connected, a coordinator, an invalid token and an unreachable server are each refused plainly', async () => {
+  await withServer({ id: 'c-1', role: 'coordinator' }, async () => {
+    const res = await post({ authorization: 'Bearer abc' })
+    assert.equal(res.statusCode, 403)
+    assert.match(res.body.error, /project manager/i)
+  })
+  await withServer(null, async () => assert.equal((await post({ authorization: 'Bearer stale' })).statusCode, 401))
+  await withServer(new Error('offline'), async () => assert.equal((await post({ authorization: 'Bearer abc' })).statusCode, 503))
+})
+
+test('with a server connected, the sender address is told only to a signed-in manager', async () => {
+  await withServer({ id: 'm-1', role: 'manager' }, async () => {
+    const anonymous = mockRes()
+    await emailStatusEndpoint({ method: 'GET', headers: {} }, anonymous)
+    assert.deepEqual(anonymous.body, { configured: false, demoMode: false, from: '', missing: [] })
+    const manager = mockRes()
+    await emailStatusEndpoint({ method: 'GET', headers: { authorization: 'Bearer abc' } }, manager)
+    assert.equal(typeof manager.body.configured, 'boolean')
+  })
+})
+
+test('one person can send 20 emails a minute, then waits', () => {
+  resetLimits()
+  const start = 1_000_000
+  for (let sent = 0; sent < 20; sent += 1) assert.equal(overLimit('member:m-1', start + sent), false)
+  assert.equal(overLimit('member:m-1', start + 30), true)
+  assert.equal(overLimit('member:m-2', start + 30), false) // someone else is not affected
+  assert.equal(overLimit('member:m-1', start + 61_000), false) // a minute later it is allowed again
 })

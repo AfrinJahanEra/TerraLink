@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { PublicLayout } from '@/app/layouts/PublicLayout'
+import { DemoOnlyPage } from '@/shared/components/DemoOnlyPage'
 import { NotFoundPage } from '@/shared/components/NotFoundPage'
 import { PageSkeleton } from '@/shared/components/PageSkeleton'
 import { homePathFor } from '@/domain/roles'
@@ -100,6 +101,16 @@ function AtlasLayout() {
   return role?.staff ? <ProtectedLayout /> : <PublicLayout />
 }
 
+/** Volunteers have accounts, which only the TerraLink server can keep, so the browser-only demo explains instead of failing. */
+function VolunteerDemoNotice() {
+  return (
+    <DemoOnlyPage title="Volunteering needs the server">
+      <p>Volunteers sign up, are approved by the admin and are given lakes to help at. That needs real accounts, which this browser-only demo does not have.</p>
+      <p>On a TerraLink deployment with its server, the Volunteer link on the start page opens the sign-up.</p>
+    </DemoOnlyPage>
+  )
+}
+
 function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
@@ -112,8 +123,8 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         {/* Volunteers sign up themselves and have their own login and pages; the admin adds them after they ask. */}
-        <Route path="/volunteer/login" element={<VolunteerAuthPage mode="login" />} />
-        <Route path="/volunteer/signup" element={<VolunteerAuthPage mode="signup" />} />
+        <Route path="/volunteer/login" element={apiMode ? <VolunteerAuthPage mode="login" /> : <VolunteerDemoNotice />} />
+        <Route path="/volunteer/signup" element={apiMode ? <VolunteerAuthPage mode="signup" /> : <VolunteerDemoNotice />} />
         <Route path="/verify/:code" element={<CertificateVerifyPage />} />
         {/* The pitch deck and technical documentation: open to anyone while the admin has it on (its editor is below). */}
         <Route path="/docs" element={<DocsPage />} />

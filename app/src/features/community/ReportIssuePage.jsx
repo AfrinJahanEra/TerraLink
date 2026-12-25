@@ -3,9 +3,14 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ReportForm } from '@/features/community/components/ReportForm'
 import { Button } from '@/shared/components/Button'
+import { useSharedDemo } from '@/shared/hooks/useSharedDemo'
+import { apiMode } from '@/shared/services/api'
 import { useApp } from '@/store/useApp'
 
 function Confirmation({ report, siteName, onAnother }) {
+  const shared = useSharedDemo()
+  // On the hosted demo each browser keeps its own data, so nobody on the team will see this report. Say so rather than "sent".
+  const staysHere = !apiMode && shared === false
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-card" aria-live="polite">
       <span className="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-700"><CircleCheck size={26} /></span>
@@ -23,6 +28,11 @@ function Confirmation({ report, siteName, onAnother }) {
             Your report for <strong className="font-semibold text-slate-800">{siteName ?? 'this place'}</strong> is number <strong className="font-semibold text-slate-800">{report.id}</strong>. The team will check it soon. You can follow it under Explore.
           </p>
         </>
+      )}
+      {staysHere && (
+        <p role="note" className="mx-auto mt-4 max-w-md rounded-lg bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+          This is the browser-only demo, so the report is saved in this browser and the team does not receive it. Connected to the TerraLink server, it goes to the project manager at once.
+        </p>
       )}
       <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
         <Button as={Link} to={`/explore?show=mine&report=${report.id}`}>Follow my report</Button>

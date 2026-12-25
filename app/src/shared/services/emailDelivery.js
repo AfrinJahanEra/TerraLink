@@ -21,7 +21,10 @@ ${actionUrl ? `<p style="margin:16px 0 0"><a href="${escapeHtml(actionUrl)}" sty
  * visitor on the public demo can trigger real SMTP or EmailJS delivery. Demo/reserved recipient domains
  * (e.g. `.demo`, `.example`, `.invalid`, `.test`) are also always simulated so real relays are never called.
  */
-export function createEmailService({ env = {}, fetchImpl = globalThis.fetch, emailjsSend, apiMode = false } = {}) {
+export function createEmailService({ env = {}, fetchImpl = globalThis.fetch, emailjsSend, apiMode = false, getToken = () => null } = {}) {
+  // With the TerraLink server connected the email function only serves a signed-in manager, so each request carries the sign-in.
+  const authHeader = () => (getToken() ? { Authorization: `Bearer ${getToken()}` } : {})
+
   const templateIds = {
     task_assign: env.VITE_EMAILJS_TEMPLATE_TASK_ASSIGN_ID,
     over_budget: env.VITE_EMAILJS_TEMPLATE_OVER_BUDGET_ID,
@@ -63,7 +66,7 @@ export function createEmailService({ env = {}, fetchImpl = globalThis.fetch, ema
    * answers with index.html, which is why the content type is checked before parsing.
    */
   function fetchSmtpStatus() {
-    smtpStatus ??= fetchImpl('/api/email/status', { cache: 'no-store' })
+    smtpStatus ??= fetchImpl('/api/email/status', { cache: 'no-store', headers: authHeader() })
       .then((response) => response.ok && (response.headers.get('content-type') ?? '').includes('application/json') ? response.json() : null)
       .catch(() => null)
     return smtpStatus
@@ -88,7 +91,7 @@ export function createEmailService({ env = {}, fetchImpl = globalThis.fetch, ema
     const text = extraParams.message_text || [toName ? `Hello ${toName},` : '', message, actionUrl ? `Open in TerraLink: ${actionUrl}` : ''].filter(Boolean).join('\n\n')
     const response = await fetchImpl('/api/email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify({
         to: toEmail,
         toName,

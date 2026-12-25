@@ -11,10 +11,14 @@
 __pycache__/
 *.pyc
 
-# Local settings and secrets. Only the .env.example files are shared.
+# Local settings and secrets. Only the .env.example files are shared. A file ending in .env (temp.env, prod.env, server.env)
+# is as secret as .env itself, so it is ignored too; before this, only a file named exactly .env or .env.something was.
 .env
 .env.*
+*.env
+*.env.*
 !.env.example
+!*.env.example
 
 # Google service-account keys (Earth Engine). Keep them outside the repository; never commit one.
 /*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json

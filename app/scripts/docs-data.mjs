@@ -46,13 +46,13 @@ const FEATURES = [
   { name: 'Public water atlas', status: 'demo', detail: 'Water in 64 districts, 1985 to 2025, from files that ship with the app.' },
 ]
 
-/** "Test: mAP50 0.699; image-level F1 0.960, …" stays as written; the licence is cut to its first clause. */
+/** "Test: mAP50 0.699; image-level F1 0.960, …" stays as written; the licence is cut to its first sentence, which keeps a "non-commercial use" caveat. */
 function models() {
   const manifest = JSON.parse(readFileSync(resolve(ROOT, 'ml/models.json'), 'utf8'))
   return Object.entries(manifest.models).map(([key, model]) => {
     const [folder, name] = key.split('/')
     const file = Object.keys(model.files).find((f) => f.endsWith('.onnx'))
-    return { name, folder, file, role: model.role, metrics: model.metrics, licence: model.licence.split(/[:;]/)[0].trim() }
+    return { name, folder, file, role: model.role, metrics: model.metrics, licence: model.licence.split(/\.\s/)[0].trim().replace(/\.$/, '') }
   })
 }
 
