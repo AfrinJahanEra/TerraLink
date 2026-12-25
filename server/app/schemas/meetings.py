@@ -1,21 +1,23 @@
 from datetime import date, datetime, time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+
+from app.schemas.limits import NAME_MAX, NOTE_MAX, TITLE_MAX, RecordDate
 
 
 class MeetingIn(BaseModel):
     """A meeting the manager already created in Google Calendar: the server stores it and who was invited."""
 
-    title: str
-    agenda: str | None = None
-    date: date
+    title: str = Field(max_length=TITLE_MAX)
+    agenda: str | None = Field(default=None, max_length=NOTE_MAX)
+    date: RecordDate
     start_time: time
     duration_minutes: Literal[15, 30, 45, 60, 90, 120]
     site_id: str | None = None
     task_id: str | None = None
-    guests: list[str] = Field(default_factory=list, max_length=50)
+    guests: list[Annotated[str, Field(max_length=NAME_MAX)]] = Field(default_factory=list, max_length=50)
     meet_url: str | None = Field(default=None, max_length=500)
     calendar_url: str | None = Field(default=None, max_length=500)
     google_event_id: str | None = Field(default=None, max_length=200)

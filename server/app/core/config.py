@@ -97,6 +97,14 @@ class Settings(BaseSettings):
     n8n_webhook_secret: str = ""
     turnstile_secret: str = ""
     workspace_service_token: str = ""
+    # Which request header carries the caller's real address, for the rate limits. Empty (the safe default) counts by
+    # the socket address. Set it only when a proxy you run sets that header and removes any copy the client sent:
+    # "cf-connecting-ip" behind Cloudflare, "x-forwarded-for" behind Caddy or nginx (then CLIENT_IP_HOPS is how many of
+    # your own proxies are in front of the API, counted from the right).
+    client_ip_header: str = ""
+    client_ip_hops: int = Field(default=1, ge=1, le=10)
+    # The interactive API pages (/docs, /redoc, /openapi.json) are off in production unless this is true.
+    expose_api_docs: bool = False
 
     @property
     def waste_model_path(self) -> Path:

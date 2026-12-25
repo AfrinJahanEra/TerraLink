@@ -21,6 +21,9 @@ services:
       # Caddy is the only thing that reaches the API, so its X-Forwarded-For header can be trusted. Without this the logs
       # and rate limits would see Caddy's address for every visitor.
       FORWARDED_ALLOW_IPS: "*"
+      # Rate limits count by the address Caddy puts in X-Forwarded-For (it replaces any value the visitor sent).
+      CLIENT_IP_HEADER: x-forwarded-for
+      CLIENT_IP_HOPS: "1"
 
   worker:
     environment:

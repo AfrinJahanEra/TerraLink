@@ -67,6 +67,16 @@ def build_mcp(app: FastAPI, services: Callable[[], Services | None] | None = Non
     )
     # A plain route, not a mount: a mount would redirect /mcp to /mcp/, which some clients do not follow.
     app.router.routes.append(
-        Route(PATH, endpoint=McpGate(inner, state, settings.cors_origin_list), methods=["GET", "POST", "DELETE"])
+        Route(
+            PATH,
+            endpoint=McpGate(
+                inner,
+                state,
+                settings.cors_origin_list,
+                client_ip_header=settings.client_ip_header,
+                client_ip_hops=settings.client_ip_hops,
+            ),
+            methods=["GET", "POST", "DELETE"],
+        )
     )
     return server

@@ -3,6 +3,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.limits import (
+    MAX_HOLES,
+    MAX_OUTLINE_POINTS,
+    NAME_MAX,
+    NOTE_MAX,
+    SHORT_MAX,
+    Money,
+    PointIn,
+)
+
 SiteType = Literal["lake", "pond", "canal", "river", "wetland"]
 StartingStatus = Literal["needs_review", "reported_issue", "no_change", "insufficient_data"]
 DecisionStatus = Literal["needs_review", "confirmed", "inconclusive"]
@@ -43,27 +53,27 @@ class SiteOut(BaseModel):
 class SiteCreateIn(BaseModel):
     """What the 'add a water body' dialog sends (BACKEND_PLAN.md §2b). The server repeats the dialog's checks."""
 
-    name: str
-    name_bn: str | None = None
-    location: str
+    name: str = Field(max_length=NAME_MAX)
+    name_bn: str | None = Field(default=None, max_length=NAME_MAX)
+    location: str = Field(max_length=SHORT_MAX)
     type: SiteType = "lake"
-    authority: list[str] = Field(default_factory=list)
-    outline: list[Point]
-    holes: list[list[Point]] = Field(default_factory=list)
+    authority: list[str] = Field(default_factory=list, max_length=20)
+    outline: list[PointIn] = Field(max_length=MAX_OUTLINE_POINTS)
+    holes: list[list[PointIn]] = Field(default_factory=list, max_length=MAX_HOLES)
     status: StartingStatus | None = None
-    review_note: str | None = None
-    planned_budget: float | None = None
+    review_note: str | None = Field(default=None, max_length=NOTE_MAX)
+    planned_budget: Money | None = None
     baseline_media_id: str | None = None
 
 
 class DecisionIn(BaseModel):
     status: DecisionStatus
-    note: str
+    note: str = Field(max_length=NOTE_MAX)
 
 
 class BudgetIn(BaseModel):
-    planned: float
-    reason: str | None = None
+    planned: Money
+    reason: str | None = Field(default=None, max_length=NOTE_MAX)
 
 
 class SiteBudgetOut(BaseModel):

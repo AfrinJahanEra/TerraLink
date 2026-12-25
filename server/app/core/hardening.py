@@ -6,6 +6,7 @@ import logging
 import math
 import time
 from collections import deque
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -33,24 +34,58 @@ class RateLimited(AppError):
         self.headers = {"Retry-After": str(max(1, retry_after))}
 
 
+MAX_ADDRESS_LENGTH = 64  # an IPv6 address is at most 45 characters; anything longer is not an address
+
+
+def pick_client_ip(
+    headers: Mapping[str, str],
+    socket_host: str | None,
+    *,
+    trusted_header: str = "",
+    hops: int = 1,
+) -> str:
+    """The address rate limits are counted by.
+
+    A client can send any header it likes, so by default only the socket address counts (uvicorn already replaces it
+    with the proxy's X-Forwarded-For value when --proxy-headers is on and the proxy is trusted). Name a header in
+    CLIENT_IP_HEADER only when a proxy you run sets it and strips any copy the client sent: Cloudflare sets
+    CF-Connecting-IP, and Caddy or nginx set X-Forwarded-For. For X-Forwarded-For the entry `hops` from the right is
+    used, because each proxy appends the address it saw; the left-most entries are whatever the client claimed.
+    """
+    name = (trusted_header or "").strip().lower()
+    if name:
+        raw = (headers.get(name) or "").strip()
+        if raw:
+            if name == "x-forwarded-for":
+                parts = [part.strip() for part in raw.split(",") if part.strip()]
+                if parts:
+                    return parts[max(0, len(parts) - max(1, hops))][:MAX_ADDRESS_LENGTH]
+            else:
+                return raw.split(",")[0].strip()[:MAX_ADDRESS_LENGTH]
+    return (socket_host or "unknown")[:MAX_ADDRESS_LENGTH]
+
+
 def client_ip(request: Request) -> str:
-    """Best-effort client IP behind Cloudflare Tunnel / reverse proxies."""
-    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
-    if cf_ip:
-        return cf_ip
-    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    """The address of the caller, by the CLIENT_IP_HEADER rule in `pick_client_ip`."""
+    settings = getattr(getattr(getattr(request, "app", None), "state", None), "settings", None)
+    return pick_client_ip(
+        request.headers,
+        request.client.host if request.client else None,
+        trusted_header=getattr(settings, "client_ip_header", ""),
+        hops=getattr(settings, "client_ip_hops", 1),
+    )
 
 
 class IpRateLimiter:
     """In-memory per-(bucket, IP) sliding-window rate limiter for public endpoints."""
 
+    SWEEP_EVERY = 512  # calls between clean-ups of addresses that have gone quiet
+    MAX_KEYS = 50_000  # a hard ceiling, so a flood of different addresses cannot grow memory without bound
+
     def __init__(self) -> None:
         self._hits: dict[tuple[str, str], deque[float]] = {}
+        self._widest_window = 60.0
+        self._calls = 0
 
     def check(
         self,
@@ -62,6 +97,10 @@ class IpRateLimiter:
         now: float | None = None,
     ) -> None:
         ts = time.monotonic() if now is None else now
+        self._widest_window = max(self._widest_window, window_seconds)
+        self._calls += 1
+        if self._calls % self.SWEEP_EVERY == 0 or len(self._hits) > self.MAX_KEYS:
+            self._sweep(ts)
         key = (bucket, ip)
         q = self._hits.setdefault(key, deque())
         cutoff = ts - window_seconds
@@ -71,6 +110,16 @@ class IpRateLimiter:
             retry_after = math.ceil((q[0] + window_seconds) - ts)
             raise RateLimited(retry_after=max(1, retry_after))
         q.append(ts)
+
+    def _sweep(self, ts: float) -> None:
+        """Forget addresses with no hit inside the widest window, then, if still too many, the oldest ones."""
+        cutoff = ts - self._widest_window
+        for key in [key for key, q in self._hits.items() if not q or q[-1] <= cutoff]:
+            del self._hits[key]
+        overflow = len(self._hits) - self.MAX_KEYS
+        if overflow > 0:  # dicts keep insertion order, so the first keys are the oldest
+            for key in list(self._hits)[:overflow]:
+                del self._hits[key]
 
     def reset(self) -> None:
         self._hits.clear()

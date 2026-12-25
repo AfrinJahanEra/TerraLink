@@ -2,15 +2,17 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.schemas.limits import NOTE_MAX, SHORT_MAX, PositiveMoney, RecordDate
 
 Category = Literal["labor", "transport", "equipment", "waste_disposal", "other"]
 ApprovalStatus = Literal["pending", "approved", "rejected"]
 
 
 class TopUpRequest(BaseModel):
-    amount: float
-    reason: str
+    amount: PositiveMoney
+    reason: str = Field(max_length=NOTE_MAX)
 
 
 class ExpenseIn(BaseModel):
@@ -19,17 +21,17 @@ class ExpenseIn(BaseModel):
     task_id: str | None = None
     site_id: str | None = None  # only for a lake-level expense; a task's lake is used otherwise
     category: Category
-    amount: float
-    date: date
-    description: str
+    amount: PositiveMoney
+    date: RecordDate
+    description: str = Field(max_length=SHORT_MAX)
     receipt_media_id: UUID | None = None
-    receipt_note: str | None = None
+    receipt_note: str | None = Field(default=None, max_length=SHORT_MAX)
     top_up: TopUpRequest | None = None
 
 
 class ExpenseReviewIn(BaseModel):
     decision: Literal["approved", "rejected"]
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=NOTE_MAX)
 
 
 class TopUpOut(TopUpRequest):

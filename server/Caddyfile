@@ -2,5 +2,24 @@
 # certificate for API_DOMAIN by itself; the name must already point at this machine, and ports 80 and 443 must be open.
 {$API_DOMAIN} {
 	encode zstd gzip
-	reverse_proxy api:8000
+
+	# The largest upload the API accepts is a 25 MB PDF; this stops anything bigger before it is written to disk.
+	request_body {
+		max_size 30MB
+	}
+
+	# Security headers the API does not set itself.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy api:8000 {
+		# The visitor's real address, replacing anything the visitor sent. The API's CLIENT_IP_HEADER=x-forwarded-for
+		# (docker-compose.prod.yml) counts rate limits by it. Cloudflare's header is not used here, so it is dropped.
+		header_up X-Forwarded-For {remote_host}
+		header_up -CF-Connecting-IP
+	}
 }
